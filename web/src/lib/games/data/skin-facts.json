@@ -1,6 +1,6 @@
 {
- "snapshotAt": "2026-10-01T12:15:54.154Z",
- "patch": "16.19.1",
+ "snapshotAt": "2026-12-10T21:50:15.850Z",
+ "patch": "16.24.1",
  "skins": {
   "1001": {
    "cost": null,
@@ -3425,7 +3425,7 @@
   "25080": {
    "cost": null,
    "rarity": "Exalted",
-   "availability": "Available",
+   "availability": "Limited",
    "sets": [
     "Spirit Blossom"
    ],
@@ -3764,6 +3764,24 @@
    ],
    "release": "2025-06-25"
   },
+  "28065": {
+   "cost": 1820,
+   "rarity": "Legendary",
+   "availability": "Available",
+   "sets": [
+    "K/DA"
+   ],
+   "release": "2026-11-04"
+  },
+  "28066": {
+   "cost": null,
+   "rarity": "Mythic",
+   "availability": "Rare",
+   "sets": [
+    "K/DA"
+   ],
+   "release": "2026-11-04"
+  },
   "29001": {
    "cost": 520,
    "rarity": null,
@@ -4078,6 +4096,13 @@
     "The Laws of Stone"
    ],
    "release": "2026-01-08"
+  },
+  "31050": {
+   "cost": 1350,
+   "rarity": null,
+   "availability": "Upcoming",
+   "sets": [],
+   "release": null
   },
   "32001": {
    "cost": 520,
@@ -4814,6 +4839,15 @@
     "Chronicle"
    ],
    "release": "2026-03-04"
+  },
+  "37077": {
+   "cost": null,
+   "rarity": "Mythic",
+   "availability": "Rare",
+   "sets": [
+    "DJ"
+   ],
+   "release": "2026-11-18"
   },
   "38001": {
    "cost": 520,
@@ -5819,7 +5853,7 @@
    "rarity": null,
    "availability": "Available",
    "sets": [
-    "Arctic Ops"
+    "Arcticops"
    ],
    "release": "2010-10-05"
   },
@@ -5936,7 +5970,7 @@
    "rarity": null,
    "availability": "Available",
    "sets": [
-    "Arctic Ops"
+    "Arcticops"
    ],
    "release": "2011-12-29"
   },
@@ -6238,7 +6272,7 @@
    "release": "2026-07-29"
   },
   "53076": {
-   "cost": null,
+   "cost": 150000,
    "rarity": null,
    "availability": "Rare",
    "sets": [
@@ -6602,7 +6636,8 @@
    "rarity": "Epic",
    "availability": "Available",
    "sets": [
-    "Coven"
+    "Coven",
+    "Elderwood"
    ],
    "release": "2019-08-29"
   },
@@ -8526,7 +8561,7 @@
    "rarity": "Epic",
    "availability": "Available",
    "sets": [
-    "Arctic Ops"
+    "Arcticops"
    ],
    "release": "2018-01-25"
   },
@@ -8874,12 +8909,12 @@
   },
   "81078": {
    "cost": 1350,
-   "rarity": null,
-   "availability": "Upcoming",
+   "rarity": "Epic",
+   "availability": "Available",
    "sets": [
     "HEARTSTEEL"
    ],
-   "release": null
+   "release": "2026-10-07"
   },
   "82001": {
    "cost": 520,
@@ -9077,6 +9112,15 @@
    ],
    "release": "2025-05-14"
   },
+  "83059": {
+   "cost": 1350,
+   "rarity": "Epic",
+   "availability": "Available",
+   "sets": [
+    "Snowdown Showdown"
+   ],
+   "release": "2026-12-09"
+  },
   "84001": {
    "cost": 520,
    "rarity": null,
@@ -9264,6 +9308,24 @@
    ],
    "release": "2025-06-25"
   },
+  "84102": {
+   "cost": null,
+   "rarity": "Mythic",
+   "availability": "Rare",
+   "sets": [
+    "K/DA"
+   ],
+   "release": "2026-11-04"
+  },
+  "84103": {
+   "cost": 1820,
+   "rarity": "Legendary",
+   "availability": "Available",
+   "sets": [
+    "True Damage"
+   ],
+   "release": "2026-10-21"
+  },
   "85001": {
    "cost": 520,
    "rarity": null,
@@ -9305,7 +9367,7 @@
    "rarity": null,
    "availability": "Available",
    "sets": [
-    "Arctic Ops"
+    "Arcticops"
    ],
    "release": "2011-12-29"
   },
@@ -10045,6 +10107,15 @@
    ],
    "release": "2024-01-24"
   },
+  "92073": {
+   "cost": null,
+   "rarity": null,
+   "availability": "Upcoming",
+   "sets": [
+    "Victorious"
+   ],
+   "release": null
+  },
   "96001": {
    "cost": 520,
    "rarity": null,
@@ -10182,7 +10253,7 @@
   },
   "96065": {
    "cost": null,
-   "rarity": null,
+   "rarity": "Mythic",
    "availability": "Upcoming",
    "sets": [
     "Classic"
@@ -10844,6 +10915,15 @@
    ],
    "release": "2025-07-30"
   },
+  "103097": {
+   "cost": 1350,
+   "rarity": "Epic",
+   "availability": "Available",
+   "sets": [
+    "K/DA"
+   ],
+   "release": "2026-11-04"
+  },
   "104001": {
    "cost": 520,
    "rarity": null,
@@ -11092,7 +11172,7 @@
    "rarity": null,
    "availability": "Legacy",
    "sets": [
-    "Arctic Ops"
+    "Arcticops"
    ],
    "release": "2011-11-29"
   },
@@ -11167,6 +11247,15 @@
     "Spirit Blossom Springs"
    ],
    "release": "2025-07-30"
+  },
+  "106038": {
+   "cost": 1350,
+   "rarity": "Epic",
+   "availability": "Available",
+   "sets": [
+    "Snow Day"
+   ],
+   "release": "2026-12-09"
   },
   "107001": {
    "cost": 975,
@@ -11272,7 +11361,7 @@
    "rarity": "Epic",
    "availability": "Available",
    "sets": [
-    "Arctic Ops"
+    "Arcticops"
    ],
    "release": "2014-03-20"
   },
@@ -13123,12 +13212,12 @@
   },
   "141032": {
    "cost": 1350,
-   "rarity": null,
-   "availability": "Upcoming",
+   "rarity": "Epic",
+   "availability": "Available",
    "sets": [
     "HEARTSTEEL"
    ],
-   "release": null
+   "release": "2026-10-07"
   },
   "142001": {
    "cost": 1350,
@@ -13210,6 +13299,15 @@
     "The Eternal Aspects"
    ],
    "release": "2025-10-22"
+  },
+  "142045": {
+   "cost": 1350,
+   "rarity": "Epic",
+   "availability": "Available",
+   "sets": [
+    "Cafe Cuties"
+   ],
+   "release": "2026-11-18"
   },
   "143001": {
    "cost": 975,
@@ -13453,6 +13551,15 @@
     "Risen Legends"
    ],
    "release": "2025-06-11"
+  },
+  "145083": {
+   "cost": 1350,
+   "rarity": "Epic",
+   "availability": "Available",
+   "sets": [
+    "K/DA"
+   ],
+   "release": "2026-11-04"
   },
   "147001": {
    "cost": 3250,
@@ -13885,6 +13992,15 @@
     "Petals of Spring"
    ],
    "release": "2026-02-19"
+  },
+  "157097": {
+   "cost": 1350,
+   "rarity": "Epic",
+   "availability": "Available",
+   "sets": [
+    "True Damage"
+   ],
+   "release": "2026-10-21"
   },
   "161001": {
    "cost": 1350,
@@ -14867,6 +14983,15 @@
    ],
    "release": "2026-03-19"
   },
+  "235081": {
+   "cost": 1350,
+   "rarity": "Epic",
+   "availability": "Available",
+   "sets": [
+    "True Damage"
+   ],
+   "release": "2026-10-21"
+  },
   "236001": {
    "cost": 975,
    "rarity": null,
@@ -15263,6 +15388,15 @@
    ],
    "release": "2024-12-11"
   },
+  "245059": {
+   "cost": null,
+   "rarity": "Mythic",
+   "availability": "Rare",
+   "sets": [
+    "True Damage"
+   ],
+   "release": "2026-10-21"
+  },
   "246001": {
    "cost": 1350,
    "rarity": "Epic",
@@ -15343,6 +15477,15 @@
     "Battle Academia"
    ],
    "release": "2025-03-19"
+  },
+  "246051": {
+   "cost": 1350,
+   "rarity": "Epic",
+   "availability": "Available",
+   "sets": [
+    "True Damage"
+   ],
+   "release": "2026-10-21"
   },
   "254001": {
    "cost": 975,
@@ -15694,6 +15837,15 @@
     "Sunken Shadows"
    ],
    "release": "2025-12-03"
+  },
+  "267069": {
+   "cost": 1350,
+   "rarity": "Epic",
+   "availability": "Available",
+   "sets": [
+    "Winter Wonder"
+   ],
+   "release": "2026-12-09"
   },
   "268001": {
    "cost": 975,
@@ -16748,6 +16900,15 @@
    ],
    "release": "2025-10-22"
   },
+  "518050": {
+   "cost": 1350,
+   "rarity": "Epic",
+   "availability": "Available",
+   "sets": [
+    "Cafe Cuties"
+   ],
+   "release": "2026-11-18"
+  },
   "523001": {
    "cost": 1350,
    "rarity": "Epic",
@@ -16804,12 +16965,12 @@
   },
   "523041": {
    "cost": 1350,
-   "rarity": null,
-   "availability": "Upcoming",
+   "rarity": "Epic",
+   "availability": "Available",
    "sets": [
     "HEARTSTEEL"
    ],
-   "release": null
+   "release": "2026-10-07"
   },
   "526001": {
    "cost": 1350,
@@ -17092,12 +17253,12 @@
   },
   "777077": {
    "cost": 1350,
-   "rarity": null,
-   "availability": "Upcoming",
+   "rarity": "Epic",
+   "availability": "Available",
    "sets": [
     "HEARTSTEEL"
    ],
-   "release": null
+   "release": "2026-10-07"
   },
   "799001": {
    "cost": 1820,
@@ -17263,12 +17424,12 @@
   },
   "875076": {
    "cost": null,
-   "rarity": null,
-   "availability": "Upcoming",
+   "rarity": "Mythic",
+   "availability": "Rare",
    "sets": [
     "HEARTSTEEL"
    ],
-   "release": null
+   "release": "2026-10-07"
   },
   "876001": {
    "cost": 1350,
@@ -17477,6 +17638,15 @@
    ],
    "release": "2025-06-11"
   },
+  "895030": {
+   "cost": 1350,
+   "rarity": null,
+   "availability": "Upcoming",
+   "sets": [
+    "Dark Star"
+   ],
+   "release": null
+  },
   "897001": {
    "cost": 1350,
    "rarity": "Epic",
@@ -17506,12 +17676,12 @@
   },
   "897018": {
    "cost": 1350,
-   "rarity": null,
-   "availability": "Upcoming",
+   "rarity": "Epic",
+   "availability": "Available",
    "sets": [
     "HEARTSTEEL"
    ],
-   "release": null
+   "release": "2026-10-07"
   },
   "901001": {
    "cost": 1350,
@@ -17530,6 +17700,15 @@
     "Snowdown Showdown"
    ],
    "release": "2025-12-03"
+  },
+  "901020": {
+   "cost": null,
+   "rarity": null,
+   "availability": "Upcoming",
+   "sets": [
+    "Dark Star"
+   ],
+   "release": null
   },
   "902001": {
    "cost": 1350,
