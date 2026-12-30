@@ -16,11 +16,10 @@ import {
 import EmptyState from '~/components/EmptyState'
 import ErrorState from '~/components/ErrorState'
 import JsonLd from '~/components/JsonLd'
-import PodiumCard from '~/components/PodiumCard'
 import ShareRanking from '~/components/ShareRanking'
 import Verdict from '~/components/Verdict'
 import { btnChip, btnPrimarySm, btnSecondarySm } from '~/lib/ui'
-import { fetchRankings, fetchRankingsIndex } from '~/lib/games/serverFns'
+import { fetchRankings, fetchRankingsIndex, fetchRoadmap } from '~/lib/games/serverFns'
 import { canonicalLink, ogMeta } from '~/lib/games/ogMeta'
 import { breadcrumbJsonLd, itemListJsonLd } from '~/lib/games/jsonLd'
 import { robotsMeta, sliceIsIndexable } from '~/lib/games/seo'
@@ -42,12 +41,16 @@ export const Route = createFileRoute('/rankings/$slice')({
   // The slice index ships alongside the rows so the in-page picker can hop
   // between slices without a detour through /rankings.
   loader: async ({ params }) => {
-    const [state, index] = await Promise.all([
+    const [state, index, battlesCast] = await Promise.all([
       fetchRankings({ data: { slice: params.slice } }),
       fetchRankingsIndex(),
+      // totalVotes includes Tier Drop boards. Match Home's head-to-head count.
+      params.slice === 'all'
+        ? fetchRoadmap().then((r) => r.battles).catch(() => null)
+        : null,
     ])
     if (!state) throw notFound()
-    return { state, index }
+    return { state, index, battlesCast }
   },
   head: ({ loaderData }) => {
     if (!loaderData) return { meta: [{ title: 'Rankings | SkinBattle' }] }
@@ -116,14 +119,6 @@ const releaseLabel = (iso: string | null): string | null => {
 
 const n = (v: number): string => v.toLocaleString('en-US')
 
-// Slices up to this many catalogued skins get a splash podium over ranks 1-3;
-// the table carries the rest. Measured, not guessed: across the 368 non-"all"
-// slices every champion slice holds 1-23 skins and every skin line 4-38, and
-// then nothing until 55 (the smaller year slices), so any cut in 39-54 splits
-// the same way. Catalogued, not rated, so a slice does not change layout as
-// votes land. Price tiers (125-983) and years (55+) stay a pure table.
-const PODIUM_MAX_SKINS = 40
-
 // A real <table>, because a ranking with evidence columns is tabular data and
 // nothing else. It is entirely server-rendered - no JS runs to produce a row -
 // so a crawler, a reader with scripts off, and an answer engine all read the
@@ -144,7 +139,7 @@ function RankingTable({
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
         <caption className="sr-only">{caption}</caption>
-        <thead className="text-xs uppercase tracking-widest text-grey1/80">
+        <thead className="text-xs uppercase tracking-widest text-grey1">
           <tr className="border-b border-icon/25">
             <th scope="col" className={`${th} w-10 pr-2 text-right`}>
               #
@@ -219,7 +214,7 @@ function RankingTable({
                     />
                     <span className="min-w-0">
                       <span
-                        className={`block truncate font-serif font-bold transition duration-150 group-hover:text-gold2 ${
+                        className={`block font-serif font-bold [overflow-wrap:anywhere] transition duration-150 group-hover:text-gold2 ${
                           first ? 'text-gold2' : 'text-gold1'
                         }`}
                       >
@@ -284,10 +279,10 @@ const isoDay = (iso: string | null): string | null =>
 function Stat({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <dt className="text-xs uppercase tracking-widest text-grey1/80">
+      <dt className="text-xs uppercase tracking-widest text-grey1">
         {label}
       </dt>
-      <dd className="mt-1 font-serif text-xl font-bold tabular-nums text-gold1">
+      <dd className="mt-1 font-serif text-lg font-bold tabular-nums text-gold1">
         {children}
       </dd>
     </div>
@@ -297,8 +292,14 @@ function Stat({ label, children }: { label: string; children: ReactNode }) {
 // Catalogued and ranked are DIFFERENT numbers, and this block exists so the
 // page can never quietly merge them: a skin joins the ranking only once someone
 // has battled it, so "every skin" and "the ranking" are not the same set. The
-// vote count and the rebuild date are the provenance behind every rating above.
-function DataSummary({ state }: { state: RankingsState }) {
+// battle count covers head-to-head picks, while ratings also use Tier Drop.
+function DataSummary({
+  state,
+  battlesCast,
+}: {
+  state: RankingsState
+  battlesCast: number | null
+}) {
   const rebuilt = isoDay(state.refitAt)
   const waiting = Math.max(0, state.totalCount - state.ratedCount)
   return (
@@ -318,8 +319,8 @@ function DataSummary({ state }: { state: RankingsState }) {
         {/* Sitewide, so it is only shown where the slice is the whole site.
             Per-skin battle counts cannot be summed into a slice total - each
             head-to-head increments both sides. */}
-        {state.totalVotes !== null && (
-          <Stat label="Votes recorded">{n(state.totalVotes)}</Stat>
+        {battlesCast !== null && (
+          <Stat label="Battles cast">{n(battlesCast)}</Stat>
         )}
         <Stat label="Median battles each">{n(state.medianBattles)}</Stat>
         {rebuilt && (
@@ -329,9 +330,9 @@ function DataSummary({ state }: { state: RankingsState }) {
         )}
       </dl>
       <p className="mt-4 max-w-2xl text-sm text-grey1">
-        Catalogued and ranked are different counts: a skin enters the ranking
-        only once it has been through at least one battle, a head-to-head pick
-        or a placement on a Tier Drop board
+        {battlesCast !== null && 'The battle total counts head-to-head picks. '}
+        A skin enters the ranking after its first head-to-head pick or
+        placement on a Tier Drop board
         {waiting > 0 ? (
           <>
             , so {n(waiting)} of the {n(state.totalCount)} here are still
@@ -384,7 +385,9 @@ function PickChip({
     >
       {link.label}
       {link.count > 0 && (
-        <span className="font-normal text-grey1">{link.count}</span>
+        <span className={active ? 'font-normal text-gold1' : 'font-normal text-grey1'}>
+          {link.count}
+        </span>
       )}
     </Link>
   )
@@ -499,7 +502,7 @@ function SliceBar({
             >
               {isActive && currentLabel ? (
                 <>
-                  <span className="font-normal text-grey1">{g.name}</span>
+                  <span className="font-normal">{g.name}</span>
                   <span className="max-w-36 truncate">{currentLabel}</span>
                 </>
               ) : (
@@ -527,7 +530,7 @@ function SliceBar({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={`Find a ${open.name.toLowerCase()}…`}
-                className="h-10 w-full bg-hextech-black/60 pl-9 pr-3 text-sm text-gold1 outline outline-icon/30 -outline-offset-1 placeholder:text-grey1/60 focus:outline-gold2"
+                className="h-10 w-full bg-hextech-black/60 pl-9 pr-3 text-sm text-gold1 outline outline-icon/30 -outline-offset-1 placeholder:text-grey1 focus:outline-gold2"
               />
             </div>
           )}
@@ -612,12 +615,14 @@ function SliceDirectory({
                         className={`flex items-center gap-1 px-2 py-1 text-xs outline -outline-offset-1 transition duration-150 ${
                           active
                             ? 'bg-gold5/40 text-gold1 outline-gold2'
-                            : 'text-grey1 outline-icon/20 hover:bg-gold5/20 hover:text-gold1 hover:outline-gold2/60'
+                            : 'bg-hextech-black/40 text-gold1 outline-icon/20 hover:bg-gold5/20 hover:text-gold1 hover:outline-gold2/60'
                         }`}
                       >
                         {link.label}
                         {link.count > 0 && (
-                          <span className="text-grey1/60">{link.count}</span>
+                          <span className={active ? 'text-gold1' : 'text-grey1'}>
+                            {link.count}
+                          </span>
                         )}
                       </Link>
                     </li>
@@ -643,7 +648,7 @@ const tierBoardFor = (slice: string, totalCount: number): string | null => {
 }
 
 function RankingSlicePage() {
-  const { state, index } = Route.useLoaderData()
+  const { state, index, battlesCast } = Route.useLoaderData()
   const posthog = usePostHog()
 
   // The ask follows the verdict (settle.ts): a champion slice asks for help
@@ -711,8 +716,16 @@ function RankingSlicePage() {
   const rows =
     extra.slice === state.slice ? [...state.rows, ...extra.rows] : state.rows
   const remaining = state.ratedCount - rows.length
-  const podium = state.totalCount <= PODIUM_MAX_SKINS ? rows.slice(0, 3) : []
-  const field = rows.slice(podium.length)
+  const topSkins = state.rows.slice(0, 3).map((row) => ({
+    ...row,
+    splashUrl: skinThumb(row.splashUrl, 640),
+  }))
+  const battles = state.rows[0]?.battles
+  const voterCount = state.leaderVoters.members + state.leaderVoters.guests
+  const summaryStats = battles
+    ? `${n(battles)} ${battles === 1 ? 'battle' : 'battles'} for #1` +
+      (voterCount ? ` · ${n(voterCount)} ${voterCount === 1 ? 'voter' : 'voters'}` : '')
+    : undefined
 
   async function loadMore() {
     if (loadingMore || remaining <= 0) return
@@ -770,7 +783,7 @@ function RankingSlicePage() {
   ]
 
   return (
-    <div className="container mx-auto max-w-5xl px-6 pt-28 pb-16">
+    <div className="container mx-auto max-w-5xl px-6 pt-24 pb-16">
       <JsonLd
         data={[
           breadcrumbJsonLd(trail),
@@ -779,8 +792,8 @@ function RankingSlicePage() {
             : []),
         ]}
       />
-      <header className="animate-fade-up mb-5">
-        <nav aria-label="Breadcrumb" className="mb-4 text-sm font-semibold">
+      <header className="animate-fade-up mb-4">
+        <nav aria-label="Breadcrumb" className="mb-2 text-sm font-semibold">
           <ol className="flex flex-wrap items-center gap-2 text-grey1">
             {trail.map((crumb, i) => {
               const last = i === trail.length - 1
@@ -808,13 +821,10 @@ function RankingSlicePage() {
             })}
           </ol>
         </nav>
-        <p className="mb-2 text-sm font-semibold uppercase tracking-[0.3em] text-gold2">
-          Community rankings
-        </p>
-        <h1 className="font-serif text-4xl font-bold text-gold1 md:text-5xl">
+        <h1 className="font-serif text-3xl font-bold text-gold1 md:text-5xl">
           {state.title}
         </h1>
-        <p className="mt-2 text-grey1">{state.subtitle}</p>
+        <p className="mt-2 hidden text-grey1 sm:block">{state.subtitle}</p>
       </header>
 
       {/* The answer, before the evidence. Which branch this renders is
@@ -826,6 +836,8 @@ function RankingSlicePage() {
         answer={state.answer}
         rated={state.ratedCount}
         total={state.totalCount}
+        summaryStats={summaryStats}
+        topSkins={topSkins}
         ask={
           <>
             <Link
@@ -837,7 +849,7 @@ function RankingSlicePage() {
               <FontAwesomeIcon icon={faShuffle} className="h-4" />
               {ask.label}
             </Link>
-            <p className="w-full text-sm text-gold1/90">{ask.hint}</p>
+            <p className="hidden w-full text-sm text-gold1 sm:block">{ask.hint}</p>
           </>
         }
       >
@@ -875,7 +887,7 @@ function RankingSlicePage() {
         )}
       </Verdict>
 
-      <DataSummary state={state} />
+      <DataSummary state={state} battlesCast={battlesCast} />
 
       {/* relative z-20: the entrance animations below create their own
           stacking contexts while running, and the slice tray must paint
@@ -899,25 +911,9 @@ function RankingSlicePage() {
             )}
           </p>
 
-          {podium.length > 0 && (
-            <section
-              aria-label={`Top ${podium.length} of ${state.title}`}
-              className="animate-fade-up mb-2 grid grid-cols-1 gap-2 sm:grid-cols-2"
-            >
-              {podium.map((row) => (
-                <PodiumCard key={row.skinId} row={row} />
-              ))}
-            </section>
-          )}
-
-          {field.length > 0 && (
-            <div className="animate-fade-up">
-              <RankingTable
-                rows={field}
-                caption={`${state.title}, best first${podium.length ? `, from rank ${podium.length + 1}` : ''}`}
-              />
-            </div>
-          )}
+          <div className="animate-fade-up">
+            <RankingTable rows={rows} caption={`${state.title}, best first`} />
+          </div>
 
           {remaining > 0 && (
             <div className="mt-6 flex justify-center">

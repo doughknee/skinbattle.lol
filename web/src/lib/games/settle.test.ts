@@ -19,7 +19,8 @@ describe('the ask follows the verdict', () => {
   })
 
   it('asks for help only while the ranking is provisional', () => {
-    expect(settleCta('provisional', 'Ahri').label).toBe("Help settle Ahri's ranking")
+    expect(settleCta('provisional', 'Ahri').label).toBe('Vote on Ahri skins')
+    expect(settleCta('provisional', 'Ahri').hint).toContain('live ranking needs votes')
     expect(settleCta('settled', 'Ahri').label).toBe('Battle Ahri skins')
     expect(settleCta('settled', 'Ahri').hint).toMatch(/got it wrong/)
     expect(settleCta('empty', 'Ahri').hint).toMatch(/first/)
@@ -34,7 +35,7 @@ describe('the ask follows the verdict', () => {
 })
 
 describe('the share payload', () => {
-  it('opens with a hook, lists the live podium with medals, and says provisional when it is', () => {
+  it('opens with a hook, lists the live podium with medals, and flags an early leader', () => {
     const text = rankingShareText({
       title: 'Ahri',
       champion: true,
@@ -43,11 +44,11 @@ describe('the share payload', () => {
       battles: 21,
     })
     expect(text.split('\n')).toEqual([
-      "Ahri's best skin isn't settled yet:",
-      '🥇 Spirit Blossom Ahri (leading)',
+      "Ahri's best skin? Live ranking",
+      '🥇 Spirit Blossom Ahri (Early leader)',
       '🥈 K/DA ALL OUT Ahri',
       '🥉 Elderwood Ahri',
-      'Provisional after 21 battles. Your vote could decide it, no account needed:',
+      'The top spot needs votes after 21 battles. Pick your favorite, no account needed.',
     ])
   })
 
@@ -57,12 +58,12 @@ describe('the share payload', () => {
       champion: true,
       top: ['Dark Cosmic Jhin', 'Mythmaker Jhin', 'Dark Cosmic Erasure Jhin'],
       state: 'settled',
-      battles: 87,
+      battles: 287,
     })
     expect(text.split('\n')[0]).toBe("Jhin's best skin, by community vote:")
     expect(text).not.toMatch(/provisional|leading/i)
     expect(text.split('\n').at(-1)).toBe(
-      'Settled after 87 battles. Think the community got it wrong? Vote, no account needed:',
+      'Settled after 287 battles. Think the community got it wrong? Vote, no account needed:',
     )
     expect(text).not.toMatch(/https?:/)
   })

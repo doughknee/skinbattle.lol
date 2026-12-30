@@ -102,7 +102,7 @@ const FIRST_DIR: Record<SortKey, 1 | -1> = {
 
 const COLUMNS: { key: SortKey; label: string; className: string }[] = [
   { key: 'champion', label: 'Champion', className: 'text-left' },
-  { key: 'days', label: 'Days waiting', className: 'text-right' },
+  { key: 'days', label: 'Days waiting', className: 'pr-3 text-right sm:pr-5' },
   { key: 'released', label: 'Last skin', className: 'text-left' },
   {
     key: 'skins',
@@ -130,14 +130,14 @@ function SortHeader({
       <button
         type="button"
         onClick={() => onSort(column.key)}
-        className={`cursor-pointer transition duration-150 hover:text-gold1 ${
+        className={`inline-flex min-h-7 cursor-pointer items-center gap-1 py-1 transition duration-150 hover:text-gold1 sm:gap-2 ${
           active ? 'text-gold2' : ''
         }`}
       >
         {column.label}
         <FontAwesomeIcon
           icon={!active ? faSort : sort.dir === 1 ? faSortUp : faSortDown}
-          className={`ml-1.5 h-3 ${active ? '' : 'opacity-40'}`}
+          className={`h-3 shrink-0 ${active ? '' : 'opacity-40'}`}
         />
       </button>
     </th>
@@ -155,7 +155,7 @@ function DroughtTable({
 }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-left">
+      <table className="w-full border-collapse text-left text-sm sm:text-base">
         <caption className="sr-only">
           Days since each champion's last skin, longest wait first
         </caption>
@@ -163,10 +163,10 @@ function DroughtTable({
           <tr>
             {/* The drought rank is an identity, not a row position: it stays
                 with the champion when another column does the sorting. */}
-            <th scope="col" className="w-10 py-2 text-right font-normal">
+            <th scope="col" className="w-8 py-2 pr-1 text-right font-normal sm:w-10">
               #
             </th>
-            <th scope="col" className="w-14 py-2 font-normal">
+            <th scope="col" className="w-10 py-2 pr-1 font-normal sm:w-16 sm:pr-2">
               <span className="sr-only">Last skin art</span>
             </th>
             {COLUMNS.map((column) => (
@@ -185,7 +185,7 @@ function DroughtTable({
               key={r.championId}
               className="border-b border-icon/10 transition duration-150 hover:bg-hextech-black/40"
             >
-              <td className="py-2 text-right font-serif text-sm tabular-nums text-grey1">
+              <td className="py-2 pr-1 text-right font-serif text-sm tabular-nums text-grey1">
                 {r.rank}
               </td>
               <td className="py-2">
@@ -194,7 +194,7 @@ function DroughtTable({
                   params={{ slug: r.lastSkinSlug }}
                   tabIndex={-1}
                   aria-hidden
-                  className="block w-14 shrink-0 outline outline-icon/20 -outline-offset-1 transition duration-150 hover:outline-gold2"
+                  className="flex min-h-7 w-9 shrink-0 items-center sm:w-14 outline outline-icon/20 -outline-offset-1 transition duration-150 hover:outline-gold2"
                 >
                   <img
                     src={skinThumb(r.lastSkinSplashUrl, 192)}
@@ -203,7 +203,7 @@ function DroughtTable({
                     alt=""
                     loading="lazy"
                     decoding="async"
-                    className="aspect-video w-full object-cover"
+                    className="aspect-video min-h-7 w-full object-cover"
                   />
                 </Link>
               </td>
@@ -211,27 +211,27 @@ function DroughtTable({
                 <Link
                   to="/champions/$id"
                   params={{ id: r.championId.toLowerCase() }}
-                  className="font-serif font-bold text-gold1 transition duration-150 hover:text-gold2"
+                  className="inline-flex min-h-7 min-w-7 items-center py-1 [overflow-wrap:anywhere] font-serif font-bold text-gold1 transition duration-150 hover:text-gold2"
                 >
                   {r.championName}
                 </Link>
               </td>
-              <td className="py-2 text-right tabular-nums text-gold1">
+              <td className="py-2 pr-3 text-right tabular-nums text-gold1 sm:pr-5">
                 {n(r.days)}
                 <span className="hidden text-xs text-grey1 sm:inline">
                   {' '}
                   · {years(r.days)}y
                 </span>
               </td>
-              <td className="py-2 pl-3">
+              <td className="py-2">
                 <Link
                   to="/skins/$slug"
                   params={{ slug: r.lastSkinSlug }}
-                  className="text-grey1 transition duration-150 hover:text-gold1"
+                  className="inline-flex min-h-7 min-w-7 items-center py-1 [overflow-wrap:anywhere] text-grey1 transition duration-150 hover:text-gold1"
                 >
                   {r.lastSkinName}
                 </Link>
-                <span className="block text-xs text-grey1/80">
+                <span className="block text-xs text-grey1">
                   <time dateTime={r.lastSkinDate}>
                     {fmtDate(r.lastSkinDate)}
                   </time>
@@ -474,7 +474,7 @@ function DroughtPage() {
             onChange={(e) => setFilter(e.target.value)}
             placeholder="Find a champion…"
             aria-label="Find a champion"
-            className="h-11 w-full bg-hextech-black/40 pl-9 pr-3 text-gold1 outline outline-icon/30 -outline-offset-2 placeholder:text-grey1/60 focus:outline-gold2"
+            className="h-11 w-full bg-hextech-black/40 pl-9 pr-3 text-gold1 outline outline-icon/30 -outline-offset-2 placeholder:text-grey1 focus:outline-gold2"
           />
         </div>
         <span className="shrink-0 text-sm text-grey1">

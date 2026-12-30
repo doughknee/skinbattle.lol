@@ -90,7 +90,7 @@ function LeaderboardsPage() {
         eyebrow="Community · named players only"
         title="Leaderboards"
         subtitle="Streaks, fastest solves, and battle volume. Guests can look. Only signed-in players hold a spot."
-        className="mb-8"
+        className="mb-8 max-sm:[&_h1]:text-[1.75rem] max-sm:[&_h1]:tracking-[0.06em]"
       />
 
       {!isAuthenticated && (

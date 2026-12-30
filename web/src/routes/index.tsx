@@ -149,35 +149,25 @@ function Hero({
 
       <div className="container relative z-10 mx-auto flex min-h-[100dvh] flex-col px-6 pt-28 pb-8">
         <div className="my-auto max-w-2xl">
-          <p className="animate-fade-up mb-4 text-sm font-semibold uppercase tracking-[0.3em] text-gold2">
-            Community rankings
+          <p className="animate-fade-up text-shadow-hero mb-3 text-balance text-xs font-semibold uppercase tracking-widest text-gold2 sm:text-sm">
+            League of Legends community skin rankings
           </p>
-          {/* The H1 says what the page is; the brand line under it is the
-              bigger type. A crawler reads the heading, a visitor reads the
-              room, and neither has to guess what the other saw. */}
           <h1
-            className="animate-fade-up text-shadow-hero font-serif text-2xl font-bold leading-tight text-gold2 md:text-4xl"
+            className="animate-fade-up text-shadow-hero font-serif text-5xl font-bold leading-[1.05] text-gold1 md:text-6xl"
             style={{ animationDelay: '100ms' }}
           >
-            League of Legends Skin Rankings — Decided by Players
+            Settle the skin debate.
           </h1>
           <p
-            className="animate-fade-up text-shadow-hero mt-3 font-serif text-5xl font-bold leading-[1.05] text-gold1 md:text-7xl"
-            style={{ animationDelay: '150ms' }}
-          >
-            Settle the skin debate.
-          </p>
-          <p
-            className="animate-fade-up text-shadow-hero mt-6 max-w-xl text-lg text-grey1 md:text-xl"
+            className="animate-fade-up text-shadow-hero mt-4 max-w-xl text-base text-gold1 md:text-lg"
             style={{ animationDelay: '200ms' }}
           >
-            Every League skin, ranked by community battles: head-to-head picks
-            and Tier Drop boards. Pick a winner, watch the rankings move. The
-            community decides.
+            Pick a winner head-to-head or rank a Tier Drop board. Watch your
+            picks move the community rankings.
           </p>
 
           <div
-            className="animate-fade-up mt-10 flex flex-col gap-4 sm:flex-row"
+            className="animate-fade-up mt-6 flex flex-col gap-3 sm:flex-row md:mt-8"
             style={{ animationDelay: '300ms' }}
           >
             <Link to="/battle" className={`group ${btnPrimary}`}>
@@ -198,7 +188,7 @@ function Hero({
 
           {/* Stat strip */}
           <div
-            className="animate-fade-up mt-12 flex flex-wrap gap-x-12 gap-y-6"
+            className="animate-fade-up mt-8 grid grid-cols-3 gap-2 sm:flex sm:gap-12"
             style={{ animationDelay: '400ms' }}
           >
             {community && community.champions > 0 && (
@@ -210,7 +200,7 @@ function Hero({
             {community && community.battles > 0 && (
               <Stat
                 value={formatCount(community.battles)}
-                label="Head-to-head battles"
+                label="Battles cast"
               />
             )}
           </div>
@@ -282,16 +272,20 @@ function SlidePlate({
         )}
       </p>
 
-      <div className="mt-4 flex gap-2">
+      <div className="mt-4 flex flex-col gap-2 text-sm min-[390px]:flex-row">
         <Link
           to="/skins/$slug"
           params={{ slug: slide.slug }}
-          className={`flex-1 ${btnSecondarySm}`}
+          className={`shrink-0 ${btnSecondarySm}`}
         >
           View skin
         </Link>
-        <Link to="/battle" className={`group flex-1 ${btnPrimarySm}`}>
-          Battle now
+        <Link
+          to="/battle"
+          search={{ champion: slide.championId.toLowerCase() }}
+          className={`group min-w-0 flex-1 text-center max-sm:px-2 ${btnPrimarySm}`}
+        >
+          Battle {slide.championName}
           <FontAwesomeIcon
             icon={faArrowRight}
             className="h-4 transition-transform duration-150 group-hover:translate-x-1"
@@ -307,7 +301,7 @@ function SlidePlate({
               onClick={() => onJump(i)}
               aria-label={`Show slide ${i + 1}`}
               aria-current={i === index}
-              className="group flex h-3 w-8 cursor-pointer items-center justify-center"
+              className="group inline-flex min-h-6 min-w-8 cursor-pointer items-center justify-center"
             >
               {/* The active dot widens by scaling an inner pill on the
                   compositor (transform) rather than animating width — switching
@@ -339,7 +333,7 @@ function BattleTeaser({ community }: { community: HomeState['community'] | null 
       <p className="mb-3 text-sm font-semibold uppercase tracking-[0.3em] text-gold2">
         The main event
       </p>
-      <h2 className="font-serif text-3xl font-bold text-gold2 md:text-5xl">
+      <h2 className="font-serif text-2xl font-bold text-gold2 md:text-4xl">
         Two skins enter. You decide.
       </h2>
       <p className="mx-auto mt-4 max-w-2xl text-lg text-grey1">
@@ -348,10 +342,10 @@ function BattleTeaser({ community }: { community: HomeState['community'] | null 
       </p>
 
       {community && community.battles > 0 && (
-        <div className="mt-10 flex flex-wrap items-center justify-center gap-x-14 gap-y-6">
+        <div className="mt-10 grid grid-cols-3 gap-2 sm:flex sm:justify-center sm:gap-12">
           <Stat
             value={formatCount(community.battles)}
-            label="Head-to-head battles"
+            label="Battles cast"
             center
           />
           <Stat
@@ -387,7 +381,7 @@ function DailyChallenges() {
     <section className="container mx-auto px-6 py-12">
       <div className="mb-10 flex items-end justify-between gap-4">
         <div>
-          <h2 className="font-serif text-3xl font-bold text-gold2 md:text-4xl">
+          <h2 className="font-serif text-2xl font-bold text-gold2 md:text-4xl">
             Today's Challenges
           </h2>
           <p className="mt-2 text-lg text-grey1">
@@ -411,7 +405,7 @@ function DailyChallenges() {
             className="group bg-hextech-black/30 p-8 outline outline-icon/20 -outline-offset-2 transition duration-150 hover:outline-icon"
           >
             <FontAwesomeIcon icon={g.icon} className="mb-4 h-9 w-9 text-gold2" />
-            <h3 className="mb-2 font-serif text-xl font-bold text-gold1 transition duration-150 group-hover:text-gold2">
+            <h3 className="mb-2 font-serif text-lg font-bold text-gold1 transition duration-150 group-hover:text-gold2">
               {g.label}
             </h3>
             <p className="text-grey1">{g.blurb}</p>
@@ -449,7 +443,7 @@ function DroughtHook({ drought }: { drought: HomeState['drought'] | null }) {
           <FontAwesomeIcon icon={faHourglassHalf} className="mr-2 h-3.5" />
           The Drought Index
         </p>
-        <h3 className="font-serif text-2xl font-bold text-gold1 md:text-3xl">
+        <h3 className="font-serif text-2xl font-bold text-gold1">
           {lead.championName} has waited {formatCount(lead.days)} days for a
           new skin.
         </h3>
@@ -494,7 +488,7 @@ function MirrorPitch() {
         <FontAwesomeIcon icon={faScaleUnbalanced} className="mr-2 h-3.5" />
         The Mirror
       </p>
-      <h3 className="font-serif text-2xl font-bold text-gold1 md:text-3xl">
+      <h3 className="font-serif text-2xl font-bold text-gold1">
         Every battle builds your tier list.
       </h3>
       <p className="mt-3 text-grey1">
@@ -524,7 +518,7 @@ function FinalCta() {
   return (
     <section className="container mx-auto px-6 pb-32 pt-12">
       <div className="relative overflow-hidden border-t-2 border-t-gold5 bg-hextech-black/40 px-8 py-16 text-center outline outline-icon/20 -outline-offset-2">
-        <h2 className="mb-4 font-serif text-3xl font-bold text-gold2 md:text-5xl">
+        <h2 className="mb-4 font-serif text-2xl font-bold text-gold2 md:text-4xl">
           The debate ends here.
         </h2>
         <p className="mx-auto mb-8 max-w-2xl text-lg text-grey1">
@@ -559,10 +553,12 @@ function Stat({
 }) {
   return (
     <div className={center ? 'text-center' : undefined}>
-      <div className="text-shadow-hero font-serif text-2xl font-bold text-gold1 md:text-3xl">
+      <div className="text-shadow-hero font-serif text-2xl font-bold text-gold1">
         {value}
       </div>
-      <div className="text-sm uppercase tracking-widest text-grey1">{label}</div>
+      <div className="text-xs uppercase text-grey1 sm:text-sm sm:tracking-widest">
+        {label}
+      </div>
     </div>
   )
 }

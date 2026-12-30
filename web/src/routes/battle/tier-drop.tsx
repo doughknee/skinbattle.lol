@@ -509,10 +509,10 @@ function TierListLanding({
             src={splash}
             alt=""
             aria-hidden
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-25 transition duration-500 group-hover:scale-105 group-hover:opacity-40"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[50%_30%] opacity-85 transition duration-500 group-hover:scale-105 group-hover:opacity-100"
           />
         )}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-hextech-black via-hextech-black/75 to-hextech-black/20" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-hextech-black/95 via-hextech-black/55 to-transparent" />
         <span aria-hidden className="card-sheen" />
         <div className="relative z-10">
           <p
@@ -563,7 +563,9 @@ function TierListLanding({
           whileTap={reduce ? undefined : { scale: 0.98, transition: { duration: 0.08 } }}
           className="flex items-center gap-3 bg-hextech-black/40 p-4 text-left outline outline-icon/20 -outline-offset-1 transition-colors hover:outline-gold2/60 disabled:opacity-50"
         >
-          <FontAwesomeIcon icon={faLayerGroup} className="h-5 shrink-0 text-gold2" />
+          <span className="flex w-6 shrink-0 justify-center">
+            <FontAwesomeIcon icon={faLayerGroup} className="h-5 text-gold2" />
+          </span>
           <span>
             <span className="block font-serif text-lg font-bold text-gold1">
               Make your own
@@ -587,7 +589,9 @@ function TierListLanding({
           whileTap={reduce ? undefined : { scale: 0.98, transition: { duration: 0.08 } }}
           className="flex items-center gap-3 bg-hextech-black/40 p-4 text-left outline outline-icon/20 -outline-offset-1 transition-colors hover:outline-gold2/60 disabled:opacity-50"
         >
-          <FontAwesomeIcon icon={faDice} className="h-5 shrink-0 text-gold2" />
+          <span className="flex w-6 shrink-0 justify-center">
+            <FontAwesomeIcon icon={faDice} className="h-5 text-gold2" />
+          </span>
           <span>
             <span className="block font-serif text-lg font-bold text-gold1">
               Surprise me
@@ -608,7 +612,7 @@ function TierListLanding({
         >
           <Link
             to="/battle/tier-drop/browse"
-            className="group inline-flex items-center gap-1.5 text-xs text-grey1/70 transition-colors hover:text-gold1"
+            className="group inline-flex items-center gap-1.5 text-xs text-grey1 transition-colors hover:text-gold1"
           >
             <FontAwesomeIcon icon={faUsers} className="h-3 text-gold2/60" />
             <span>
@@ -1187,7 +1191,7 @@ function Builder({
                   ) : null
                 })}
                 {placed[t].length === 0 && (
-                  <span className="px-2 text-xs text-grey1/40">
+                  <span className="px-2 text-xs text-grey1">
                     {locked ? 'Empty' : 'drop here'}
                   </span>
                 )}
@@ -1228,7 +1232,7 @@ function Builder({
               />
             ))}
             {unplaced.length === 0 && (
-              <span className="px-2 py-4 text-xs text-grey1/50">
+              <span className="px-2 py-4 text-xs text-grey1">
                 All placed. Submit when you're happy.
               </span>
             )}
@@ -1284,7 +1288,7 @@ function Builder({
         </>
       ) : (
         <>
-          <p className="mt-4 text-center text-xs text-grey1/70">
+          <p className="mt-4 text-center text-xs text-grey1">
             Drag a skin into a tier, or tap it to zoom in and place it. Pile as
             many into a tier as you like.
           </p>
@@ -1425,7 +1429,7 @@ function SkinZoom({
         <div className="flex flex-col items-center gap-3">
           <div className="flex items-center gap-3">
             <TierBadge tier={compare.yourTier} label="you" />
-            <FontAwesomeIcon icon={faArrowRight} className="h-3.5 text-grey1/40" />
+            <FontAwesomeIcon icon={faArrowRight} className="h-3.5 text-grey1" />
             <TierBadge tier={compare.communityTier} label="community" />
           </div>
           {compare.agreementPct !== null && (
@@ -1609,13 +1613,13 @@ function BoardPicker({
                 <div className="relative">
                   <FontAwesomeIcon
                     icon={faMagnifyingGlass}
-                    className="pointer-events-none absolute left-3 top-1/2 h-3.5 -translate-y-1/2 text-grey1/60"
+                    className="pointer-events-none absolute left-3 top-1/2 h-3.5 -translate-y-1/2 text-grey1"
                   />
                   <input
                     value={q}
                     onChange={(e) => setQ(e.target.value)}
                     placeholder={`Search ${tab === 'champions' ? 'champions' : 'lines'}…`}
-                    className="w-full bg-hextech-black/60 py-2 pl-9 pr-3 text-sm text-gold1 outline outline-icon/30 -outline-offset-1 placeholder:text-grey1/50 focus:outline-gold2"
+                    className="w-full bg-hextech-black/60 py-2 pl-9 pr-3 text-sm text-gold1 outline outline-icon/30 -outline-offset-1 placeholder:text-grey1 focus:outline-gold2"
                   />
                 </div>
               </motion.div>
@@ -1648,7 +1652,7 @@ function BoardPicker({
                             className="flex w-full cursor-pointer items-center justify-between gap-2 bg-hextech-black/40 px-3 py-2 text-left text-sm text-gold1 outline outline-icon/15 -outline-offset-1 transition-colors duration-150 hover:bg-gold5/15 hover:outline-gold2/60 disabled:cursor-wait disabled:opacity-50"
                           >
                             <span className="truncate font-semibold">{o.label}</span>
-                            <span className="shrink-0 text-xs tabular-nums text-grey1/70">
+                            <span className="shrink-0 text-xs tabular-nums text-grey1">
                               {o.count}
                             </span>
                           </button>
@@ -1940,7 +1944,7 @@ function TierShowcase({ ranking }: { ranking: SharedRankingRow[] }) {
                 </button>
               ))}
               {skins.length === 0 && (
-                <span className="px-2 text-xs text-grey1/40">Empty</span>
+                <span className="px-2 text-xs text-grey1">Empty</span>
               )}
             </div>
           </div>
@@ -2065,7 +2069,7 @@ function Choice({
       </span>
       <span className="flex flex-col">
         <span className={`font-bold ${active ? 'text-gold1' : 'text-grey1'}`}>{title}</span>
-        <span className="text-xs text-grey1/70">{desc}</span>
+        <span className="text-xs text-grey1">{desc}</span>
       </span>
     </button>
   )
@@ -2276,7 +2280,7 @@ function TierBadge({ tier, label }: { tier: TierName; label: string }) {
       >
         {tier}
       </span>
-      <span className="mt-0.5 text-[10px] uppercase tracking-wide text-grey1/60">
+      <span className="mt-0.5 text-[10px] uppercase tracking-wide text-grey1">
         {label}
       </span>
     </div>

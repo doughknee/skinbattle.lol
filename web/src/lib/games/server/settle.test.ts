@@ -1,11 +1,11 @@
 // The /settle hub judges 170 champions in one pass. Two things can drift and
 // both are guarded here: the aggregate voter query must give the same answer
 // skinVoters() gives for one skin (that function is the definition), and the
-// builder must apply answer.ts's two bars the way the champion page does.
+// builder must apply answer.ts's three checks the way the champion page does.
 
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
-import { MAX_CONFIDENT_UNCERTAINTY, MIN_CONFIDENT_VOTERS } from '../answer'
+import { MAX_CONFIDENT_UNCERTAINTY, MIN_CONFIDENT_BATTLES, MIN_CONFIDENT_VOTERS } from '../answer'
 import { skinVoters } from './ratings'
 import { allSkinVoters, buildSettleRows, needsYou, type HubSkin } from './settle'
 
@@ -79,18 +79,20 @@ describe('buildSettleRows', () => {
   const voters = new Map([
     ['ahri-1', { members: MIN_CONFIDENT_VOTERS, guests: 0 }],
     ['lux-1', { members: 1, guests: 1 }],
-    ['yone-1', { members: 5, guests: 0 }],
+    ['yone-1', { members: MIN_CONFIDENT_VOTERS, guests: 0 }],
+    ['akali-1', { members: MIN_CONFIDENT_VOTERS, guests: 0 }],
   ])
   const rows = buildSettleRows(
     [
       // Settled: tight band, enough people.
-      skin('ahri-1', 'Ahri', 40, 1650, MAX_CONFIDENT_UNCERTAINTY - 5),
+      skin('ahri-1', 'Ahri', MIN_CONFIDENT_BATTLES, 1650, MAX_CONFIDENT_UNCERTAINTY - 5),
       skin('ahri-2', 'Ahri', 12, 1500, 120),
       skin('ahri-3', 'Ahri', 0),
       // Provisional on the head count alone: band is in, 1.5 weighted voters.
-      skin('lux-1', 'Lux', 30, 1600, MAX_CONFIDENT_UNCERTAINTY),
+      skin('lux-1', 'Lux', MIN_CONFIDENT_BATTLES, 1600, MAX_CONFIDENT_UNCERTAINTY),
       // Provisional on the band: plenty of people, still wide.
-      skin('yone-1', 'Yone', 6, 1580, MAX_CONFIDENT_UNCERTAINTY + 40),
+      skin('yone-1', 'Yone', MIN_CONFIDENT_BATTLES, 1580, MAX_CONFIDENT_UNCERTAINTY + 40),
+      skin('akali-1', 'Akali', MIN_CONFIDENT_BATTLES - 1, 1580, MAX_CONFIDENT_UNCERTAINTY),
       // Nobody has touched it.
       skin('zed-1', 'Zed', 0),
       skin('zed-2', 'Zed', 0),
@@ -99,10 +101,11 @@ describe('buildSettleRows', () => {
   )
   const byId = new Map(rows.map((r) => [r.championId, r]))
 
-  it('applies both bars, and names the one still missing', () => {
+  it('requires all three conditions on the leader', () => {
     expect(byId.get('Ahri')).toMatchObject({ state: 'settled', missing: null, rated: 2, total: 3 })
     expect(byId.get('Lux')).toMatchObject({ state: 'provisional', missing: 'voters' })
     expect(byId.get('Yone')).toMatchObject({ state: 'provisional', missing: 'band' })
+    expect(byId.get('Akali')).toMatchObject({ state: 'provisional', leader: { battles: 199 } })
     expect(byId.get('Zed')).toMatchObject({ state: 'empty', missing: null, leader: null, total: 2 })
   })
 
@@ -110,13 +113,13 @@ describe('buildSettleRows', () => {
     expect(byId.get('Ahri')!.leader).toEqual({
       name: 'ahri-1',
       band: MAX_CONFIDENT_UNCERTAINTY - 5,
-      battles: 40,
+      battles: MIN_CONFIDENT_BATTLES,
       voters: MIN_CONFIDENT_VOTERS,
     })
     expect(byId.get('Lux')!.leader!.voters).toBe(2)
   })
 
   it('lists what needs you: a head count away first, then by band, then the untouched, and never the settled', () => {
-    expect(needsYou(rows).map((r) => r.championId)).toEqual(['Lux', 'Yone', 'Zed'])
+    expect(needsYou(rows).map((r) => r.championId)).toEqual(['Lux', 'Akali', 'Yone', 'Zed'])
   })
 })

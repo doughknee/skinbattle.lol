@@ -18,7 +18,6 @@ import {
   faCrown,
   faExpand,
   faFire,
-  faFlaskVial,
   faKeyboard,
   faMagnifyingGlassPlus,
   faRankingStar,
@@ -49,7 +48,6 @@ import { robotsMeta } from '~/lib/games/seo'
 import {
   bumpSessionBattles,
   isMilestone,
-  type RankingState,
 } from '~/lib/games/settle'
 import { btnChip, btnPrimarySm, btnSecondarySm } from '~/lib/ui'
 import { fallbackToRaw, skinThumb } from '~/lib/img'
@@ -133,7 +131,7 @@ export const Route = createFileRoute('/battle/')({
     // what it is settling.
     const scope = loaderData?.qb.scope ?? null
     const title = scope
-      ? `Help settle ${scope.championName}'s ranking | SkinBattle`
+      ? `Vote on ${scope.championName} skins | SkinBattle`
       : 'Battle | SkinBattle'
     const description = scope
       ? `Two ${scope.championName} skins at a time. Every pick adds evidence to the community ranking of ${scope.championName}'s wardrobe.`
@@ -148,8 +146,12 @@ export const Route = createFileRoute('/battle/')({
           description: scope
             ? description
             : 'Two League skins. Pick the one you like more. Every vote builds the community ranking, and your personal tier list.',
-          card: 'quick-battle',
-          path: '/battle',
+          ...(scope
+            ? {
+                imagePath: `/og/rankings/champion-${scope.championId.toLowerCase()}`,
+                path: `/battle?champion=${scope.slug}`,
+              }
+            : { card: 'quick-battle' as const, path: '/battle' }),
         }),
       ],
       // Start the splash downloads from the <head>, before the body parses or
@@ -636,7 +638,7 @@ function BattleCard({
           <motion.button
             onClick={() => onPick(skin.skinId)}
             aria-label={`Pick ${skin.name}`}
-            className="block h-full w-full cursor-pointer text-left"
+            className="block h-full w-full cursor-pointer text-left focus-visible:-outline-offset-4!"
           >
             <img
               ref={imgRef}
@@ -657,7 +659,7 @@ function BattleCard({
                 "legendary skin catching the light" beat. Clipped by the card's
                 overflow. */}
             <span aria-hidden className="card-sheen" />
-            <span className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col bg-gradient-to-t from-hextech-black/95 via-hextech-black/60 to-transparent px-4 pb-3 pt-10">
+            <span className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col bg-gradient-to-t from-hextech-black/95 via-hextech-black/60 to-transparent px-4 pb-5 pt-10 md:pb-3">
               <span className="font-serif text-lg font-bold leading-tight text-gold1 md:text-xl">
                 {skin.name}
               </span>
@@ -897,90 +899,25 @@ function Standing({
 
 // ─── the scoped session ("help settle") ─────────────────────────────────────
 
-// The verdict state as a chip, in the Verdict panel's own tones and words.
-function StateChip({ state }: { state: RankingState }) {
-  const tone =
-    state === 'settled'
-      ? 'bg-gold5/20 text-gold2 outline-gold2/50'
-      : state === 'provisional'
-        ? 'bg-blue5/30 text-blue1 outline-blue3/50'
-        : 'bg-hextech-black/40 text-grey1 outline-icon/25'
+function ScopeStrip({ scope }: { scope: BattleScope }) {
   return (
-    <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 align-middle font-sans text-xs font-bold uppercase tracking-wider outline -outline-offset-1 ${tone}`}
-    >
-      <FontAwesomeIcon
-        icon={state === 'settled' ? faRankingStar : faFlaskVial}
-        className="h-3"
-      />
-      {state === 'settled'
-        ? 'Settled'
-        : state === 'provisional'
-          ? 'Provisional'
-          : 'No battles yet'}
-    </span>
-  )
-}
-
-// What this session is settling, and how far along it is - the frame the
-// scoped arena sits in. Everything here is read from the server's resolution
-// of the scope, so the page can never claim to be settling a wardrobe it is
-// not actually dealing from. `contributed` is this user's lifetime count of
-// head-to-head battles on the wardrobe (stats.scopeBattles), refreshed with
-// every vote, so it survives a trip to the ranking page and back.
-function ScopeBanner({
-  scope,
-  contributed,
-}: {
-  scope: BattleScope
-  contributed: number
-}) {
-  return (
-    <section
-      aria-label="What this battle settles"
-      className="animate-fade-up relative z-20 mb-6 flex flex-col gap-4 bg-hextech-black/40 p-4 outline outline-icon/20 -outline-offset-1 sm:flex-row sm:items-center sm:justify-between"
-    >
-      <div className="min-w-0">
-        <p className="mb-1 text-xs font-semibold uppercase tracking-[0.25em] text-gold2">
-          Helping settle
+    <section aria-label="Live ranking" className="mt-3 border-t border-icon/20 pt-3 text-center">
+      <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+        <p className="text-sm text-grey1">
+          <span className="text-gold1">Live {scope.championName} ranking</span>
+          {' · '}{scope.total.toLocaleString('en-US')} skins · Every pick counts
         </p>
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-serif text-xl font-bold text-gold1">
-          {scope.championName}'s ranking
-          <StateChip state={scope.state} />
-        </p>
-        <p className="mt-1 text-sm text-grey1">
-          {scope.rated.toLocaleString()} of {scope.total.toLocaleString()} skins
-          rated
-          {contributed > 0 && (
-            <>
-              {' '}
-              · you've fought{' '}
-              <b className="text-gold1">{contributed.toLocaleString()}</b>{' '}
-              {contributed === 1 ? 'battle' : 'battles'} for it
-            </>
-          )}
-        </p>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Link
-          to="/champions/$id"
-          params={{ id: scope.championId.toLowerCase() }}
-          className={btnChip}
-        >
+        <Link to="/champions/$id" params={{ id: scope.slug.toLowerCase() }} className={btnChip}>
           <FontAwesomeIcon icon={faRankingStar} className="h-3.5 text-gold2" />
           See {scope.championName} rankings
         </Link>
-        <Link
-          to="/settle"
-          className="px-2 text-sm font-bold text-gold2 transition duration-150 hover:text-gold1"
-        >
-          More rankings that need you
+      </div>
+      <div className="mt-2 flex justify-center gap-5 text-sm text-grey1">
+        <Link to="/settle" className="py-1 transition hover:text-gold1">
+          More rankings
         </Link>
-        <Link
-          to="/battle"
-          className="px-2 text-sm text-grey1 transition duration-150 hover:text-gold1"
-        >
-          Battle everything instead
+        <Link to="/battle" className="py-1 transition hover:text-gold1">
+          Battle everything
         </Link>
       </div>
     </section>
@@ -1035,14 +972,6 @@ function MilestoneStrip({
           <FontAwesomeIcon icon={faArrowUp} className="h-4" />
           Keep battling
         </button>
-        <Link
-          to="/champions/$id"
-          params={{ id: scope.championId.toLowerCase() }}
-          className={btnSecondarySm}
-        >
-          <FontAwesomeIcon icon={faRankingStar} className="h-4" />
-          See {name} rankings
-        </Link>
         {n >= 5 && (
           <Link to="/profile" className={btnSecondarySm}>
             <FontAwesomeIcon icon={faScaleUnbalanced} className="h-4" />
@@ -1836,7 +1765,7 @@ function BattlePage() {
             ? 'Shuffle mode on — switch to Champion mode'
             : 'Switch to Shuffle mode'
         }
-        className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center outline -outline-offset-1 transition duration-150 ${
+        className={`flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center outline -outline-offset-1 transition duration-150 md:h-8 md:w-8 ${
           shuffleActive
             ? 'bg-gold5/30 text-gold1 outline-gold2'
             : 'bg-hextech-black/70 text-grey1 outline-icon/30 hover:text-gold1 hover:outline-gold2'
@@ -1852,7 +1781,7 @@ function BattlePage() {
         type="button"
         onClick={toggleMute}
         aria-label={muted ? 'Unmute sound' : 'Mute sound'}
-        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center bg-hextech-black/70 text-grey1 outline outline-icon/30 -outline-offset-1 transition duration-150 hover:text-gold1 hover:outline-gold2"
+        className="hidden h-8 w-8 shrink-0 cursor-pointer items-center justify-center bg-hextech-black/70 text-grey1 outline outline-icon/30 -outline-offset-1 transition duration-150 hover:text-gold1 hover:outline-gold2 sm:inline-flex"
       >
         <FontAwesomeIcon
           icon={muted ? faVolumeXmark : faVolumeHigh}
@@ -1862,7 +1791,7 @@ function BattlePage() {
     </Tooltip>
   )
   // Your slice next to the room: session this visit, best reign, your lifetime,
-  // the community total. A centered scoreboard strip under the title; every
+  // the community total. A centered scoreboard strip below the arena; every
   // figure reads the same — gold icon, bright value, muted label, and each rolls
   // on change (the Motion+ odometer).
   //
@@ -1914,12 +1843,12 @@ function BattlePage() {
       )}
       {stats.community > 0 && (
         <span className={`flex items-center gap-1.5 ${statChipCls}`}>
-          <FontAwesomeIcon icon={faUsers} className="h-3.5 text-gold2" />
+          <FontAwesomeIcon icon={faBolt} className="h-3.5 text-gold2" />
           <span className="tabular-nums">
             <b className="text-gold1">
               <AnimatedCount value={stats.community} />
             </b>{' '}
-            community
+            {stats.community === 1 ? 'battle cast' : 'battles cast'}
           </span>
         </span>
       )}
@@ -1946,7 +1875,7 @@ function BattlePage() {
         <button
           onClick={() => setTheater(true)}
           aria-label="Enter theater mode"
-          className="flex h-8 w-8 cursor-pointer items-center justify-center bg-hextech-black/70 text-grey1 outline outline-icon/30 -outline-offset-1 transition duration-150 hover:text-gold1 hover:outline-gold2"
+          className="hidden h-8 w-8 cursor-pointer items-center justify-center bg-hextech-black/70 text-grey1 outline outline-icon/30 -outline-offset-1 transition duration-150 hover:text-gold1 hover:outline-gold2 sm:inline-flex"
         >
           <FontAwesomeIcon icon={faExpand} className="h-3.5" />
         </button>
@@ -1965,7 +1894,7 @@ function BattlePage() {
     <div ref={arenaRef} className="relative w-full">
       <div
         className={`grid w-full grid-cols-1 md:grid-cols-2 ${
-          theater ? 'gap-2 md:gap-3' : 'gap-3 md:gap-4'
+          theater ? 'gap-2 md:gap-3' : 'gap-5 md:gap-4'
         }`}
       >
         <BattleCard
@@ -2026,36 +1955,19 @@ function BattlePage() {
   )
 
   return (
-    <div className="container mx-auto max-w-5xl px-6 pt-28 pb-16">
-      {/* Header doubles as the arena toolbar: title on the left, the utility
-          controls aligned with it on the right (same row, so they never read as
-          two stranded clusters), and a scoreboard strip spanning underneath.
-          z-20 + the bottom margin keep it all legible above a champion's flames. */}
-      <header className="animate-fade-up relative z-20 mb-7">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-          <div>
-            <p className="mb-1.5 text-sm font-semibold uppercase tracking-[0.3em] text-gold2">
-              {scope ? `${scope.championName} skins` : 'Endless'} · which do you
-              like more?
-            </p>
-            <h1 className="font-serif text-4xl md:text-5xl font-bold text-gold1">
-              Head-to-Head
-            </h1>
-          </div>
-          {controls}
+    <div className="container mx-auto max-w-5xl px-4 pt-20 pb-16 md:px-6 md:pt-28">
+      <header className="animate-fade-up relative z-20 mb-3 flex items-center justify-between gap-2 md:mb-7">
+        <div className="min-w-0">
+          <p className="mb-1.5 hidden text-sm font-semibold uppercase tracking-[0.3em] text-gold2 md:block">
+            {scope ? `${scope.championName} skins` : 'Endless'} · which do you like more?
+          </p>
+          <h1 className="font-serif text-xl font-bold text-gold1 sm:text-3xl md:text-5xl">
+            {scope && <span className="md:hidden">{scope.championName} </span>}
+            Head-to-Head
+          </h1>
         </div>
-        {hasStats && (
-          // The strip's height is reserved (min-h) so the arena doesn't jump when
-          // the client-only contents (statsReady) fade in just after hydration.
-          <div className="mt-5 border-t border-gold5/15 pt-3.5">
-            <div className="min-h-[1.5rem]">{statsReady && statsLine}</div>
-          </div>
-        )}
+        {controls}
       </header>
-
-      {scope && (
-        <ScopeBanner scope={scope} contributed={stats.scopeBattles ?? 0} />
-      )}
 
       {/* The arena. Stacked on mobile (thumb-first - share links open on
           phones), side by side from md up. In theater mode it relocates
@@ -2112,6 +2024,16 @@ function BattlePage() {
         <>
           {arena}
           <FeedbackBar feedback={feedback} />
+          <div className="relative z-10 flex min-h-6 items-center justify-center gap-4">
+            {hasStats && statsReady && statsLine}
+            <button
+              type="button"
+              onClick={toggleMute}
+              className="min-h-11 shrink-0 text-sm text-gold2 hover:text-gold1 sm:hidden"
+            >
+              {muted ? 'Unmute' : 'Mute'} sound
+            </button>
+          </div>
           <Standing feedback={feedback} scopeName={scope?.championName} />
           <ConsensusCallout feedback={feedback} />
           {scope && milestone > 0 && (
@@ -2122,6 +2044,7 @@ function BattlePage() {
               onKeep={keepBattling}
             />
           )}
+          {scope && <ScopeStrip scope={scope} />}
         </>
       )}
 

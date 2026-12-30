@@ -16,7 +16,7 @@
 // the browser; answer.test.ts asserts the two stay equal.
 export const FRESH_UNCERTAINTY = 350
 
-// A ranking is quotable once its leader's band is at most this wide.
+// A ranking is quotable only if its leader's band is at most this wide.
 //
 // Derivation, from the engine's own numbers - not a new statistical model.
 // runRefit sets uncertainty = FRESH_UNCERTAINTY / sqrt(weighted battles), so
@@ -41,21 +41,10 @@ export const weightedBattlesFor = (uncertainty: number): number =>
 // reason FRESH_UNCERTAINTY is; answer.test.ts asserts the two stay equal.
 export const VOTER_SKIN_CAP = 6
 
-// Distinct voters the leader needs before "is the highest-rated" is a claim
-// about a community rather than about one person's afternoon.
-//
-// Derived from the two constants above, not chosen: the refit caps any ONE
-// voter's weighted pull on a single skin at VOTER_SKIN_CAP, and a
-// ±MAX_CONFIDENT_UNCERTAINTY band needs weightedBattlesFor() weighted battles
-// to exist at all. Divide, round up, and you have the smallest number of
-// people that band can honestly have come from. The band already implied this
-// floor - nothing enforced it, because Tier Drop's per-skin cap is per
-// submission with no ceiling across submissions, and the refit never asked
-// how many people were in the room. So this is not a new bar so much as the
-// identity half of the one already published.
-export const MIN_CONFIDENT_VOTERS = Math.ceil(
-  weightedBattlesFor(MAX_CONFIDENT_UNCERTAINTY) / VOTER_SKIN_CAP,
-)
+// Participation floors are independent of the band. Many repeated battles
+// can narrow a band without showing broad community support.
+export const MIN_CONFIDENT_VOTERS = 50
+export const MIN_CONFIDENT_BATTLES = 200
 
 // What a signed-out cookie is worth as a *person*. Deliberately the same 0.5
 // as GUEST_WEIGHT, and deliberately a separate constant: that one discounts a
@@ -106,7 +95,7 @@ export interface AnswerBlock {
   confidence: AnswerConfidence
   // The direct answer. One sentence, always grammatical, never empty.
   answer: string
-  // What the answer rests on. One or two sentences.
+  // Sample size, verdict criteria and coverage.
   basis: string
 }
 
@@ -151,13 +140,34 @@ export const hasEnoughVoters = (v: AnswerVoters | null | undefined): boolean =>
   count(v?.members) + GUEST_VOTER_WEIGHT * count(v?.guests) >=
   MIN_CONFIDENT_VOTERS
 
-// The published rule, in one sentence, from the three constants above. Both
-// block builders call it so a reader who meets it on a ranking and again on a
-// skin meets the same numbers in the same words; only the subject moves,
-// because a ranking's claim is about its leader and a dossier's is about the
-// one skin it covers.
+export const hasEnoughBattles = (battles: number | null | undefined): boolean =>
+  count(battles) >= MIN_CONFIDENT_BATTLES
+
+// A ranking uses its leader's record. A dossier uses the skin's own record.
+export function missingConfidence(
+  band: number,
+  voters: AnswerVoters,
+  battles: number,
+): 'band' | 'voters' | 'battles' | null {
+  if (!isConfident(band)) return 'band'
+  if (!hasEnoughVoters(voters)) return 'voters'
+  if (!hasEnoughBattles(battles)) return 'battles'
+  return null
+}
+
 const settledRule = (subject: string): string =>
-  `A placing here is settled once its band reaches ±${num(MAX_CONFIDENT_UNCERTAINTY)} Elo, which takes about ${plural(weightedBattlesFor(MAX_CONFIDENT_UNCERTAINTY), 'weighted battle')}, and once ${plural(MIN_CONFIDENT_VOTERS, 'separate voter')} stand behind ${subject}, counting a signed-out visitor as half a person.`
+  `For a settled verdict, ${subject} needs a band of ±${num(MAX_CONFIDENT_UNCERTAINTY)} Elo or narrower, at least ${plural(MIN_CONFIDENT_BATTLES, 'battle')} and at least ${plural(MIN_CONFIDENT_VOTERS, 'separate voter')} after weighting. Each signed-out visitor counts as half a voter.`
+
+const provisionalReason = (missing: 'band' | 'voters' | 'battles', band: number) => {
+  switch (missing) {
+    case 'band':
+      return band ? `at ±${num(band)} that placing is provisional` : 'its uncertainty is still unknown'
+    case 'voters':
+      return 'it needs more voters to confirm its place'
+    case 'battles':
+      return 'it needs more battles to confirm its place'
+  }
+}
 
 // A "battle", in every sentence below and on every page that prints a
 // battle count, is one appearance in a head-to-head pick OR one placement on
@@ -193,50 +203,29 @@ export function answerBlock(input: AnswerInput): AnswerBlock {
     rated === 1 ? 'has' : 'have'
   } battle data.`
 
-  // Two conditions, one verdict. The band asks whether the order is real; the
-  // head count asks whose order it is. Thirteen battles from one person buy
-  // exactly the same ±100 as thirteen from thirteen people, so a site selling
-  // *community* rankings cannot let the band answer both questions alone.
   const heads = voterHeads(leader.voters)
   // Dropped entirely at zero rather than printed as "0 voters": a leader with
   // battles and no traceable voter is a data fault, not a sentence to write.
   const from = heads > 0 ? ` from ${plural(heads, 'voter')}` : ''
 
-  if (isConfident(leader.uncertainty) && hasEnoughVoters(leader.voters)) {
+  const missing = missingConfidence(leader.uncertainty, leader.voters, battles)
+  const basis = `${plural(battles, 'battle')}${from} for ${name}. ${settledRule('the leader')} ${coverage}`
+  if (!missing) {
     return {
       confidence: 'confident',
       answer: `${name} is the highest-rated of the ${scope}, at ${rating} Elo (±${num(band)}).`,
-      basis: `That rests on ${plural(battles, 'battle')} for ${name}${from}, a band narrow enough to separate it from the field and enough separate people, counting a signed-out visitor as half, to call it a community result. ${coverage}`,
+      basis,
     }
   }
 
-  // Provisional: the ordinary case at current volume, and written to read like
-  // a measurement rather than an apology. The number is real; the ranking just
-  // is not settled, and the page says which of the two bars it missed. Same
-  // word either way - one scale, one vocabulary, both explained on
-  // /methodology - because a reader should never have to learn a second one.
   const lead =
     rated === 1
       ? `${name} is the only one of the ${scope} with battle data so far, at ${rating} Elo`
       : `${name} currently rates highest of the ${scope}, at ${rating} Elo`
-  const rule = settledRule('the leader')
-
-  if (!isConfident(leader.uncertainty)) {
-    return {
-      confidence: 'provisional',
-      answer: `${lead}, but at ±${num(band)} that placing is provisional.`,
-      basis: `It rests on ${plural(battles, 'battle')}${from} so far. ${rule} ${coverage}`,
-    }
-  }
-
-  // The band is inside the bar and the ranking still is not settled: the
-  // evidence is there, the crowd is not. Naming that plainly is the whole
-  // point of the rule - a narrow band from two people is a strong measurement
-  // of two people.
   return {
     confidence: 'provisional',
-    answer: `${lead}, but too few people have voted on it for that placing to be settled.`,
-    basis: `Its band is tight, at ±${num(band)} over ${plural(battles, 'battle')}${from}, but a community ranking needs more than that. ${rule} ${coverage}`,
+    answer: `${lead}, but ${provisionalReason(missing, band)}.`,
+    basis,
   }
 }
 
@@ -246,11 +235,6 @@ export function answerBlock(input: AnswerInput): AnswerBlock {
 // these is best", so its sentence is about a leader; a dossier asks "how good
 // is this one, and is that placing settled", so its sentence is about the skin
 // the page is named after - which is usually not anyone's leader.
-//
-// Same two bars decide both, from the same two predicates and the same three
-// numbers: this is a second sentence, not a second scale. Expect provisional
-// to dominate here and build it as a first-class state - a dossier's voter
-// count is its OWN, and most skins have only a handful.
 export interface SkinAnswerInput {
   name: string
   // null when the skin has never been battled.
@@ -295,25 +279,12 @@ export function skinAnswerBlock(input: SkinAnswerInput): AnswerBlock {
   const rank = count(c.rank)
   const place = rank >= 1 && rank <= rated ? `, #${num(rank)} of ${plural(rated, 'ranked skin')}` : ''
 
-  if (isConfident(c.uncertainty) && hasEnoughVoters(c.voters)) {
-    return {
-      confidence: 'confident',
-      answer: `${name} rates ${rating} Elo (±${num(band)})${place}.`,
-      basis: `That rests on ${plural(battles, 'battle')}${from}, a band narrow enough to hold the placing against the field and enough separate people, counting a signed-out visitor as half, to call it a community result.`,
-    }
-  }
-
-  if (!isConfident(c.uncertainty)) {
-    return {
-      confidence: 'provisional',
-      answer: `${name} currently rates ${rating} Elo${place}, but at ±${num(band)} that placing is provisional.`,
-      basis: `It rests on ${plural(battles, 'battle')}${from} so far. ${settledRule('it')}`,
-    }
-  }
-
+  const missing = missingConfidence(c.uncertainty, c.voters, battles)
   return {
-    confidence: 'provisional',
-    answer: `${name} rates ${rating} Elo${place}, but too few people have voted on it for that placing to be settled.`,
-    basis: `Its band is tight, at ±${num(band)} over ${plural(battles, 'battle')}${from}, but a community ranking needs more than that. ${settledRule('it')}`,
+    confidence: missing ? 'provisional' : 'confident',
+    answer: missing
+      ? `${name} currently rates ${rating} Elo${place}, but ${provisionalReason(missing, band)}.`
+      : `${name} rates ${rating} Elo (±${num(band)})${place}.`,
+    basis: `${plural(battles, 'battle')}${from}. ${settledRule('this skin')}`,
   }
 }

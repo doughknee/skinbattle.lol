@@ -8,12 +8,17 @@ import { btnChip, btnPrimarySm } from '~/lib/ui'
 import { fetchSettleHub } from '~/lib/games/serverFns'
 import { ogMeta } from '~/lib/games/ogMeta'
 import { robotsMeta } from '~/lib/games/seo'
-import { MAX_CONFIDENT_UNCERTAINTY } from '~/lib/games/answer'
+import {
+  hasEnoughBattles,
+  MAX_CONFIDENT_UNCERTAINTY,
+  MIN_CONFIDENT_BATTLES,
+  MIN_CONFIDENT_VOTERS,
+} from '~/lib/games/answer'
 import { readSessionBattles } from '~/lib/games/settle'
 import type { SettleRow } from '~/lib/games/types'
 
 // The participation hub: which champion rankings still need people, by the
-// same two bars every champion page judges itself with. A routing page, not
+// same three checks every champion page judges itself with. A routing page, not
 // a landing page - it is noindexed, it lives outside the site map, and every
 // row hands the visitor to a scoped battle (/battle?champion=<id>). The
 // wording is the model's own numbers: a band against the published bar and a
@@ -24,7 +29,7 @@ export const Route = createFileRoute('/settle')({
   head: () => {
     const title = 'Rankings that need you | SkinBattle'
     const description =
-      'Which champion skin rankings are still provisional, and where a few battles would settle them.'
+      'See which champion skin rankings need votes and pick your favorites in head-to-head battles.'
     return {
       meta: [
         { title },
@@ -50,14 +55,7 @@ const n = (v: number) => v.toLocaleString('en-US')
 function detail(row: SettleRow): string {
   const l = row.leader
   if (!l) return `${n(row.total)} ${row.total === 1 ? 'skin' : 'skins'}, none battled yet.`
-  if (row.missing === 'voters') {
-    return `${l.name} leads at ±${n(l.band)}, but only ${n(l.voters)} ${
-      l.voters === 1 ? 'person has' : 'people have'
-    } voted on it. A settled placing needs more separate voters, counting a signed-out visitor as half.`
-  }
-  return `${l.name} leads at ±${n(l.band)} over ${n(l.battles)} ${
-    l.battles === 1 ? 'battle' : 'battles'
-  }. A placing settles once its band reaches ±${n(MAX_CONFIDENT_UNCERTAINTY)}.`
+  return `${l.name} leads at ±${n(l.band)} Elo · ${n(l.battles)} ${l.battles === 1 ? 'battle' : 'battles'} · ${n(l.voters)} ${l.voters === 1 ? 'voter' : 'voters'}`
 }
 
 function SettlePage() {
@@ -87,11 +85,14 @@ function SettlePage() {
           Rankings that need you
         </h1>
         <p className="mt-3 max-w-2xl text-grey1">
-          {n(counts.provisional)} of {n(counts.champions)} champion rankings are
-          still provisional and {n(counts.empty)}{' '}
-          {counts.empty === 1 ? 'has' : 'have'} no battles at all; {n(counts.settled)}{' '}
-          {counts.settled === 1 ? 'is' : 'are'} settled. Pick a champion and every
-          battle you fight adds evidence to that ranking.{' '}
+          {n(counts.provisional)} live rankings need votes · {n(counts.empty)} awaiting
+          a first battle · {n(counts.settled)} settled
+        </p>
+        <p className="mt-2 max-w-2xl text-sm text-grey1">
+          A settled ranking requires the leader to have a band of
+          ±{MAX_CONFIDENT_UNCERTAINTY} Elo or narrower, {MIN_CONFIDENT_BATTLES}+
+          battles and {MIN_CONFIDENT_VOTERS}+ separate voters after weighting.
+          Each signed-out voter counts as half.{' '}
           <Link
             to="/methodology"
             className="text-gold2 underline underline-offset-2 transition duration-150 hover:text-gold1"
@@ -127,7 +128,9 @@ function SettlePage() {
                   {row.state === 'provisional'
                     ? row.missing === 'voters'
                       ? 'Needs more voters'
-                      : 'Top spot provisional'
+                      : !hasEnoughBattles(row.leader?.battles)
+                        ? 'Needs more battles'
+                        : 'Early leader · needs votes'
                     : 'No battles yet'}
                 </span>
                 <span className="text-xs text-grey1">
@@ -165,8 +168,7 @@ function SettlePage() {
       )}
       {rows.length === 0 && (
         <p className="text-grey1">
-          Every champion ranking is settled. That has never happened; if you are
-          reading this, go argue with one on the{' '}
+          No rankings need votes right now. Explore the{' '}
           <Link
             to="/champions"
             className="text-gold2 underline underline-offset-2 hover:text-gold1"

@@ -59,10 +59,10 @@ function DoorTile({
             <i />
           </span>
         )}
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-hextech-black/60 outline outline-gold2/50 -outline-offset-2">
+        <span className="relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-hextech-black/60 outline outline-gold2/50 -outline-offset-2">
           <FontAwesomeIcon icon={section.icon} className="h-5 text-gold1" />
         </span>
-        <span className="min-w-0 flex-1">
+        <span className="relative z-10 min-w-0 flex-1">
           <span className="block font-serif text-xl font-bold text-gold1">
             {section.label}
           </span>
@@ -70,7 +70,7 @@ function DoorTile({
         </span>
         <FontAwesomeIcon
           icon={faChevronRight}
-          className="h-4 shrink-0 text-gold2"
+          className="relative z-10 h-4 shrink-0 text-gold2"
         />
       </Link>
 
@@ -127,7 +127,7 @@ export default function MobileNav() {
         onClick={() => setOpen(true)}
         aria-label="Open menu"
         aria-expanded={open}
-        className="flex h-10 w-10 cursor-pointer items-center justify-center bg-hextech-black/40 text-grey1 outline outline-icon/30 -outline-offset-1 transition duration-150 hover:text-gold1 hover:outline-icon md:hidden"
+        className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center bg-hextech-black/40 text-grey1 outline outline-icon/30 -outline-offset-1 transition duration-150 hover:text-gold1 hover:outline-icon md:hidden"
       >
         <FontAwesomeIcon icon={faBars} className="h-5 text-gold2" />
       </button>
@@ -144,7 +144,7 @@ export default function MobileNav() {
             <Link
               to="/"
               aria-label="SkinBattle home"
-              className="flex items-center gap-2"
+              className="flex min-h-[44px] min-w-[44px] items-center gap-2"
             >
               <CrownMark className="h-8 w-8" />
               <Wordmark className="text-lg" />
@@ -153,7 +153,7 @@ export default function MobileNav() {
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close menu"
-              className="ml-auto flex h-10 w-10 cursor-pointer items-center justify-center bg-hextech-black/40 text-grey1 outline outline-icon/30 -outline-offset-1 transition duration-150 hover:text-gold1 hover:outline-icon"
+              className="ml-auto flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center bg-hextech-black/40 text-grey1 outline outline-icon/30 -outline-offset-1 transition duration-150 hover:text-gold1 hover:outline-icon"
             >
               <FontAwesomeIcon icon={faXmark} className="h-5" />
             </button>

@@ -15,8 +15,11 @@ import ErrorState from '~/components/ErrorState'
 import PageHeader from '~/components/PageHeader'
 import { RouteSkeleton } from '~/components/Skeletons'
 import { fetchCatalog } from '~/lib/games/serverFns'
+import { btnSecondarySm } from '~/lib/ui'
 import { createSearcher } from '~/lib/search'
 import type { CatalogSkinEntry } from '~/lib/games/types'
+
+const PAGE_SIZE = 60
 
 const sortOptions = [
   { value: 'az', label: 'A → Z' },
@@ -68,33 +71,36 @@ export const Route = createFileRoute('/skins/')({
 
 function SkinCard({ skin, compact }: { skin: CatalogSkinEntry; compact: boolean }) {
   return (
-    <li className="card-sheen-host group relative aspect-video overflow-hidden bg-hextech-black/40 transition duration-300 hover:shadow-glow">
+    // Reserve the splash plus the caption even while the browser skips an
+    // offscreen link. Its intrinsic size estimate never sizes the grid row.
+    <li
+      className={`card-sheen-host group relative box-content aspect-[16/9] w-full overflow-hidden bg-hextech-black/60 transition-shadow duration-150 hover:shadow-glow ${compact ? 'pb-14' : 'pb-16'}`}
+    >
       <Link
         to="/skins/$slug"
         params={{ slug: skin.slug }}
-        className="absolute inset-0 z-0 block"
+        className="absolute inset-0 block [content-visibility:auto] [contain-intrinsic-size:240px]"
       >
-        <img
-          src={skinThumb(skin.splashUrl, 768)}
-          data-raw={skin.splashUrl}
-          onError={fallbackToRaw}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className="h-full w-full object-cover object-[50%_16%] transition duration-500 ease-out group-hover:scale-105 group-hover:brightness-110 group-hover:saturate-[1.06]"
-        />
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-t from-hextech-black via-hextech-black/25 to-transparent"
-        />
+        <span className="block aspect-[16/9] w-full overflow-hidden">
+          <img
+            src={skinThumb(skin.splashUrl, 768)}
+            data-raw={skin.splashUrl}
+            onError={fallbackToRaw}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="h-full w-full object-cover object-[50%_16%] transition duration-500 ease-out group-hover:scale-105 group-hover:brightness-110 group-hover:saturate-[1.06]"
+          />
+        </span>
         <span aria-hidden className="card-sheen" />
         <span
           aria-hidden
           className="pointer-events-none absolute inset-0 z-10 outline outline-icon/25 -outline-offset-1 transition duration-300 group-hover:outline-gold2"
         />
-        <span className="absolute inset-x-0 bottom-0 z-20 p-3">
+        <span className="block px-1 py-1 sm:px-2">
           <span
-            className={`text-shadow-hero block truncate font-serif font-bold text-gold1 transition-colors duration-150 group-hover:text-gold2 ${compact ? 'text-sm' : 'text-lg'}`}
+            title={skin.name}
+            className={`line-clamp-2 text-gold1 transition-colors duration-150 group-hover:text-gold2 ${compact ? 'min-h-8 text-xs leading-4' : 'min-h-[2.5rem] text-sm leading-snug lg:font-serif lg:font-bold'}`}
           >
             {skin.name}
           </span>
@@ -113,6 +119,11 @@ function AllSkinsPage() {
   const { skins, championCount } = Route.useLoaderData()
 
   const [query, setQuery] = useState('')
+  const [limit, setLimit] = useState(PAGE_SIZE)
+  const filterSkins = (value: string) => {
+    setQuery(value)
+    setLimit(PAGE_SIZE)
+  }
   const [sortBy, setSortBy] = useState('az')
   const [density, setDensity] = useState<Density>('comfortable')
 
@@ -130,9 +141,7 @@ function AllSkinsPage() {
     [skins],
   )
 
-  // Filter and sort live in component state, never in the URL: a crawler only
-  // ever sees the full list, so there are no filter/sort permutations to index
-  // and nothing to canonicalise away.
+  // Search and sort the full catalog before taking the visible page.
   const visible = useMemo(() => {
     const filtered = searcher.search(query)
     switch (sortBy) {
@@ -151,9 +160,11 @@ function AllSkinsPage() {
     return filtered
   }, [searcher, query, sortBy])
 
+  const page = visible.slice(0, limit)
+  const remaining = visible.length - page.length
   const compact = density === 'compact'
   const densityBtn = (active: boolean) =>
-    `flex h-10 w-10 cursor-pointer items-center justify-center outline -outline-offset-1 transition duration-150 ${
+    `flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center outline -outline-offset-1 transition duration-150 ${
       active
         ? 'bg-gold5/30 text-gold1 outline-gold2'
         : 'bg-hextech-black/40 text-grey1 outline-icon/30 hover:text-gold1 hover:outline-icon'
@@ -172,8 +183,8 @@ function AllSkinsPage() {
 
       {/* Toolbar: search / sort / density - the same controls as the By
           Champion lens, so switching views doesn't switch idioms. */}
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <div className="relative w-full sm:w-auto sm:min-w-56 sm:max-w-xs sm:flex-1">
+      <div className="mb-6 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 sm:grid-cols-[minmax(0,20rem)_11rem_auto_1fr] sm:gap-3">
+        <div className="relative col-span-full h-10 min-w-0 sm:col-span-1">
           <FontAwesomeIcon
             icon={faMagnifyingGlass}
             className="pointer-events-none absolute left-3 top-1/2 h-3.5 -translate-y-1/2 text-gold2"
@@ -181,23 +192,26 @@ function AllSkinsPage() {
           <input
             type="search"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => filterSkins(e.target.value)}
             placeholder="Filter skins…"
             aria-label="Filter skins"
             className="h-10 w-full bg-hextech-black/40 pl-9 pr-3 text-sm text-gold1 placeholder-grey1 outline outline-icon/30 -outline-offset-1 hover:outline-icon"
           />
         </div>
-        <div className="w-44">
+        <div className="h-10 min-w-0">
           <Dropdown
             options={sortOptions}
-            onSelect={setSortBy}
+            onSelect={(value) => {
+              setSortBy(value)
+              setLimit(PAGE_SIZE)
+            }}
             label={
               sortOptions.find((o) => o.value === sortBy)?.label ?? 'Sort By'
             }
             selectedValue={sortBy}
           />
         </div>
-        <div className="flex gap-1.5" role="group" aria-label="Grid density">
+        <div className="flex h-10 w-21 shrink-0 gap-1" role="group" aria-label="Grid density">
           <button
             onClick={() => changeDensity('comfortable')}
             aria-label="Comfortable grid"
@@ -217,8 +231,8 @@ function AllSkinsPage() {
             <FontAwesomeIcon icon={faTableCells} className="h-4" />
           </button>
         </div>
-        <p className="ml-auto text-sm text-grey1 tabular-nums">
-          {visible.length.toLocaleString()} of {skins.length.toLocaleString()}
+        <p className="justify-self-end whitespace-nowrap text-xs text-grey1 tabular-nums sm:text-sm">
+          {page.length.toLocaleString('en-US')} of {visible.length.toLocaleString('en-US')}
         </p>
       </div>
 
@@ -227,21 +241,36 @@ function AllSkinsPage() {
           icon={faMagnifyingGlass}
           title={`No skins match “${query}”`}
           message="Try a different name, or clear the search to see the whole catalog."
-          action={{ label: 'Clear search', onClick: () => setQuery('') }}
+          action={{ label: 'Clear search', onClick: () => filterSkins('') }}
           compact
         />
       ) : (
-        <ul
-          className={
-            compact
-              ? 'grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6'
-              : 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4'
-          }
-        >
-          {visible.map((skin) => (
-            <SkinCard key={skin.id} skin={skin} compact={compact} />
-          ))}
-        </ul>
+        <>
+          {/* The toolbar stays mounted when the grid changes density. */}
+          <ul
+            key={density}
+            className={
+              compact
+                ? '-mx-3 grid grid-cols-3 gap-2 sm:mx-0 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6'
+                : 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4'
+            }
+          >
+            {page.map((skin) => (
+              <SkinCard key={skin.id} skin={skin} compact={compact} />
+            ))}
+          </ul>
+          {remaining > 0 && (
+            <div className="mt-6 flex justify-center">
+              <button
+                type="button"
+                className={btnSecondarySm}
+                onClick={() => setLimit((count) => count + PAGE_SIZE)}
+              >
+                Show more skins ({remaining.toLocaleString('en-US')} remaining)
+              </button>
+            </div>
+          )}
+        </>
       )}
     </div>
   )

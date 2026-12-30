@@ -2,8 +2,9 @@
 // SAME pickers the catalog-wide deal uses. These guard the two pure pieces:
 // the pool restriction, and the within-wardrobe standing the feedback prints.
 
+import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
-import { scopePool, scopedStanding, type RatedSkin } from './quickbattle'
+import { scopePool, scopeState, scopedStanding, type RatedSkin } from './quickbattle'
 
 const skin = (
   id: string,
@@ -52,5 +53,32 @@ describe('scopedStanding', () => {
     expect(scopedStanding(pool, '1')).toMatchObject({ rank: 1, above: null, below: { name: 'Ahri 2', rank: 2 } })
     expect(scopedStanding(pool, '3')).toBeNull()
     expect(scopedStanding(pool, 'nope')).toBeNull()
+  })
+})
+
+describe('scopeState', () => {
+  it('requires all three checks on the leader, regardless of other skins', () => {
+    const db = new DatabaseSync(':memory:')
+    try {
+      db.exec(`
+        CREATE TABLE skin_ratings (skin_id TEXT, rating REAL, uncertainty REAL, battles INTEGER, wins INTEGER, last_battle_at TEXT);
+        CREATE TABLE game_users (id TEXT, logto_sub TEXT);
+        CREATE TABLE game_events (user_id TEXT, game TEXT, type TEXT, payload TEXT);
+        INSERT INTO skin_ratings VALUES ('1', 1600, 100, 200, 120, NULL);
+      `)
+      const add = db.prepare(`INSERT INTO game_events VALUES (?, 'quick-battle', 'battle_voted', '{"winnerId":"1","loserId":"2"}')`)
+      for (let i = 0; i < 99; i++) add.run(String(i))
+      const leader = skin('1', 'Ahri', 1600, 200)
+      const runnerUp = skin('2', 'Ahri', 1500, 300)
+      expect(scopeState(db, [])).toBe('empty')
+      expect(scopeState(db, [leader, runnerUp])).toBe('provisional')
+      add.run('99') // 100 distinct guests count as 50 voters.
+      expect(scopeState(db, [leader, runnerUp])).toBe('settled')
+      expect(scopeState(db, [{ ...leader, battles: 199 }, runnerUp])).toBe('provisional')
+      db.exec('UPDATE skin_ratings SET uncertainty = 101')
+      expect(scopeState(db, [leader, runnerUp])).toBe('provisional')
+    } finally {
+      db.close()
+    }
   })
 })

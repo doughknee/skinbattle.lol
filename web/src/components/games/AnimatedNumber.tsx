@@ -27,9 +27,11 @@ function plain(value: number, format?: NumberFormat): string {
 export function AnimatedNumber({
   value,
   format,
+  className,
 }: {
   value: number
   format?: NumberFormat
+  className?: string
 }) {
   const [Comp, setComp] = useState(() => Loaded)
   useEffect(() => {
@@ -44,6 +46,6 @@ export function AnimatedNumber({
     }
   }, [])
 
-  if (!Comp) return <>{plain(value, format)}</>
-  return <Comp format={format}>{value}</Comp>
+  const number = Comp ? <Comp format={format}>{value}</Comp> : plain(value, format)
+  return className ? <span className={className}>{number}</span> : <>{number}</>
 }

@@ -203,21 +203,19 @@ function frame(bg: Node | null, content: Node[], cta?: string): Node {
   )
 }
 
-// Full-bleed splash background with a readability gradient. `vivid` keeps
-// the art bright on the right half (the text column sits on the left), for
-// cards whose whole point is the skin - a ranking share is an argument about
-// art, and a near-black wash over it argues for nothing.
-function splashBg(dataUri: string, vivid = false): Node {
+// Center the original splash in the exposed part of the card. The leading
+// edge of the crop is underneath the opaque portion of the scrim.
+function rankingArt(dataUri: string): Node {
   return el(
     'div',
-    { position: 'absolute', top: 0, left: 0, width: W, height: H },
+    { position: 'absolute', top: 0, left: 0, width: W, height: H, justifyContent: 'flex-end' },
     {
       type: 'img',
       props: {
         src: dataUri,
-        width: W,
+        width: 560,
         height: H,
-        style: { objectFit: 'cover', width: W, height: H },
+        style: { objectFit: 'cover', width: 560, height: H },
       },
     },
     el('div', {
@@ -226,24 +224,9 @@ function splashBg(dataUri: string, vivid = false): Node {
       left: 0,
       width: W,
       height: H,
-      backgroundImage: vivid
-        ? 'linear-gradient(to right, rgba(1,10,19,0.96) 0%, rgba(1,10,19,0.9) 40%, rgba(1,10,19,0.3) 66%, rgba(1,10,19,0.1) 100%)'
-        : 'linear-gradient(to right, rgba(1,10,19,0.94) 30%, rgba(1,10,19,0.55) 100%)',
+      backgroundImage:
+        'linear-gradient(to right, #010a13 0%, #010a13 54%, rgba(1,10,19,0.88) 62%, rgba(1,10,19,0) 78%)',
     }),
-    ...(vivid
-      ? [
-          // A low fade so the footer strip stays legible over bright art.
-          el('div', {
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            width: W,
-            height: H,
-            backgroundImage:
-              'linear-gradient(to bottom, rgba(1,10,19,0) 70%, rgba(1,10,19,0.75) 100%)',
-          }),
-        ]
-      : []),
   )
 }
 
@@ -665,7 +648,7 @@ async function buildCard(card: OgCard): Promise<Node> {
 async function renderCard(card: OgCard): Promise<Buffer> {
   const dir = join(DATA_DIR, 'cache')
   mkdirSync(dir, { recursive: true })
-  const path = join(dir, `og-${card}-v3-${puzzleDay()}.png`)
+  const path = join(dir, `og-${card}-v4-${puzzleDay()}.png`)
   if (existsSync(path)) return readFileSync(path)
 
   const node = await buildCard(card)
@@ -696,31 +679,19 @@ const stepDown = (
   floor: number,
 ): number => steps.find(([max]) => s.length <= max)?.[1] ?? floor
 
-// "COMMUNITY RANKING · SETTLED": the context and the verdict's state in one
-// line, in the Verdict panel's own tones and words.
-const contextLine = (
-  label: string,
-  confidence: 'confident' | 'provisional' | 'empty',
-): Node =>
+const ratingStatus = (confidence: 'confident' | 'provisional' | 'empty'): Node =>
   text(
-    `${label} · ${
-      confidence === 'confident'
-        ? 'Settled'
-        : confidence === 'provisional'
-          ? 'Provisional'
-          : 'No battles yet'
-    }`.toUpperCase(),
+    confidence === 'confident'
+      ? 'COMMUNITY RATING · SETTLED'
+      : confidence === 'provisional'
+        ? 'LIVE RATING · NEEDS VOTES'
+        : 'NO BATTLES YET',
     {
       fontFamily: 'Inter',
-      fontWeight: 700,
+      fontWeight: 600,
       fontSize: 34,
       letterSpacing: 6,
-      color:
-        confidence === 'provisional'
-          ? C.blue2
-          : confidence === 'confident'
-            ? C.gold2
-            : C.grey1,
+      color: confidence === 'provisional' ? C.blue2 : C.gold2,
     },
   )
 
@@ -730,9 +701,8 @@ const n = (v: number): string => v.toLocaleString('en-US')
 
 // Per-skin OG card: the dossier as a share - the splash kept vivid, the
 // skin's name, where it stands (its champion's #N, #N of all rated skins),
-// the verdict's state in the dossier's own words, and the ask. Cached per
-// skin per UTC day; the key carries a version so a redesign replaces
-// yesterday's cards at once.
+// the verdict's state in the dossier's own words, and the ask. Refresh the
+// daily card when the verdict or the skin's place in its wardrobe changes.
 export async function skinOgResponse(skinId: string): Promise<Response> {
   const db = getDb()
   await ensureCatalog(db)
@@ -745,53 +715,54 @@ export async function skinOgResponse(skinId: string): Promise<Response> {
   try {
     const dir = join(DATA_DIR, 'cache')
     mkdirSync(dir, { recursive: true })
-    const path = join(dir, `og-skin-v4-${skinId}-${puzzleDay()}.png`)
+    const rating = db
+      .prepare(
+        'SELECT rating, uncertainty, battles FROM skin_ratings WHERE skin_id = ? AND battles > 0',
+      )
+      .get(skinId) as
+      | { rating: number; uncertainty: number; battles: number }
+      | undefined
+    // Use the same rank, rounding and voter rules as the dossier.
+    const { globalRank, ratedCount, skinVoters } = await import('./ratings')
+    const { catalogSkinTotal } = await import('./catalog')
+    const { skinAnswerBlock } = await import('../answer')
+    const ratedTotal = ratedCount(db)
+    const rank = rating ? globalRank(db, rating.rating) : 0
+    const confidence = skinAnswerBlock({
+      name: skin.name,
+      community: rating
+        ? {
+            rating: Math.round(rating.rating),
+            uncertainty: Math.round(rating.uncertainty),
+            battles: rating.battles,
+            rank,
+            voters: skinVoters(db, skinId),
+          }
+        : null,
+      rated: ratedTotal,
+      total: catalogSkinTotal(db),
+    }).confidence
+    // Its place in its own wardrobe - the number a fan actually argues
+    // about. Same catalog join and battles > 0 rule as globalRank.
+    const championRank = rating
+      ? (
+          db
+            .prepare(
+              `SELECT COUNT(*) AS c FROM skin_ratings r
+                 JOIN catalog_skins c ON c.id = r.skin_id
+                WHERE c.champion_id = ? AND c.num != 0 AND r.battles > 0 AND r.rating > ?`,
+            )
+            .get(skin.championId, rating.rating) as { c: number }
+        ).c + 1
+      : 0
+    const path = join(
+      dir,
+      `og-skin-v6-${skinId}-${confidence}-${championRank}-${puzzleDay()}.png`,
+    )
     let png: Buffer
     if (existsSync(path)) {
       png = readFileSync(path)
     } else {
-      const rating = db
-        .prepare(
-          'SELECT rating, uncertainty, battles FROM skin_ratings WHERE skin_id = ? AND battles > 0',
-        )
-        .get(skinId) as
-        | { rating: number; uncertainty: number; battles: number }
-        | undefined
-      // Same rank, denominator, rounding, voters and rule as the dossier
-      // (server/skinpage.ts), so the card can never say a different word or
-      // a different "#N of M" than the page it unfurls for.
-      const { globalRank, ratedCount, skinVoters } = await import('./ratings')
-      const { catalogSkinTotal } = await import('./catalog')
-      const { skinAnswerBlock } = await import('../answer')
-      const ratedTotal = ratedCount(db)
-      const rank = rating ? globalRank(db, rating.rating) : 0
-      const confidence = skinAnswerBlock({
-        name: skin.name,
-        community: rating
-          ? {
-              rating: Math.round(rating.rating),
-              uncertainty: Math.round(rating.uncertainty),
-              battles: rating.battles,
-              rank,
-              voters: skinVoters(db, skinId),
-            }
-          : null,
-        rated: ratedTotal,
-        total: catalogSkinTotal(db),
-      }).confidence
-      // Its place in its own wardrobe - the number a fan actually argues
-      // about. Same catalog join and battles > 0 rule as globalRank.
-      const championRank = rating
-        ? (
-            db
-              .prepare(
-                `SELECT COUNT(*) AS c FROM skin_ratings r
-                   JOIN catalog_skins c ON c.id = r.skin_id
-                  WHERE c.champion_id = ? AND c.num != 0 AND r.battles > 0 AND r.rating > ?`,
-              )
-              .get(skin.championId, rating.rating) as { c: number }
-          ).c + 1
-        : 0
       const standing = rating
         ? `${skin.championName}'s #${championRank} skin · #${n(rank)} of ${n(ratedTotal)} overall`
         : `${/^[aeiou]/i.test(skin.championName) ? 'An' : 'A'} ${skin.championName} skin · no battles yet`
@@ -806,7 +777,7 @@ export async function skinOgResponse(skinId: string): Promise<Response> {
           el(
             'div',
             { flexDirection: 'column', gap: 14, width: 1000 },
-            contextLine('Community rating', confidence),
+            ratingStatus(confidence),
             title(skin.name, stepDown(skin.name, [[16, 84], [24, 70], [34, 56]], 46)),
             text(standing, {
               fontFamily: 'Cinzel',
@@ -848,12 +819,40 @@ export async function skinOgResponse(skinId: string): Promise<Response> {
   }
 }
 
+// Measure the actual glyphs together in one text-only pass. Character counts
+// cannot predict the width of a mixed-case team prefix or a long skin line.
+async function rankingSizes(heading: string, names: string[]): Promise<number[]> {
+  const widths: number[] = []
+  const sample = el(
+    'div',
+    { flexDirection: 'column', alignItems: 'flex-start' },
+    ...[heading, ...names].map((line, i) =>
+      text(line, {
+        fontFamily: i === 0 ? 'Cinzel' : 'Inter',
+        fontWeight: i === 0 ? 700 : 600,
+        fontSize: 100,
+        whiteSpace: 'nowrap',
+      }),
+    ),
+  )
+  await satori(sample as never, {
+    width: 8000,
+    fonts: fonts() as never,
+    embedFont: false,
+    onNodeDetected: ({ textContent, width }) => {
+      if (textContent) widths.push(width)
+    },
+  })
+  return widths.map((width, i) =>
+    Math.min(i === 0 ? 76 : i === 1 ? 62 : 44, Math.floor((100 * (i === 0 ? 680 : 596)) / width)),
+  )
+}
+
 // Ranking-slice OG card - the share that has to make a stranger click: the
 // #1 skin's splash kept vivid, the title, a podium in the same medal order
 // the share text uses (no Elo numbers - they mean nothing to someone who has
 // never seen the site), the verdict's state in its own words, and the ask.
-// Cached per slice per UTC day; the key carries a version so a redesign
-// replaces yesterday's cards instead of waiting for midnight.
+// The ordered podium and verdict can change within the same puzzle day.
 export async function rankingsOgResponse(slice: string): Promise<Response> {
   const { rankingsState } = await import('./rankings')
   const state = await rankingsState(slice)
@@ -862,75 +861,84 @@ export async function rankingsOgResponse(slice: string): Promise<Response> {
   try {
     const dir = join(DATA_DIR, 'cache')
     mkdirSync(dir, { recursive: true })
-    const path = join(dir, `og-rankings-v4-${slice}-${puzzleDay()}.png`)
+    const confidence = state.answer.confidence
+    const top = state.rows.slice(0, 3)
+    const podiumKey = top.map((row) => row.skinId.replace(/[^a-z0-9]/gi, '')).join('-') || 'empty'
+    const path = join(
+      dir,
+      `og-rankings-v6-${slice}-${confidence}-${podiumKey}-${puzzleDay()}.png`,
+    )
     let png: Buffer
     if (existsSync(path)) {
       png = readFileSync(path)
     } else {
-      const top = state.rows.slice(0, 3)
-      const bg = top[0] ? await shareBackground(top[0].splashUrl) : null
-      const confidence = state.answer.confidence
-      const leaderBattles = top[0]?.battles ?? 0
-      const after =
-        leaderBattles > 0
-          ? ` after ${n(leaderBattles)} ${leaderBattles === 1 ? 'battle' : 'battles'}`
-          : ''
-      const verdictLine =
-        confidence === 'provisional'
-          ? `Provisional${after} · your vote could decide it`
-          : confidence === 'confident'
-            ? `Settled${after} · think they got it wrong?`
-            : 'No battles yet · be the first to vote'
-      // Five lines, big: a long title or a long #1 name wraps, and every
-      // wrapped line is height the footer no longer has, so long strings step
-      // down; a name that still wraps keeps its numeral on its first line.
-      const titleSize = stepDown(state.title, [[18, 76], [26, 62]], 50)
-      const leadSize = stepDown(top[0]?.name ?? '', [[16, 70], [24, 60], [32, 50]], 42)
-      const podium = (r: (typeof top)[number], i: number) =>
+      const heading = state.title.replace(/\bskins\b/g, 'Skins')
+      const [bg, [titleSize, ...sizes]] = await Promise.all([
+        top[0] ? fetchAsDataUri(top[0].splashUrl) : null,
+        rankingSizes(heading, top.map((row) => row.name)),
+      ])
+      const status =
+        confidence === 'confident'
+          ? 'SETTLED'
+          : confidence === 'provisional'
+            ? 'EARLY LEADER · NEEDS VOTES'
+            : 'NO BATTLES YET'
+      const podium = top.map((row, i) =>
         el(
           'div',
-          { alignItems: 'flex-start', gap: 20 },
-          text(String(i + 1), {
-            fontFamily: 'Cinzel',
-            fontWeight: 700,
-            fontSize: i === 0 ? leadSize - 8 : 36,
-            lineHeight: 1.12,
-            color: i === 0 ? C.gold2 : C.gold5,
-            width: 56,
-            justifyContent: 'flex-end',
+          { alignItems: 'center', gap: 12, height: i === 0 ? 76 : 56 },
+          text(`#${i + 1}`, {
+            width: 70,
+            fontSize: i === 0 ? 48 : 38,
+            color: i === 0 ? C.gold2 : C.icon,
           }),
-          text(r.name, {
-            fontFamily: i === 0 ? 'Cinzel' : 'Inter',
-            fontWeight: i === 0 ? 700 : 500,
-            fontSize:
-              i === 0
-                ? leadSize
-                : stepDown(r.name, [[30, i === 1 ? 44 : 40]], 34),
-            color: i === 0 ? C.gold1 : C.icon,
-            lineHeight: 1.12,
+          text(row.name, {
+            fontSize: sizes[i],
+            color: i === 0 ? C.gold1 : '#d8cfb8',
+            whiteSpace: 'nowrap',
           }),
-        )
-      const node = frame(
-        bg ? shareBg(bg) : null,
-        [
+        ),
+      )
+      const node = el(
+        'div',
+        { width: W, height: H, position: 'relative', backgroundColor: C.black },
+        ...(bg ? [rankingArt(bg)] : []),
+        el('div', {
+          position: 'absolute', top: 24, left: 24, right: 24, bottom: 24,
+          border: `2px solid ${C.gold5}`,
+        }),
+        el(
+          'div',
+          {
+            position: 'absolute',
+            top: 56,
+            bottom: 56,
+            left: 60,
+            width: 688,
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            fontFamily: 'Inter',
+            fontWeight: 600,
+          },
+          text('SKINBATTLE.LOL', {
+            fontFamily: 'Cinzel', fontWeight: 700, fontSize: 28, letterSpacing: 5, color: C.gold2,
+          }),
           el(
             'div',
-            { flexDirection: 'column', gap: 12, width: 1000 },
-            contextLine('Community ranking', confidence),
-            title(state.title, titleSize),
-            ...(top.length > 0
-              ? [el('div', { flexDirection: 'column', gap: 6, marginTop: 8 }, ...top.map(podium))]
-              : [body('Nothing here has been through a battle yet. Be the first.', 36)]),
-            text(verdictLine, {
-              fontFamily: 'Inter',
-              fontWeight: 500,
-              fontSize: 32,
-              color: confidence === 'provisional' ? C.blue2 : C.gold2,
-              marginTop: 6,
-            }),
+            { flexDirection: 'column', gap: 8 },
+            text(status, { fontSize: 32, letterSpacing: 3, color: C.gold2 }),
+            title(heading, titleSize),
           ),
-        ],
-        VOTE_CTA,
+          podium.length
+            ? el('div', { flexDirection: 'column', gap: 8 }, ...podium)
+            : body('Which skin should take the top spot?', 36),
+          text(confidence === 'empty' ? 'Cast the first vote →' : 'Think they got it wrong? Vote →', {
+            fontSize: 40,
+            color: C.gold1,
+            paddingTop: 16,
+            borderTop: `2px solid ${C.gold5}`,
+          }),
+        ),
       )
       const svg = await satori(node as never, {
         width: W,

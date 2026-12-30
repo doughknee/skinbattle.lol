@@ -514,7 +514,7 @@ export function GuessBoard({
             ) : (
               <>
                 <span className="h-3.5 w-3.5 shrink-0 bg-hextech-black/40 outline outline-icon/20 -outline-offset-1" />
-                <span className="text-sm font-bold text-grey1/40">
+                <span className="text-sm font-bold text-grey1">
                   Guess {i + 1}
                 </span>
               </>

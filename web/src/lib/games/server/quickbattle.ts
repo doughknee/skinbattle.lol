@@ -22,7 +22,7 @@ import type {
   QuickBattleState,
   ScopedStanding,
 } from '../types'
-import { hasEnoughVoters, isConfident } from '../answer'
+import { hasEnoughBattles, hasEnoughVoters, isConfident } from '../answer'
 import type { RankingState } from '../settle'
 import { appendEvent, getDb } from './db'
 import { allCatalogSkins, ensureCatalog, getMeta, setMeta } from './catalog'
@@ -197,15 +197,12 @@ export function scopePool(skins: RatedSkin[], championId: string): RatedSkin[] {
   return skins.filter((s) => s.championId.toLowerCase() === id)
 }
 
-// The verdict state of a champion's ranking, by the two bars answer.ts judges
-// the champion page with: the leader's stored band, and - only once the band
-// is inside the bar - how many people stand behind it. The voter scan is the
-// expensive half (two passes over game_events), so it runs only when the band
-// alone can no longer decide.
-function scopeState(db: DatabaseSync, pool: RatedSkin[]): RankingState {
+// Only scan the event log for distinct voters if both cheaper checks pass.
+export function scopeState(db: DatabaseSync, pool: RatedSkin[]): RankingState {
   const rated = pool.filter((s) => s.battles > 0)
   if (rated.length === 0) return 'empty'
   const leader = rated.reduce((a, b) => (b.rating > a.rating ? b : a))
+  if (!hasEnoughBattles(leader.battles)) return 'provisional'
   // The STORED band, not the idle-inflated one loadRatedSkins carries for the
   // matchmaker: the champion page judges the stored value, and the banner
   // here and the verdict there must say the same word about the same skin.

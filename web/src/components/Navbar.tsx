@@ -10,13 +10,21 @@ import AccountButton from './AccountButton'
 import MobileNav from './MobileNav'
 import { CrownMark, Wordmark } from './Brand'
 import { openCommandPalette } from './CommandPalette'
-import { SITE_SECTIONS, type SiteSection } from '~/lib/siteMap'
+import { CHAMPIONS, SITE_SECTIONS, type SiteSection } from '~/lib/siteMap'
 
 // Primary nav renders from the site-map registry (~/lib/siteMap). Sections
 // with children get a hover/focus dropdown on desktop; on mobile the panel is
 // hidden and tapping the section lands on its hub page, which lists the same
 // children. Home lives on the logo; profile behind the account button. The
 // `accent` section (Battle - the brand verb) renders highlighted.
+
+// Desktop gives both catalog views a direct link. Mobile keeps the
+// registry's grouped catalog and its By Champion shortcut.
+const desktopSections = SITE_SECTIONS.flatMap((section) =>
+  section.children?.includes(CHAMPIONS)
+    ? [CHAMPIONS, { ...section, children: undefined }]
+    : [section],
+)
 
 const itemShade =
   'bg-linear-to-b from-40% from-transparent via-60% via-gold2/10 to-99% to-gold2/20'
@@ -57,7 +65,7 @@ function NavItem({ section }: { section: SiteSection }) {
       aria-current={active ? 'page' : undefined}
       title={section.label}
       onClick={hasMenu ? dismissMenu : undefined}
-      className={`relative flex h-full items-center gap-2 overflow-hidden px-2.5 transition duration-350 md:px-3.5 ${
+      className={`relative flex h-full shrink-0 items-center gap-1 whitespace-nowrap px-2 transition duration-350 lg:gap-2 lg:px-3.5 ${
         hasMenu ? groupShade : itemHover
       } ${active ? itemShade : ''} ${
         // Battle's three states: idle = embers only (faint glow on hover),
@@ -77,10 +85,10 @@ function NavItem({ section }: { section: SiteSection }) {
       )}
       <FontAwesomeIcon
         icon={section.icon}
-        className={`h-5 ${active ? 'text-gold1' : 'text-icon'}`}
+        className={`relative z-10 h-4 lg:h-5 ${active ? 'text-gold1' : 'text-icon'}`}
       />
       <span
-        className={`hidden font-serif text-sm font-bold md:inline ${
+        className={`relative z-10 font-serif text-xs font-bold lg:text-sm ${
           active ? 'text-gold1' : 'text-grey1'
         }`}
       >
@@ -89,7 +97,7 @@ function NavItem({ section }: { section: SiteSection }) {
       {hasMenu && (
         <FontAwesomeIcon
           icon={faChevronDown}
-          className="hidden h-2.5 text-icon transition duration-200 group-hover:rotate-180 group-hover:text-gold2 md:inline"
+          className="relative z-10 hidden h-2.5 text-icon transition duration-200 group-hover:rotate-180 group-hover:text-gold2 md:inline"
         />
       )}
     </Link>
@@ -102,7 +110,7 @@ function NavItem({ section }: { section: SiteSection }) {
 
   return (
     <div
-      className="group relative h-full"
+      className="group relative h-full shrink-0"
       onMouseLeave={() => setMenuDismissed(false)}
     >
       {trigger}
@@ -141,7 +149,7 @@ function NavItem({ section }: { section: SiteSection }) {
           {rest.map((c, i) => (
             <Fragment key={c.to}>
               {c.group && c.group !== rest[i - 1]?.group && (
-                <p className="px-4 pb-1.5 pt-3.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-gold2/70">
+                <p className="px-4 pb-1.5 pt-3.5 text-xs font-semibold uppercase tracking-[0.2em] text-gold2/70">
                   {c.group}
                 </p>
               )}
@@ -172,37 +180,37 @@ function NavItem({ section }: { section: SiteSection }) {
 export default function NavBar() {
   return (
     <nav className="fixed top-0 left-0 z-50 w-full border-b border-b-icon/30 border-t-2 border-t-gold5 bg-hextech-black/40 backdrop-blur-2xl">
-      <div className="flex h-16 items-center gap-2 px-3 md:h-[68px] md:px-6">
-        {/* Crown + wordmark (crown alone on mobile) */}
+      <div className="flex h-16 items-center gap-1 px-2 sm:px-4 md:h-[68px] lg:gap-2 lg:px-6">
+        {/* Crown + wordmark */}
         <Link
           to="/"
           aria-label="SkinBattle home"
-          className="flex shrink-0 items-center gap-2 pr-2 md:pr-4"
+          className="flex min-h-[44px] min-w-[44px] shrink-0 items-center gap-1 whitespace-nowrap lg:gap-2 lg:pr-4"
         >
-          <CrownMark className="h-8 w-8" />
-          <Wordmark className="hidden text-lg md:inline" />
+          <CrownMark className="h-7 w-7 sm:h-8 sm:w-8" />
+          <Wordmark className="text-sm max-[360px]:text-xs sm:text-base md:text-lg" />
         </Link>
 
         {/* Primary nav - Home lives on the logo. Desktop only; phones get the
             full-screen MobileNav takeover (hover dropdowns don't tap open). */}
         <div className="hidden h-full min-w-0 items-center md:flex">
-          {SITE_SECTIONS.map((s) => (
+          {desktopSections.map((s) => (
             <NavItem key={s.to} section={s} />
           ))}
         </div>
 
         {/* Right cluster: search, account */}
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-1 lg:gap-2">
           <button
             onClick={openCommandPalette}
             type="button"
             aria-label="Search pages, champions, and skins (Ctrl+K)"
             title="Search (Ctrl+K)"
-            className="flex h-10 cursor-pointer items-center gap-2 bg-hextech-black/40 px-3 text-sm font-bold text-grey1 outline outline-icon/30 -outline-offset-1 hover:text-gold1 hover:outline-icon transition duration-150"
+            className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center gap-2 bg-hextech-black/40 xl:px-3 text-sm font-bold text-grey1 outline outline-icon/30 -outline-offset-1 hover:text-gold1 hover:outline-icon transition duration-150"
           >
             <FontAwesomeIcon icon={faMagnifyingGlass} className="h-4 text-gold2" />
-            <span className="hidden lg:inline">Search</span>
-            <kbd className="hidden px-1.5 py-0.5 text-[10px] text-grey1 outline outline-icon/30 lg:inline">
+            <span className="hidden xl:inline">Search</span>
+            <kbd className="hidden px-1.5 py-0.5 font-sans text-xs font-normal text-grey1 outline outline-icon/30 xl:inline">
               Ctrl K
             </kbd>
           </button>

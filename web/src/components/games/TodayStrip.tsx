@@ -131,7 +131,7 @@ function ModeCard({
       )}
       {lit && <span className="card-sheen" aria-hidden />}
       <div
-        className={`relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-hextech-black/60 outline -outline-offset-2 ${
+        className={`relative z-10 flex h-12 w-12 min-w-0 shrink-0 sm:h-14 sm:w-14 items-center justify-center rounded-full bg-hextech-black/60 outline -outline-offset-2 ${
           lit ? 'outline-gold5/60' : 'outline-icon/25'
         }`}
       >
@@ -141,7 +141,7 @@ function ModeCard({
         />
         {badge}
       </div>
-      <div className="relative min-w-0 flex-1">
+      <div className="relative z-10 min-w-0 flex-1">
         <h3
           className={`font-serif text-xl font-bold transition duration-150 md:text-2xl ${
             lit ? 'text-gold1 group-hover:text-gold2' : 'text-grey1'
@@ -149,21 +149,21 @@ function ModeCard({
         >
           {name}
         </h3>
-        <p className="truncate text-sm text-grey1">{blurb}</p>
+        <p className="text-sm text-grey1">{blurb}</p>
       </div>
-      <div className="relative flex shrink-0 flex-col items-end gap-2 text-right">
+      <div className="relative z-10 flex min-w-0 basis-full flex-wrap items-center justify-between gap-2 sm:max-w-[42%] sm:basis-auto sm:flex-col sm:items-end sm:text-right">
         {right}
       </div>
     </>
   )
 
   const base =
-    'group relative flex items-center gap-4 overflow-hidden p-5 outline -outline-offset-2 transition duration-200'
+    'group relative flex min-w-0 flex-wrap items-center gap-3 overflow-hidden p-4 sm:flex-nowrap sm:gap-4 sm:p-5 outline -outline-offset-2 transition duration-200'
 
   // "You're here": no link to the page we're already on, just a dim marker.
   if (tone === 'current') {
     return (
-      <div className={`${base} ${shell} opacity-80`} aria-current="page">
+      <div className={`${base} ${shell}`} aria-current="page">
         {body}
       </div>
     )
@@ -423,7 +423,13 @@ function DailyCard({
 // Two-digit, zero-padded animated unit (Motion+ AnimateNumber rolls each digit
 // on change). format keeps it to "07" rather than "7".
 function Unit({ value }: { value: number }) {
-  return <AnimatedNumber value={value} format={{ minimumIntegerDigits: 2 }} />
+  return (
+    <AnimatedNumber
+      value={value}
+      format={{ minimumIntegerDigits: 2 }}
+      className="inline-flex h-[1.15em] items-center overflow-hidden leading-none tabular-nums"
+    />
+  )
 }
 
 // Client-only + SSR-safe: a static placeholder until mounted (so the server and
@@ -445,11 +451,11 @@ function Countdown() {
   const m = Math.floor((total % 3600) / 60)
   const s = total % 60
   return (
-    <span className="inline-flex items-center tabular-nums text-gold1">
+    <span className="inline-flex h-[1.15em] items-center overflow-hidden leading-none tabular-nums text-gold1">
       <Unit value={h} />
-      <span className="text-gold2/60">:</span>
+      <span className="text-gold2">:</span>
       <Unit value={m} />
-      <span className="text-gold2/60">:</span>
+      <span className="text-gold2">:</span>
       <Unit value={s} />
     </span>
   )

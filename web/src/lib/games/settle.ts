@@ -27,8 +27,8 @@ export function settleCta(
   switch (state) {
     case 'provisional':
       return {
-        label: `Help settle ${name}'s ranking`,
-        hint: 'The top of this ranking is still provisional. Your battles add evidence to the community ranking.',
+        label: `Vote on ${name} skins`,
+        hint: 'This live ranking needs votes. Pick your favorite in each matchup.',
       }
     case 'settled':
       return {
@@ -116,11 +116,11 @@ export function rankingShareText(opts: {
   const medals = ['🥇', '🥈', '🥉']
   const lines = [
     opts.state === 'provisional'
-      ? `${headline} isn't settled yet:`
+      ? `${headline}? Live ranking`
       : `${headline}, by community vote:`,
   ]
   opts.top.slice(0, 3).forEach((name, i) => {
-    const lead = i === 0 && opts.state === 'provisional' ? ' (leading)' : ''
+    const lead = i === 0 && opts.state === 'provisional' ? ' (Early leader)' : ''
     lines.push(`${medals[i]} ${name}${lead}`)
   })
   const after =
@@ -129,7 +129,7 @@ export function rankingShareText(opts: {
       : ''
   lines.push(
     opts.state === 'provisional'
-      ? `Provisional${after}. Your vote could decide it, no account needed:`
+      ? `The top spot needs votes${after}. Pick your favorite, no account needed.`
       : `Settled${after}. Think the community got it wrong? Vote, no account needed:`,
   )
   return lines.join('\n')

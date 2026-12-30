@@ -12,6 +12,7 @@ import JsonLd from '~/components/JsonLd'
 import ShareRanking from '~/components/ShareRanking'
 import Verdict from '~/components/Verdict'
 import { ChampionDetailSkeleton } from '~/components/Skeletons'
+import { fallbackToRaw, skinThumb } from '~/lib/img'
 import { championDisplayName } from '~/lib/skinName'
 import { canonicalLink, ogMeta } from '~/lib/games/ogMeta'
 import { breadcrumbJsonLd, itemListJsonLd } from '~/lib/games/jsonLd'
@@ -129,6 +130,7 @@ export const Route = createFileRoute('/champions/$id')({
       splash: catalog.splashUrl ?? champion.skins[0]?.splash_url ?? null,
       wardrobe,
       rows,
+      voterCount: leaderVoters.members + leaderVoters.guests,
       answer,
       name,
     }
@@ -192,7 +194,8 @@ export const Route = createFileRoute('/champions/$id')({
 // ─── page ───────────────────────────────────────────────────────────────────
 
 function ChampionPage() {
-  const { champion, wardrobe, rows, answer, name } = Route.useLoaderData()
+  const { champion, wardrobe, rows, voterCount, answer, name, splash } =
+    Route.useLoaderData()
   const posthog = usePostHog()
   const [loreExpanded, setLoreExpanded] = useState(false)
   const [sortBy, setSortBy] = useState('release')
@@ -255,7 +258,15 @@ function ChampionPage() {
     return skins
   }, [wardrobe, sortBy, ranked])
 
-  const { splash } = Route.useLoaderData()
+  const topSkins = rows.slice(0, 3).map((row) => ({
+    ...row,
+    splashUrl: skinThumb(row.splashUrl, 640),
+  }))
+  const battles = rows[0]?.battles
+  const summaryStats = battles
+    ? `${battles.toLocaleString('en-US')} ${battles === 1 ? 'battle' : 'battles'} for #1` +
+      (voterCount ? ` · ${voterCount.toLocaleString('en-US')} ${voterCount === 1 ? 'voter' : 'voters'}` : '')
+    : undefined
   const championPath = `/champions/${champion.id.toLowerCase()}`
   const unrated = wardrobe.length - rows.length
 
@@ -286,7 +297,7 @@ function ChampionPage() {
       />
 
       {/* ── Champion hero ────────────────────────────────────── */}
-      <section className="relative min-h-[52vh] w-full overflow-hidden">
+      <section className="relative w-full overflow-hidden">
         {/* The splash is masked to transparent at the bottom so it dissolves
             into the viewport-fixed page gradient - the same gradient the next
             section sits on - for a true crossfade, not a hard seam. */}
@@ -294,15 +305,15 @@ function ChampionPage() {
           <img
             src={splash}
             alt={`${name} splash art`}
-            className="absolute inset-0 h-full w-full object-cover object-top [mask-image:linear-gradient(to_bottom,#000_42%,transparent_94%)] [-webkit-mask-image:linear-gradient(to_bottom,#000_42%,transparent_94%)]"
+            className="absolute inset-0 h-full w-full object-cover object-[50%_24%] [mask-image:linear-gradient(to_bottom,#000_42%,transparent_94%)] [-webkit-mask-image:linear-gradient(to_bottom,#000_42%,transparent_94%)]"
           />
         )}
         {/* Left wash for title legibility, faded out at the bottom with the art. */}
-        <div className="absolute inset-0 bg-gradient-to-r from-hextech-black/85 via-hextech-black/30 to-transparent [mask-image:linear-gradient(to_bottom,#000_42%,transparent_94%)] [-webkit-mask-image:linear-gradient(to_bottom,#000_42%,transparent_94%)]" />
+        <div className="absolute inset-0 bg-gradient-to-r from-hextech-black/95 via-hextech-black/65 to-hextech-black/30 [mask-image:linear-gradient(to_bottom,#000_42%,transparent_94%)] [-webkit-mask-image:linear-gradient(to_bottom,#000_42%,transparent_94%)]" />
 
-        <div className="animate-fade-up container mx-auto max-w-5xl px-6 relative z-10 flex min-h-[52vh] flex-col justify-end pt-28 pb-8 md:pb-16">
-          <nav aria-label="Breadcrumb" className="mb-6 text-sm font-semibold">
-            <ol className="text-shadow-hero flex flex-wrap items-center gap-2 text-grey1">
+        <div className="animate-fade-up container mx-auto max-w-5xl px-6 relative z-10 flex min-h-56 flex-col justify-end pt-24 pb-4 md:min-h-72 md:pb-6">
+          <nav aria-label="Breadcrumb" className="mb-3 text-sm font-semibold">
+            <ol className="text-shadow-hero flex flex-wrap items-center gap-2 text-gold1">
               <li>
                 <Link
                   to="/"
@@ -311,7 +322,7 @@ function ChampionPage() {
                   Home
                 </Link>
               </li>
-              <li aria-hidden className="text-icon/50">
+              <li aria-hidden className="text-grey1">
                 /
               </li>
               <li>
@@ -322,7 +333,7 @@ function ChampionPage() {
                   Champions
                 </Link>
               </li>
-              <li aria-hidden className="text-icon/50">
+              <li aria-hidden className="text-grey1">
                 /
               </li>
               <li aria-current="page" className="text-gold2">
@@ -332,23 +343,24 @@ function ChampionPage() {
           </nav>
           {/* "Best <name> Skins" is the question the page exists to answer;
               the verdict below is the answer, and it says provisional when
-              the data says provisional. The line under it names the frame:
-              these are community rankings, not an editor's list. */}
-          <h1 className="text-shadow-hero font-serif text-5xl md:text-7xl font-bold text-gold1">
+              the data says provisional. */}
+          <h1 className="text-shadow-hero font-serif text-3xl md:text-5xl font-bold text-gold1">
             Best {name} Skins
           </h1>
-          <p className="text-shadow-hero mt-2 text-xl md:text-2xl italic text-gold2">
-            Community rankings · All {wardrobe.length} of them · {champion.title}
+          <p className="text-shadow-hero mt-2 text-base md:text-lg italic text-gold2">
+            {wardrobe.length} {wardrobe.length === 1 ? 'skin' : 'skins'} · {champion.title}
           </p>
         </div>
       </section>
 
       {/* ── The answer ───────────────────────────────────────── */}
-      <div className="container mx-auto max-w-5xl px-6 pt-4">
+      <div className="container mx-auto max-w-5xl px-6">
         <Verdict
           answer={answer}
           rated={rows.length}
           total={wardrobe.length}
+          summaryStats={summaryStats}
+          topSkins={topSkins}
           ask={
             <>
               {/* Scoped battle: every pair is dealt from this wardrobe, so each
@@ -366,7 +378,7 @@ function ChampionPage() {
               {/* The supporting line for the ask, in the verdict's own state:
                   provisional says what a battle here does, settled says the
                   ranking is open to argument. Never a count of votes to go. */}
-              <p className="w-full text-sm text-gold1/90">{cta.hint}</p>
+              <p className="hidden w-full text-sm text-gold1 sm:block">{cta.hint}</p>
             </>
           }
         >
@@ -434,21 +446,30 @@ function ChampionPage() {
                 <Link
                   to="/skins/$slug"
                   params={{ slug: row.slug }}
-                  className="flex items-baseline gap-3 bg-hextech-black/30 px-4 py-3 outline outline-icon/20 -outline-offset-1 transition duration-150 hover:bg-hextech-black/60 hover:outline-gold2"
+                  className="flex items-center gap-2 bg-hextech-black/30 px-2 py-3 sm:gap-3 sm:px-4 outline outline-icon/20 -outline-offset-1 transition duration-150 hover:bg-hextech-black/60 hover:outline-gold2"
                 >
                   <span
-                    className={`w-8 shrink-0 font-serif text-lg font-bold tabular-nums ${
-                      row.rank === 1 ? 'text-gold2' : 'text-gold1/60'
+                    className={`w-6 shrink-0 font-serif text-lg sm:w-8 font-bold tabular-nums ${
+                      row.rank === 1 ? 'text-gold2' : 'text-grey1'
                     }`}
                   >
                     {row.rank}
                   </span>
-                  <span className="min-w-0 flex-1 truncate font-serif font-bold text-gold1">
+                  <img
+                    src={skinThumb(row.splashUrl, 192)}
+                    data-raw={row.splashUrl}
+                    onError={fallbackToRaw}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    className="h-9 w-16 shrink-0 rounded-xs object-cover object-[50%_20%]"
+                  />
+                  <span className="min-w-0 flex-1 font-serif text-sm font-bold text-gold1 [overflow-wrap:anywhere] sm:text-base">
                     {row.name}
                   </span>
                   <span className="shrink-0 text-xs tabular-nums text-grey1 sm:text-sm">
                     {row.rating.toLocaleString('en-US')}
-                    <span className="text-grey1/70"> ±{row.uncertainty}</span>
+                    <span className="text-grey1"> ±{row.uncertainty}</span>
                     <span className="hidden sm:inline">
                       {' '}
                       · {row.battles}{' '}

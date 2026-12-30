@@ -86,7 +86,7 @@ function ResultsBoard({
           return (
             <li
               key={i}
-              className="flex h-11 items-center bg-hextech-black/30 px-3 text-sm text-grey1/50 outline outline-icon/10 -outline-offset-1"
+              className="flex h-11 items-center bg-hextech-black/30 px-3 text-sm text-grey1 outline outline-icon/10 -outline-offset-1"
             >
               Round {i + 1}
             </li>

@@ -1,6 +1,6 @@
 // The /settle hub (server-only): which champion rankings still need
-// participation, judged by the same two bars answer.ts applies to every
-// champion page - the leader's band, and the separate people behind it.
+// participation, judged by the same three checks answer.ts applies to every
+// champion page - the leader's band, battle count and distinct weighted voters.
 //
 // One pass over the catalog and the ratings, ONE aggregate voter query over
 // the whole event log (skinVoters() is per skin; 170 champion leaders would
@@ -10,7 +10,7 @@
 
 import type { DatabaseSync } from 'node:sqlite'
 import type { AnswerVoters } from '../answer'
-import { hasEnoughVoters, isConfident } from '../answer'
+import { missingConfidence } from '../answer'
 import type { SettleHubState, SettleRow } from '../types'
 import { allCatalogSkins, ensureCatalog } from './catalog'
 import { getDb } from './db'
@@ -93,15 +93,12 @@ export function buildSettleRows(
     // the one that decides, exactly as rankings.ts hands answerBlock.
     const band = Math.round(leader.uncertainty ?? 0)
     const heads = voters.get(leader.id) ?? { members: 0, guests: 0 }
-    const missing = !isConfident(band)
-      ? 'band'
-      : !hasEnoughVoters(heads)
-        ? 'voters'
-        : null
+    const missing = missingConfidence(band, heads, leader.battles)
     rows.push({
       ...base,
       state: missing ? 'provisional' : 'settled',
-      missing,
+      // SettleRow exposes band/voter flags. The raw count is already public.
+      missing: missing === 'battles' ? null : missing,
       leader: {
         name: leader.name,
         band,
@@ -113,7 +110,7 @@ export function buildSettleRows(
   return rows
 }
 
-// The hub's order: rankings a head count away from settled first (the band
+// The hub's order: rankings needing more voters first (the band
 // is already in), then the rest of the provisional ones by band, tightest
 // first, then the untouched wardrobes, largest first. Settled rankings are
 // left out - they are counted in the header, not asked for.

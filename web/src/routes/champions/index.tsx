@@ -89,7 +89,7 @@ function ChampionCard({
   return (
     <li
       id={`champ-${champion.championId}`}
-      className="card-sheen-host group relative aspect-video scroll-mt-28 overflow-hidden bg-hextech-black/40 transition duration-300 hover:shadow-glow"
+      className="card-sheen-host group relative aspect-[16/9] w-full scroll-mt-28 overflow-hidden bg-hextech-black/40 transition-shadow duration-150 hover:shadow-glow"
     >
       <Link
         to="/champions/$id"
@@ -122,12 +122,12 @@ function ChampionCard({
       >
         {skinCount} {skinCount === 1 ? 'skin' : 'skins'}
       </span>
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-3">
-        <h3
-          className={`text-shadow-hero truncate font-serif font-bold text-gold1 transition-colors duration-150 group-hover:text-gold2 ${compact ? 'text-sm' : 'text-lg'}`}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-1.5 sm:p-2">
+        <h2
+          className={`text-shadow-hero truncate font-serif font-bold text-gold1 transition-colors duration-150 group-hover:text-gold2 ${compact ? 'text-xs sm:text-sm' : 'text-sm sm:text-lg'}`}
         >
           {name}
-        </h3>
+        </h2>
       </div>
     </li>
   )
@@ -213,7 +213,7 @@ function ChampionsPage() {
 
   const compact = density === 'compact'
   const densityBtn = (active: boolean) =>
-    `flex h-10 w-10 cursor-pointer items-center justify-center outline -outline-offset-1 transition duration-150 ${
+    `flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center outline -outline-offset-1 transition duration-150 ${
       active
         ? 'bg-gold5/30 text-gold1 outline-gold2'
         : 'bg-hextech-black/40 text-grey1 outline-icon/30 hover:text-gold1 hover:outline-icon'
@@ -231,9 +231,9 @@ function ChampionsPage() {
       <CatalogTabs current="/champions" />
 
       {/* Toolbar: search / sort / density */}
-      <div className="mb-6 flex flex-wrap items-center gap-3">
+      <div className="mb-6 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 sm:grid-cols-[minmax(0,20rem)_11rem_auto_1fr] sm:gap-3">
         {/* Full row on phones so the field never wraps mid-toolbar */}
-        <div className="relative w-full sm:w-auto sm:min-w-56 sm:max-w-xs sm:flex-1">
+        <div className="relative col-span-full h-10 min-w-0 sm:col-span-1">
           <FontAwesomeIcon
             icon={faMagnifyingGlass}
             className="pointer-events-none absolute left-3 top-1/2 h-3.5 -translate-y-1/2 text-gold2"
@@ -247,7 +247,7 @@ function ChampionsPage() {
             className="h-10 w-full bg-hextech-black/40 pl-9 pr-3 text-sm text-gold1 placeholder-grey1 outline outline-icon/30 -outline-offset-1 hover:outline-icon"
           />
         </div>
-        <div className="w-44">
+        <div className="h-10 min-w-0">
           <Dropdown
             options={sortOptions}
             onSelect={setSortBy}
@@ -257,7 +257,7 @@ function ChampionsPage() {
             selectedValue={sortBy}
           />
         </div>
-        <div className="flex gap-1.5" role="group" aria-label="Grid density">
+        <div className="flex h-10 w-21 shrink-0 gap-1" role="group" aria-label="Grid density">
           <button
             onClick={() => changeDensity('comfortable')}
             aria-label="Comfortable grid"
@@ -277,7 +277,7 @@ function ChampionsPage() {
             <FontAwesomeIcon icon={faTableCells} className="h-4" />
           </button>
         </div>
-        <p className="ml-auto text-sm text-grey1 tabular-nums">
+        <p className="justify-self-end whitespace-nowrap text-xs text-grey1 tabular-nums sm:text-sm">
           {visible.length} of {champions.length}
         </p>
       </div>
@@ -339,11 +339,13 @@ function ChampionsPage() {
               compact
             />
           ) : (
+            // Replace only the grid. Keep the toolbar and its scroll anchor in place.
             <ul
+              key={density}
               className={
                 compact
-                  ? 'stagger grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6'
-                  : 'stagger grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4'
+                  ? 'grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6'
+                  : 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4'
               }
             >
               {visible.map((champion) => (

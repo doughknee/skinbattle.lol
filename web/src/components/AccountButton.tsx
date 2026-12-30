@@ -68,7 +68,7 @@ export default function AccountButton() {
     return (
       <div
         aria-hidden
-        className="h-10 w-10 animate-pulse bg-hextech-black/40 outline outline-icon/30 -outline-offset-1 sm:w-28"
+        className="h-11 w-11 animate-pulse bg-hextech-black/40 outline outline-icon/30 -outline-offset-1 xl:w-28"
       />
     )
   }
@@ -91,7 +91,7 @@ export default function AccountButton() {
       type="button"
       aria-label={isAuthenticated ? `Profile: ${label}` : 'Sign in'}
       title={isAuthenticated ? 'Your profile' : 'Sign in'}
-      className="flex h-10 cursor-pointer items-center gap-2 bg-hextech-black/40 px-3 text-sm font-bold text-grey1 outline outline-icon/30 -outline-offset-1 hover:text-gold1 hover:outline-icon transition duration-150"
+      className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center gap-2 bg-hextech-black/40 xl:px-3 text-sm font-bold text-grey1 outline outline-icon/30 -outline-offset-1 hover:text-gold1 hover:outline-icon transition duration-150"
     >
       {avatarUrl ? (
         <img
@@ -105,7 +105,7 @@ export default function AccountButton() {
           className="h-4 text-gold2"
         />
       )}
-      <span className="hidden max-w-[9rem] truncate sm:inline">{label}</span>
+      <span className="hidden max-w-[9rem] truncate xl:inline">{label}</span>
     </button>
   )
 }

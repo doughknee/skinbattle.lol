@@ -36,14 +36,14 @@ function Column({
       <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-gold2">
         {title}
       </p>
-      <ul className="space-y-2 text-sm">
+      <ul className="space-y-1 text-sm">
         {pages.map((p) => (
           // Tab links share a pathname (/profile), so the key needs the label.
           <li key={`${p.to}-${p.label}`}>
             <Link
               to={p.to}
               search={p.linkSearch}
-              className="text-grey1 hover:text-gold1 transition duration-150"
+              className="inline-block py-0.5 text-grey1 hover:text-gold1 transition duration-150"
             >
               {p.label}
             </Link>
@@ -81,7 +81,7 @@ export default function Footer() {
                   <button
                     type="button"
                     onClick={openCommandPalette}
-                    className="flex items-center gap-2 text-grey1 transition duration-150 hover:text-gold1"
+                    className="flex items-center gap-2 py-0.5 text-grey1 transition duration-150 hover:text-gold1"
                   >
                     <FontAwesomeIcon
                       icon={faMagnifyingGlass}
@@ -97,7 +97,7 @@ export default function Footer() {
       </div>
 
       <div className="container mx-auto px-6 pb-8">
-        <p className="max-w-3xl text-xs leading-relaxed text-grey1/80">
+        <p className="max-w-3xl text-xs leading-relaxed text-grey1">
           skinbattle.lol isn't endorsed by Riot Games and doesn't reflect the
           views or opinions of Riot Games or anyone officially involved in
           producing or managing Riot Games properties. Riot Games and all
@@ -105,7 +105,7 @@ export default function Footer() {
           Games, Inc. Splash art is the property of Riot Games.
         </p>
       </div>
-      <div className="border-t border-icon/10 py-4 text-center text-xs text-grey1/70">
+      <div className="border-t border-icon/10 py-4 text-center text-xs text-grey1">
         <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-6">
           <span>© {new Date().getFullYear()} skinbattle.lol</span>
           <span aria-hidden>·</span>
@@ -115,7 +115,7 @@ export default function Footer() {
             href={SUPPORT_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="group inline-flex items-center gap-1.5 transition duration-150 hover:text-gold1"
+            className="group inline-flex min-h-6 items-center gap-1.5 transition duration-150 hover:text-gold1"
           >
             <HoneyfruitIcon className="h-3.5 w-3.5 transition duration-150 group-hover:scale-125" />
             runs on honeyfruit, toss one

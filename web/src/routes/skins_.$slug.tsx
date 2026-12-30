@@ -110,14 +110,15 @@ const fmtDate = (iso: string) =>
     timeZone: 'UTC',
   })
 
+const skinArticle = (championName: string) =>
+  /^[aeiou]/i.test(championName) ? 'An' : 'A'
+
 // The verified attributes as one sentence, for the meta description. Same
 // omit-if-missing rule the body uses, so a skin the snapshot has nothing for
 // gets a shorter description rather than a hollow one.
 function factsLine(state: SkinPageState): string {
   const f = state.facts
-  // "An Ahri skin", "A Lux skin": the article follows the name.
-  const article = /^[aeiou]/i.test(state.championName) ? 'An' : 'A'
-  const parts = [`${article} ${state.championName} skin`]
+  const parts = [`${skinArticle(state.championName)} ${state.championName} skin`]
   if (f?.cost != null) parts.push(`${f.cost.toLocaleString('en-US')} RP`)
   if (f?.release) parts.push(`released ${fmtDate(f.release)}`)
   const line = f?.sets.filter((s) => s !== 'Legacy')[0]
@@ -185,7 +186,7 @@ function SkinPage() {
   const n = (v: number) => v.toLocaleString('en-US')
 
   return (
-    <div className="container mx-auto max-w-4xl px-6 pt-28 pb-16">
+    <div className="container mx-auto max-w-6xl px-6 pt-24 pb-16">
       {/* The trail the site's own IA describes: /skins is the catalog door,
           /champions its second lens, and this skin sits under its champion. */}
       <JsonLd
@@ -246,7 +247,7 @@ function SkinPage() {
           )}
         </h1>
         <p className="mt-2 text-xl italic text-gold2">
-          A{' '}
+          {skinArticle(state.championName)}{' '}
           <Link
             to="/champions/$id"
             params={{ id: state.championId.toLowerCase() }}
@@ -258,59 +259,59 @@ function SkinPage() {
         </p>
       </header>
 
-      {/* The answer, before the evidence. Which branch this renders is
-          skinAnswerBlock's call, never the page's - see the module header. */}
-      <Verdict
-        answer={state.answer}
-        rated={state.ratedTotal}
-        total={state.catalogTotal}
-      >
-        {/* Keeps its promise now: the battle opens on THIS skin, against a
-            wardrobe-mate, and every pair after is dealt from the same
-            wardrobe - so the visitor's vote lands on the skin they came for. */}
-        <Link
-          to="/battle"
-          search={{
-            champion: state.championId.toLowerCase(),
-            skin: Number(state.skinId),
-          }}
-          onClick={() =>
-            posthog?.capture('settle_cta_clicked', {
-              page_type: 'skin',
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.15fr_0.85fr]">
+        <div className="animate-fade-up relative aspect-[16/9] w-full overflow-hidden bg-hextech-black/60 outline outline-icon/20 -outline-offset-2">
+          <img
+            src={state.splashUrl}
+            alt={`${state.name} splash art`}
+            fetchPriority="high"
+            decoding="async"
+            className="h-full w-full object-cover"
+          />
+        </div>
+        <Verdict
+          answer={state.answer}
+          provisionalLabel="Live rating · needs votes"
+          rated={state.ratedTotal}
+          total={state.catalogTotal}
+        >
+          {/* Keeps its promise now: the battle opens on THIS skin, against a
+              wardrobe-mate, and every pair after is dealt from the same
+              wardrobe - so the visitor's vote lands on the skin they came for. */}
+          <Link
+            to="/battle"
+            search={{
               champion: state.championId.toLowerCase(),
-              skin_id: state.skinId,
-              ranking_state: rankingState,
-              cta: 'battle',
-            })
-          }
-          className={btnPrimarySm}
-        >
-          <FontAwesomeIcon icon={faShuffle} className="h-4" />
-          Help rank {state.name}
-        </Link>
-        <Link
-          to="/rankings/$slice"
-          params={{ slice: `champion-${state.championId.toLowerCase()}` }}
-          className={btnSecondarySm}
-        >
-          <FontAwesomeIcon icon={faRankingStar} className="h-4" />
-          {state.championName} skins, ranked
-        </Link>
-        {/* /methodology directly: /rankings/elo 301s here, and an internal
-            link through a redirect wastes the hop. */}
-        <Link to="/methodology" className={factLink}>
-          How this rating is computed
-        </Link>
-      </Verdict>
-
-      <div className="animate-fade-up relative mt-8 aspect-video w-full overflow-hidden bg-hextech-black/60 outline outline-icon/20 -outline-offset-2">
-        <img
-          src={state.splashUrl}
-          alt={`${state.name} splash art`}
-          loading="eager"
-          decoding="async"
-          className="h-full w-full object-cover"
-        />
+              skin: Number(state.skinId),
+            }}
+            onClick={() =>
+              posthog?.capture('settle_cta_clicked', {
+                page_type: 'skin',
+                champion: state.championId.toLowerCase(),
+                skin_id: state.skinId,
+                ranking_state: rankingState,
+                cta: 'battle',
+              })
+            }
+            className={btnPrimarySm}
+          >
+            <FontAwesomeIcon icon={faShuffle} className="h-4" />
+            Help rank {state.name}
+          </Link>
+          <Link
+            to="/rankings/$slice"
+            params={{ slice: `champion-${state.championId.toLowerCase()}` }}
+            className={btnSecondarySm}
+          >
+            <FontAwesomeIcon icon={faRankingStar} className="h-4" />
+            {state.championName} skins, ranked
+          </Link>
+          {/* /methodology directly: /rankings/elo 301s here, and an internal
+              link through a redirect wastes the hop. */}
+          <Link to="/methodology" className={factLink}>
+            How this rating is computed
+          </Link>
+        </Verdict>
       </div>
 
       {/* ── Verified attributes ──────────────────────────────── */}
@@ -488,7 +489,7 @@ function SkinPage() {
                 <Link
                   to="/skins/$slug"
                   params={{ slug: r.slug }}
-                  className="block bg-hextech-black/30 outline outline-icon/20 -outline-offset-1 transition duration-150 hover:outline-gold2"
+                  className="block overflow-hidden bg-hextech-black/30 outline outline-icon/20 -outline-offset-1 transition duration-150 hover:outline-gold2"
                 >
                   <img
                     src={skinThumb(r.splashUrl, 384)}
@@ -499,7 +500,7 @@ function SkinPage() {
                     decoding="async"
                     className="aspect-video w-full object-cover"
                   />
-                  <span className="block truncate p-2 font-serif text-sm font-bold text-gold1">
+                  <span className="mx-2 my-2 line-clamp-2 min-h-[2.5rem] font-serif text-sm font-bold leading-snug text-gold1">
                     {r.name}
                   </span>
                 </Link>

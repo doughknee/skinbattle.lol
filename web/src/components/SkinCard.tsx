@@ -39,28 +39,27 @@ export default function SkinCard({
   const slug = skinSlug(skin.name, skin.id)
 
   return (
-    <div className="card-sheen-host group relative aspect-video overflow-hidden bg-hextech-black/40 transition duration-300 hover:shadow-glow">
+    <div className="card-sheen-host group relative w-full overflow-hidden bg-hextech-black/60 transition duration-300 hover:shadow-glow">
       {/* Splash is the click target - it leads to the skin's page. */}
       <Link
         to="/skins/$slug"
         params={{ slug }}
         aria-label={`${skinName} details`}
-        className="absolute inset-0 z-0 block"
+        title={skinName}
+        className="block after:absolute after:inset-0"
       >
-        <img
-          src={skinThumb(skin.splashUrl, 768)}
-          data-raw={skin.splashUrl}
-          onError={fallbackToRaw}
-          alt={`${skinName} splash art`}
-          loading="lazy"
-          decoding="async"
-          className="h-full w-full object-cover object-[50%_22%] transition duration-500 ease-out group-hover:scale-105 group-hover:brightness-110 group-hover:saturate-[1.06]"
-        />
+        <span className="block aspect-[16/9] w-full overflow-hidden">
+          <img
+            src={skinThumb(skin.splashUrl, 768)}
+            data-raw={skin.splashUrl}
+            onError={fallbackToRaw}
+            alt={`${skinName} splash art`}
+            loading="lazy"
+            decoding="async"
+            className="h-full w-full object-cover object-[50%_22%] transition duration-500 ease-out group-hover:scale-105 group-hover:brightness-110 group-hover:saturate-[1.06]"
+          />
+        </span>
       </Link>
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-t from-hextech-black via-hextech-black/30 to-transparent"
-      />
       {/* Gold light rake on hover. */}
       <span aria-hidden className="card-sheen" />
       {/* Frame on its own overlay so the hover zoom can't paint over it. */}
@@ -99,17 +98,17 @@ export default function SkinCard({
       </button>
 
       {/* Bottom plate: champion (optional) + name. */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-2.5">
+      <div className="pointer-events-none relative z-20 px-2 py-1">
         {showChampion && (
           <Link
             to="/champions/$id"
             params={{ id: championId.toLowerCase() }}
-            className="text-shadow-hero pointer-events-auto block text-xs font-semibold uppercase tracking-widest text-gold2/90 transition duration-150 hover:text-gold2"
+            className="text-shadow-hero pointer-events-auto block text-xs font-semibold uppercase tracking-widest text-gold2 transition duration-150 hover:text-gold1"
           >
             {championName}
           </Link>
         )}
-        <p className="text-shadow-hero truncate font-serif text-base font-bold text-gold1">
+        <p className="line-clamp-2 min-h-[2.5rem] text-sm leading-snug text-gold1 group-hover:text-gold2 lg:font-serif lg:font-bold">
           {skinName}
         </p>
       </div>

@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 import {
   answerBlock,
   FRESH_UNCERTAINTY,
+  hasEnoughBattles,
   hasEnoughVoters,
   isConfident,
   MAX_CONFIDENT_UNCERTAINTY,
+  MIN_CONFIDENT_BATTLES,
   MIN_CONFIDENT_VOTERS,
   VOTER_SKIN_CAP,
   skinAnswerBlock,
@@ -15,7 +17,7 @@ import {
 import { MIN_INDEXABLE_BATTLES } from './seo'
 import { BATTLE_VOTER_SKIN_CAP, START_UNCERTAINTY } from './server/ratings'
 
-const crowd = { members: 5, guests: 8 }
+const crowd = { members: 46, guests: 8 }
 
 const base: AnswerInput = {
   scope: 'Ahri skins',
@@ -23,7 +25,7 @@ const base: AnswerInput = {
     name: 'Elderwood Ahri',
     rating: 1642,
     uncertainty: 62,
-    battles: 41,
+    battles: 200,
     voters: crowd,
   },
   rated: 24,
@@ -55,7 +57,7 @@ describe('the threshold', () => {
     )
   })
 
-  it('draws the line at the band, not the raw battle count', () => {
+  it('checks the band independently', () => {
     expect(isConfident(MAX_CONFIDENT_UNCERTAINTY)).toBe(true)
     expect(isConfident(MAX_CONFIDENT_UNCERTAINTY + 1)).toBe(false)
     expect(isConfident(0)).toBe(false)
@@ -64,19 +66,19 @@ describe('the threshold', () => {
 })
 
 describe('the voter floor', () => {
-  it('mirrors the anti-farm cap it is derived from', () => {
+  it('mirrors the separate anti-farm cap', () => {
     // Same node:sqlite problem as FRESH_UNCERTAINTY: answer.ts ships to the
     // browser and cannot import ratings.ts, so it duplicates the constant.
     expect(VOTER_SKIN_CAP).toBe(BATTLE_VOTER_SKIN_CAP)
   })
 
-  it('is the smallest crowd the confident band could have come from', () => {
-    // The refit caps one voter's weighted pull on a single skin at the cap, so
-    // MIN_CONFIDENT_VOTERS - 1 people cannot between them supply the weighted
-    // battles a +/-100 band claims. Derivation, not a chosen number.
-    const needed = weightedBattlesFor(MAX_CONFIDENT_UNCERTAINTY)
-    expect((MIN_CONFIDENT_VOTERS - 1) * VOTER_SKIN_CAP).toBeLessThan(needed)
-    expect(MIN_CONFIDENT_VOTERS * VOTER_SKIN_CAP).toBeGreaterThanOrEqual(needed)
+  it('requires 50 weighted voters and 200 raw battles', () => {
+    expect(MIN_CONFIDENT_VOTERS).toBe(50)
+    expect(MIN_CONFIDENT_BATTLES).toBe(200)
+    expect(hasEnoughBattles(200)).toBe(true)
+    for (const value of [199, 0, -1, NaN, Infinity, null, undefined]) {
+      expect(hasEnoughBattles(value)).toBe(false)
+    }
   })
 
   it('counts a member whole and a signed-out cookie as half', () => {
@@ -91,13 +93,13 @@ describe('the voter floor', () => {
       hasEnoughVoters({ members: 0, guests: MIN_CONFIDENT_VOTERS * 2 - 1 }),
     ).toBe(false)
     // Mixed: one member plus enough cookies to make up the rest.
-    expect(hasEnoughVoters({ members: 1, guests: 4 })).toBe(true)
+    expect(hasEnoughVoters({ members: 1, guests: 98 })).toBe(true)
   })
 
   it('treats missing or broken counts as nobody', () => {
     expect(hasEnoughVoters(null)).toBe(false)
     expect(hasEnoughVoters(undefined)).toBe(false)
-    expect(hasEnoughVoters({ members: NaN as never, guests: 99 })).toBe(true)
+    expect(hasEnoughVoters({ members: NaN as never, guests: 99 })).toBe(false)
     expect(hasEnoughVoters({ members: 0, guests: 0 })).toBe(false)
   })
 
@@ -118,12 +120,23 @@ describe('the voter floor', () => {
 })
 
 describe('answerBlock branches', () => {
-  it('is confident when the band is tight', () => {
+  it('keeps both surfaces provisional at 199 battles despite enough voters and a tight band', () => {
+    const ranking = answerBlock({ ...base, leader: { ...base.leader!, battles: 199 } })
+    const skin = skinAnswerBlock({ ...dossier, community: { ...dossier.community!, battles: 199 } })
+    for (const block of [ranking, skin]) {
+      expect(block.confidence).toBe('provisional')
+      expect(block.answer).toContain('needs more battles')
+      expect(block.answer).not.toContain('settled')
+      expect(block.basis).toContain('200 battles')
+    }
+  })
+
+  it('is confident when all three checks pass', () => {
     const b = answerBlock(base)
     expect(b.confidence).toBe('confident')
     expect(b.answer).toContain('Elderwood Ahri is the highest-rated')
     expect(b.answer).toContain('1,642 Elo')
-    expect(b.basis).toContain('41 battles')
+    expect(b.basis).toMatch(/^200 battles from 54 voters/)
   })
 
   it('is provisional at the band a real page actually carries today', () => {
@@ -153,12 +166,12 @@ describe('answerBlock branches', () => {
       leader: { ...base.leader!, voters: { members: 1, guests: 0 } },
     })
     expect(b.confidence).toBe('provisional')
-    expect(b.answer).toContain('too few people have voted')
+    expect(b.answer).toContain('needs more voters')
     expect(b.answer).not.toContain('is the highest-rated')
     expect(b.basis).toContain('1 voter')
     expect(b.basis).not.toContain('1 voters')
     expect(b.basis).toContain(`${MIN_CONFIDENT_VOTERS} separate voters`)
-    expect(b.basis).toContain('half a person')
+    expect(b.basis).toContain('half a voter')
   })
 
   it('names the band, not the crowd, when both bars are missed', () => {
@@ -171,16 +184,15 @@ describe('answerBlock branches', () => {
       },
     })
     expect(b.answer).toContain('that placing is provisional')
-    expect(b.answer).not.toContain('too few people')
-    // ...but the stated rule still carries both halves, or the page would
-    // publish a bar it no longer uses.
+    expect(b.answer).not.toContain('needs more voters')
+    // The stated rule still carries all three conditions.
     expect(b.basis).toContain(`${MIN_CONFIDENT_VOTERS} separate voters`)
   })
 
   it('says how many people are behind a settled claim', () => {
     const b = answerBlock(base)
     expect(b.confidence).toBe('confident')
-    expect(b.basis).toContain('from 13 voters')
+    expect(b.basis).toContain('from 54 voters')
   })
 
   it('never prints a zero head count', () => {
@@ -296,7 +308,7 @@ const dossier: SkinAnswerInput = {
   community: {
     rating: 1642,
     uncertainty: 62,
-    battles: 41,
+    battles: 200,
     rank: 3,
     voters: crowd,
   },
@@ -313,7 +325,7 @@ describe('skinAnswerBlock', () => {
     expect(b.answer).not.toMatch(/highest-rated|best/)
   })
 
-  it('is settled only when the band AND the crowd clear the same two bars', () => {
+  it('checks the band and crowd even at 200 battles', () => {
     expect(skinAnswerBlock(dossier).confidence).toBe('confident')
     // Band blown, crowd fine.
     expect(
@@ -345,7 +357,7 @@ describe('skinAnswerBlock', () => {
       ...dossier,
       community: { ...dossier.community!, voters: { members: 1, guests: 0 } },
     })
-    expect(thinCrowd.answer).toContain('too few people have voted')
+    expect(thinCrowd.answer).toContain('needs more voters')
 
     // One rule, one place. Both branches cite it, and so does answerBlock.
     const rule = `±${MAX_CONFIDENT_UNCERTAINTY} Elo`

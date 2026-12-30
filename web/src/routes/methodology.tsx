@@ -13,6 +13,7 @@ import { fetchMethodology } from '~/lib/games/serverFns'
 import {
   answerBlock,
   MAX_CONFIDENT_UNCERTAINTY,
+  MIN_CONFIDENT_BATTLES,
   MIN_CONFIDENT_VOTERS,
   VOTER_SKIN_CAP,
   weightedBattlesFor,
@@ -69,7 +70,7 @@ const day = (iso: string | null): string | null =>
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="animate-fade-up mt-12">
-      <h2 className="mb-3 font-serif text-2xl font-bold text-gold2 md:text-3xl">
+      <h2 className="mb-3 font-serif text-2xl font-bold text-gold2">
         {title}
       </h2>
       <div className="space-y-4 text-grey1 [&_b]:text-gold1 [&_b]:font-semibold">
@@ -100,7 +101,7 @@ function ExampleRow({
         <b className="font-semibold text-gold1">{after}</b>{' '}
         <span className="font-serif font-bold text-gold2">({delta})</span>
       </p>
-      <p className="w-full text-xs text-grey1/80">{note}</p>
+      <p className="w-full text-xs text-grey1">{note}</p>
     </div>
   )
 }
@@ -108,7 +109,7 @@ function ExampleRow({
 function Figure({ label, value }: { label: string; value: string }) {
   return (
     <div className="bg-hextech-black/30 p-4 text-center outline outline-icon/20 -outline-offset-2">
-      <p className="font-serif text-2xl font-bold text-gold1 md:text-3xl">
+      <p className="font-serif text-2xl font-bold text-gold1">
         {value}
       </p>
       <p className="mt-1 text-xs uppercase tracking-widest text-grey1">
@@ -148,11 +149,11 @@ function AnswerSample({
         : 'text-grey1'
   return (
     <div className="bg-hextech-black/40 p-4 outline outline-icon/20 -outline-offset-2">
-      <p className="text-xs uppercase tracking-widest text-grey1/80">
+      <p className="text-xs uppercase tracking-widest text-grey1">
         {caption} · <span className={tone}>{block.confidence}</span>
       </p>
       <p className="mt-2 text-grey1">{block.answer}</p>
-      <p className="mt-1 text-sm text-grey1/80">{block.basis}</p>
+      <p className="mt-1 text-sm text-grey1">{block.basis}</p>
     </div>
   )
 }
@@ -191,7 +192,7 @@ function MethodologyPage() {
           catalog.
         </p>
         {hasRatings && (
-          <p className="mt-3 text-sm text-grey1/80">
+          <p className="mt-3 text-sm text-grey1">
             That is a median of{' '}
             <b className="font-semibold text-gold1">
               {n(s.medianBattles)} battles per rated skin
@@ -238,11 +239,10 @@ function MethodologyPage() {
           <b>3</b>. Ranking twelve skins does not count as sixty-six opinions.
         </p>
         <p>
-          <b>What a battle count means.</b> Wherever this site prints a battle
-          count, one battle is one appearance in a head-to-head pick or one
-          placement on a submitted Tier Drop board. Both feed the live rating
-          and the recount below, so the count is the skin's whole evidence,
-          not the head-to-head half of it.
+          <b>Battle counts.</b> On a skin or ranking page we count each
+          head-to-head appearance and each placement on a submitted Tier Drop
+          board for that skin. The arena’s “battles cast” counter counts
+          head-to-head picks across the entire catalog.
         </p>
         <p>
           There are no star ratings and no bans. If you see a number on this
@@ -276,7 +276,7 @@ function MethodologyPage() {
           information, and the system pays for it accordingly.
         </p>
         <p>
-          <b>How settled each skin is.</b> A brand-new skin can swing by up to{' '}
+          <b>How narrow the uncertainty band is.</b> A brand-new skin can swing by up to{' '}
           <b>64 points</b> in a single battle. A heavily-battled one barely
           twitches, around <b>16</b>. Fresh skins find their level fast;
           established ones do not get knocked around by one weird Tuesday. (Your
@@ -291,7 +291,7 @@ function MethodologyPage() {
           A worked example: the upset
         </h2>
         <p className="mt-2 text-grey1">
-          Elementalist Lux sits at 1620, mostly settled after dozens of battles
+          Elementalist Lux sits at 1620, with a narrow band
           (± 70). Pool Party Graves just hit the arena at 1430, still wobbly (±
           300). The math expects Lux to win about 3 times in 4. You pick Graves.
         </p>
@@ -308,7 +308,7 @@ function MethodologyPage() {
             before="1620"
             delta="−13"
             after="1607"
-            note="Settled skin: one upset dents her, it does not define her."
+            note="A narrow band keeps the loss small."
           />
         </div>
         <p className="mt-4 text-sm text-grey1">
@@ -331,11 +331,9 @@ function MethodologyPage() {
           was not wasted.
         </p>
         <p>
-          One more guard, because the biggest risk to a community ranking is one
-          determined person: a single voter's influence on any one skin is
-          capped at about <b>6 weighted battles</b>. Past that, your votes
-          still count as battles — they just stop moving that skin. You cannot
-          farm a favorite up the table.
+          During a recount, each voter has at most{' '}
+          <b>{VOTER_SKIN_CAP} weighted head-to-head battles</b> of influence
+          on any one skin. Additional picks still count toward the raw total.
         </p>
       </Section>
 
@@ -352,7 +350,7 @@ function MethodologyPage() {
           a rating can shift on a day nobody battled that skin: the room got
           smarter about everyone.
         </p>
-        <p className="text-sm text-grey1/80">
+        <p className="text-sm text-grey1">
           For the stats-minded: live updates are Elo-style with a
           confidence-scaled K; the recount is a Bradley-Terry model fit by
           minorization-maximization over the raw match log, with one virtual win
@@ -371,7 +369,7 @@ function MethodologyPage() {
         </p>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[24rem] text-left text-sm">
-            <thead className="text-xs uppercase tracking-widest text-grey1/80">
+            <thead className="text-xs uppercase tracking-widest text-grey1">
               <tr>
                 <th className="py-2 pr-4 font-normal">Weighted battles</th>
                 <th className="py-2 pr-4 font-normal">Band</th>
@@ -384,10 +382,10 @@ function MethodologyPage() {
                 ['3', '± 202', 'A page worth showing. Not an order.'],
                 [
                   `${confidentWeighted}`,
-                  `± ${MAX_CONFIDENT_UNCERTAINTY}`,
-                  `A stated winner, if ${MIN_CONFIDENT_VOTERS} people are behind it.`,
+                  `≤ ±${MAX_CONFIDENT_UNCERTAINTY}`,
+                  'The band qualifies. Battle and voter counts still matter.',
                 ],
-                ['34', '± 60', 'The floor. As settled as it gets.'],
+                ['34', '± 60', 'The narrowest possible band.'],
               ].map(([votes, band, means]) => (
                 <tr key={band} className="border-t border-icon/20">
                   <td className="py-2 pr-4 font-serif font-bold text-gold1">
@@ -409,121 +407,50 @@ function MethodologyPage() {
           back in front of voters.
         </p>
         {s.tightestBand !== null && s.widestBand !== null && (
-          <p className="text-sm text-grey1/80">
+          <p className="text-sm text-grey1">
             Today the site's bands run from ± {n(s.tightestBand)} at the
             tightest to ± {n(s.widestBand)} at the widest.
           </p>
         )}
       </Section>
 
-      <Section title="Three thresholds, and why they are not the same number">
+      <Section title="When is a ranking settled?">
         <p>
-          There are three separate decisions here, and collapsing them into one
-          number would be the easiest way to quietly start lying.
+          An early leader becomes a settled pick only when the same skin meets
+          all three conditions. A skin page applies the same checks to that
+          skin’s own record.
         </p>
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[30rem] text-left text-sm">
-            <thead className="text-xs uppercase tracking-widest text-grey1/80">
-              <tr>
-                <th className="py-2 pr-4 font-normal">Decision</th>
-                <th className="py-2 pr-4 font-normal">Bar</th>
-                <th className="py-2 font-normal">Question it answers</th>
-              </tr>
-            </thead>
-            <tbody className="text-grey1">
-              <tr className="border-t border-icon/20">
-                <td className="py-2 pr-4">Show this page in search at all</td>
-                <td className="py-2 pr-4 font-serif font-bold text-gold1">
-                  {MIN_INDEXABLE_BATTLES} battles
-                </td>
-                <td className="py-2">Is there anything here yet?</td>
-              </tr>
-              <tr className="border-t border-icon/20">
-                <td className="py-2 pr-4">State a winner on it</td>
-                <td className="py-2 pr-4 font-serif font-bold text-gold1">
-                  ± {MAX_CONFIDENT_UNCERTAINTY} band
-                </td>
-                <td className="py-2">Is the order real?</td>
-              </tr>
-              <tr className="border-t border-icon/20">
-                <td className="py-2 pr-4">Call that winner the community's</td>
-                <td className="py-2 pr-4 font-serif font-bold text-gold1">
-                  {MIN_CONFIDENT_VOTERS} voters
-                </td>
-                <td className="py-2">Whose order is it?</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <ul className="list-disc space-y-3 pl-5">
+          <li>
+            <b>Uncertainty of ±{MAX_CONFIDENT_UNCERTAINTY} Elo or less.</b>{' '}
+            About {confidentWeighted} weighted battles can bring a skin inside
+            that band. Its position can still change as votes come in.
+          </li>
+          <li>
+            <b>At least {MIN_CONFIDENT_BATTLES} battles.</b> Each head-to-head
+            appearance or placement on a submitted Tier Drop board counts once
+            toward this total, regardless of its weight in the rating.
+          </li>
+          <li>
+            <b>At least {MIN_CONFIDENT_VOTERS} separate voters after weighting.</b>{' '}
+            A member counts once and a signed-out visitor counts as half,
+            however often they vote on that skin. So {MIN_CONFIDENT_VOTERS} members
+            or {MIN_CONFIDENT_VOTERS * 2} signed-out visitors qualify. Guest
+            counts rely on browser cookies, which can be shared or reset.
+          </li>
+        </ul>
         <p>
-          The <b>{MIN_INDEXABLE_BATTLES}-battle</b> bar is about crawl budget,
-          not confidence. It keeps genuinely empty pages out of search results —
-          a skin nobody has ever voted on has nothing to say. A ranking slice
-          needs <b>{MIN_INDEXABLE_RATED} rated skins</b> for the same reason.
-          Clearing that bar means a page exists, and nothing more.
-        </p>
-        <p>
-          The <b>± {MAX_CONFIDENT_UNCERTAINTY}</b> bar is about whether the
-          ranking can carry a sentence like "the best Ahri skin". Two skins whose
-          ± {MAX_CONFIDENT_UNCERTAINTY} bands do not overlap sit roughly 200 Elo
-          apart, which the model reads as a 76% win rate — a preference you would
-          actually recognise. At the ± 202 band a {MIN_INDEXABLE_BATTLES}-battle
-          skin carries, the same separation needs about 540 points, wider than
-          most of the field. The order there is close to noise.
-        </p>
-        <p>
-          So they are deliberately far apart: about{' '}
-          <b>{confidentWeighted} weighted battles</b> for the second versus{' '}
-          {MIN_INDEXABLE_BATTLES} raw battles for the first. Because a signed-out
-          vote weighs half, {confidentWeighted} weighted battles means somewhere
-          between {confidentWeighted} and {confidentWeighted * 2} real ones.
-        </p>
-        <p>
-          The <b>{MIN_CONFIDENT_VOTERS}-voter</b> bar exists because the band
-          cannot tell the difference between {confidentWeighted} votes from{' '}
-          {confidentWeighted} people and {confidentWeighted} votes from one
-          person having a long afternoon. Both produce ±{' '}
-          {MAX_CONFIDENT_UNCERTAINTY}; only one of them is a community. The
-          number is not a guess — a single voter's pull on any one skin is
-          already capped at {VOTER_SKIN_CAP} weighted battles by the anti-farming
-          rule, so the{' '}
-          {confidentWeighted} weighted battles behind a ±{' '}
-          {MAX_CONFIDENT_UNCERTAINTY} band cannot honestly come from fewer than{' '}
-          {MIN_CONFIDENT_VOTERS} people. This bar enforces what the band was
-          already claiming.
-        </p>
-        <p>
-          <b>How a signed-out visitor counts.</b> As half a person, the same
-          discount their vote already gets. Not because their opinion is worth
-          less — it is the same click — but because we are counting{' '}
-          <i>independence</i>, and a signed-out identity is a browser cookie:
-          one visitor clearing theirs becomes several, one shared laptop makes
-          several visitors one. Counting those at face value would let a
-          determined afternoon manufacture a "community" verdict, which is the
-          thing this bar exists to stop. Refusing to count them at all would be
-          worse, because almost nobody signs in, and a site that runs on
-          signed-out votes should not pretend it doesn't. So{' '}
-          {MIN_CONFIDENT_VOTERS} members clear the bar, and so do{' '}
-          {MIN_CONFIDENT_VOTERS * 2} signed-out visitors. That is a real
-          weakness and this paragraph is where we admit it rather than hide it.
-        </p>
-        <p className="text-sm text-grey1/80">
-          In code: <b>MIN_INDEXABLE_BATTLES</b> in{' '}
-          <code className="text-gold2">lib/games/seo.ts</code> governs the robots
-          tag and what enters the sitemap; <b>MAX_CONFIDENT_UNCERTAINTY</b> and{' '}
-          <b>MIN_CONFIDENT_VOTERS</b> in{' '}
-          <code className="text-gold2">lib/games/answer.ts</code> govern
-          phrasing, and both must pass. They are different files on purpose.
+          Search visibility has a lower bar. A skin page needs{' '}
+          {MIN_INDEXABLE_BATTLES} battles and a ranking slice needs{' '}
+          {MIN_INDEXABLE_RATED} rated skins to appear in search. Either page
+          can still show a provisional verdict.
         </p>
       </Section>
 
-      <Section title="What the site will and will not say">
+      <Section title="How to read a verdict">
         <p>
-          Ranking claims across the site are generated from live ratings by a
-          fixed template — the same data always produces the same sentence, and
-          no language model writes copy at request time. There are four
-          versions, chosen by the band and the head count. Three of them, on
-          made-up figures for a made-up skin:
+          The examples below use fictional ratings and the same calculation
+          as every live ranking.
         </p>
         {/* Illustrative inputs only. These used to be rendered for a real
             skin of a real champion over that champion's real wardrobe size,
@@ -533,20 +460,20 @@ function MethodologyPage() {
             champion or a live count - seo.routes.test.ts checks. */}
         <div className="mt-4 space-y-3">
           <AnswerSample
-            caption="Both bars cleared (illustrative figures)"
+            caption="All three checks passed (illustrative figures)"
             scope="example skins"
             leader={{
               name: 'Example Skin',
               rating: 1642,
               uncertainty: 62,
-              battles: 41,
-              voters: { members: 4, guests: 9 },
+              battles: MIN_CONFIDENT_BATTLES,
+              voters: { members: MIN_CONFIDENT_VOTERS, guests: 0 },
             }}
             rated={12}
             total={12}
           />
           <AnswerSample
-            caption="Band outside the bar — today's normal case (illustrative figures)"
+            caption="Wide uncertainty band (illustrative figures)"
             scope="example skins"
             leader={{
               name: 'Example Skin',
@@ -559,7 +486,7 @@ function MethodologyPage() {
             total={12}
           />
           <AnswerSample
-            caption="Band inside the bar, too few people behind it (illustrative figures)"
+            caption="Narrow band, too few battles and voters (illustrative figures)"
             scope="example skins"
             leader={{
               name: 'Example Skin',
@@ -572,10 +499,8 @@ function MethodologyPage() {
             total={12}
           />
         </div>
-        <p className="mt-4 text-sm text-grey1/80">
-          The fourth version is for a group nobody has battled yet: it says so
-          and names no leader. Every example above is rendered by the same
-          helper the rest of the site uses, on figures invented for this page.
+        <p className="mt-4 text-sm text-grey1">
+          If no skin has battle data, the page names no leader.
         </p>
       </Section>
 
@@ -583,36 +508,16 @@ function MethodologyPage() {
         <p>
           {hasRatings ? (
             <>
-              Being blunt about it: <b>{n(s.confidentSkins)}</b> of the{' '}
-              {n(s.ratedSkins)} skins with battle data currently sit inside the
-              ± {MAX_CONFIDENT_UNCERTAINTY} band, and the median one has{' '}
-              <b>{n(s.medianBattles)} battles</b>. That figure is the band
-              alone; fewer pages than that are settled, because a settled
-              verdict also needs {MIN_CONFIDENT_VOTERS} voters behind the
-              leader, and votes on this site are concentrated in far fewer
-              people than skins. So the provisional phrasing above is not an
-              error state — at this stage it is the honest default, and most
-              pages on the site use it.
+              <b>{n(s.confidentSkins)}</b> of {n(s.ratedSkins)} rated skins
+              sit within ±{MAX_CONFIDENT_UNCERTAINTY} Elo. The median rated
+              skin has <b>{n(s.medianBattles)} battles</b>. The band count
+              alone tells us how many ratings are precise enough. A settled
+              verdict also requires {MIN_CONFIDENT_BATTLES} battles and{' '}
+              {MIN_CONFIDENT_VOTERS} weighted voters on the same skin.
             </>
           ) : (
-            <>
-              Being blunt about it: nothing has been battled yet, so every page
-              is on the fourth, empty template. The provisional and confident
-              phrasing arrive as votes do — in that order.
-            </>
+            'No skins have battle data yet.'
           )}
-        </p>
-        <p>
-          That is a real limitation and it is the reason this page exists rather
-          than a marketing claim about "the definitive skin ranking". The ratings
-          are a live reading of what this community has voted so far. They are
-          worth something, they are not a verdict, and the ± tells you which
-          you are looking at.
-        </p>
-        <p>
-          It also moves fast in the right direction: the band shrinks with the
-          square root of the votes, so the first few dozen votes on a skin buy far
-          more certainty than the next few hundred.
         </p>
       </Section>
 
@@ -627,7 +532,7 @@ function MethodologyPage() {
           </Link>{' '}
           and it gets fixed.
         </p>
-        <p className="text-sm text-grey1/80">
+        <p className="text-sm text-grey1">
           SkinBattle is an independent fan project. It is not endorsed by Riot
           Games and does not sell skins.
         </p>
