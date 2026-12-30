@@ -67,7 +67,7 @@ export const Route = createFileRoute('/profile')({
 // ─── shared tab bits ────────────────────────────────────────────────────────
 
 const tabClass = (active: boolean) =>
-  `flex h-11 items-center gap-2.5 px-5 font-serif font-bold transition duration-150 outline -outline-offset-2 ${
+  `flex h-11 items-center gap-2 px-3 sm:px-5 font-serif font-bold transition duration-150 outline -outline-offset-2 ${
     active
       ? 'bg-gold5/25 text-gold1 outline-gold2/60'
       : 'bg-hextech-black/40 text-grey1 outline-icon/30 hover:text-gold1 hover:outline-icon'
@@ -193,8 +193,8 @@ function ProfilePage() {
   }, [isAuthenticated, isLoading, withApiToken])
 
   return (
-    <div className="container mx-auto max-w-5xl px-6 pt-28 pb-16">
-      <header className="animate-fade-up mb-8">
+    <div className="container mx-auto max-w-5xl px-4 pt-[calc(var(--ab-nav-height)+24px)] pb-16 sm:px-6">
+      <header className="animate-fade-up mb-5">
         <p className="mb-2 text-sm font-semibold uppercase tracking-[0.3em] text-gold2">
           {TAB_EYEBROWS[active]}
         </p>
@@ -215,7 +215,7 @@ function ProfilePage() {
       <div
         role="group"
         aria-label="Profile sections"
-        className="mb-10 flex flex-wrap items-center gap-2"
+        className="mb-5 flex flex-wrap items-center gap-2"
       >
         {TABS.map((t) => (
           <Link

@@ -1,12 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faCheck, faFire } from '@fortawesome/free-solid-svg-icons'
+import { faCheck } from '@fortawesome/free-solid-svg-icons'
 import { usePostHog } from 'posthog-js/react'
 import ErrorState from '~/components/ErrorState'
 import { toast } from '~/components/Toaster'
 import {
   GuessBoard,
+  GuessHeader,
   GuessInput,
   GuessViewport,
   ResultPanel,
@@ -177,21 +178,11 @@ function SplashdlePage() {
   return (
     <div className="container mx-auto max-w-3xl px-6 pt-28 pb-16">
       <GameBreadcrumb label="Splashdle" />
-      <header className="animate-fade-up mb-8">
-        <p className="mb-2 text-sm font-semibold uppercase tracking-[0.3em] text-gold2">
-          Daily · guess the skin
-        </p>
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h1 className="ab-page-title">
-            Splashdle <span className="text-gold2">#{state.puzzleNumber}</span>
-          </h1>
-          {playing && (
-            <span className="text-grey1">
-              Guess {state.guesses.length + 1} of {state.maxGuesses}
-            </span>
-          )}
-        </div>
-      </header>
+      <GuessHeader
+        title="Splashdle"
+        eyebrow="Daily · guess the skin"
+        state={state}
+      />
 
       {/* Content cascades up on mount (see `entering`); the class drops once
           the cascade finishes so the result panel can mount cleanly later. */}
@@ -229,14 +220,8 @@ function SplashdlePage() {
                   className="mr-1.5 h-3 text-gold2"
                 />
                 Wrong guesses zoom the splash out. Gold means right champion,
-                wrong skin; blue means the right skin line.
+                wrong skin. Cyan means the right skin line.
               </span>
-              {state.streak.current > 0 && (
-                <span className="flex items-center gap-1.5 font-bold text-gold2">
-                  <FontAwesomeIcon icon={faFire} className="h-3.5" />
-                  {state.streak.current}-day streak on the line
-                </span>
-              )}
             </p>
             <GuessBoard
               guesses={state.guesses}
@@ -257,6 +242,7 @@ function SplashdlePage() {
               shareText={state.shareText}
               animate={!loadedWith.current.finished}
               gameName="Splashdle"
+              nextDaily="/battle/chroma-vision"
               sharePath="/battle/splashdle"
             />
             <GuessBoard

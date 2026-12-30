@@ -586,8 +586,10 @@ export interface HomeSlide {
 
 export interface RecentCommunityPick {
   winnerName: string
+  winnerSplashUrl: string
   loserName: string
   championId: string
+  championSlug: string
   championName: string
   createdAt: string
 }

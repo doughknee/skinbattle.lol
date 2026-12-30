@@ -1,12 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faFire, faPalette } from '@fortawesome/free-solid-svg-icons'
+import { faPalette } from '@fortawesome/free-solid-svg-icons'
 import { usePostHog } from 'posthog-js/react'
 import ErrorState from '~/components/ErrorState'
 import { toast } from '~/components/Toaster'
 import {
   GuessBoard,
+  GuessHeader,
   GuessInput,
   GuessViewport,
   ResultPanel,
@@ -174,22 +175,11 @@ function ChromaVisionPage() {
   return (
     <div className="container mx-auto max-w-3xl px-6 pt-28 pb-16">
       <GameBreadcrumb label="Chroma Vision" />
-      <header className="animate-fade-up mb-8">
-        <p className="mb-2 text-sm font-semibold uppercase tracking-[0.3em] text-gold2">
-          Daily · hard mode · colors only
-        </p>
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h1 className="ab-page-title">
-            Chroma Vision{' '}
-            <span className="text-gold2">#{state.puzzleNumber}</span>
-          </h1>
-          {playing && (
-            <span className="text-grey1">
-              Guess {state.guesses.length + 1} of {state.maxGuesses}
-            </span>
-          )}
-        </div>
-      </header>
+      <GuessHeader
+        title="Chroma Vision"
+        eyebrow="Daily · hard mode · colors only"
+        state={state}
+      />
 
       {/* Content cascades up on mount (see `entering`); the class drops once
           the cascade finishes so the result panel can mount cleanly later. */}
@@ -226,15 +216,9 @@ function ChromaVisionPage() {
                   icon={faPalette}
                   className="mr-1.5 h-3 text-gold2"
                 />
-                It's all in the palette. Wrong guesses sharpen the mosaic: gold
-                means right champion, wrong skin; blue means the right skin line.
+                Wrong guesses sharpen the mosaic. Gold
+                means right champion, wrong skin. Cyan means the right skin line.
               </span>
-              {state.streak.current > 0 && (
-                <span className="flex items-center gap-1.5 font-bold text-gold2">
-                  <FontAwesomeIcon icon={faFire} className="h-3.5" />
-                  {state.streak.current}-day streak on the line
-                </span>
-              )}
             </p>
             <GuessBoard
               guesses={state.guesses}
@@ -255,6 +239,7 @@ function ChromaVisionPage() {
               shareText={state.shareText}
               animate={!loadedWith.current.finished}
               gameName="Chroma Vision"
+              nextDaily="/battle/price-point"
               sharePath="/battle/chroma-vision"
             />
             <GuessBoard

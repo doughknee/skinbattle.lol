@@ -4,10 +4,11 @@
 // their own engines and copy - this is the presentation they have in common.
 
 import { Link } from '@tanstack/react-router'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { usePostHog } from 'posthog-js/react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
+  faArrowRight,
   faCircleNotch,
   faFire,
   faMagnifyingGlass,
@@ -15,6 +16,7 @@ import {
   faShuffle,
   faUsers,
 } from '@fortawesome/free-solid-svg-icons'
+import { dailyCta } from './GameBreadcrumb'
 import { toast } from '~/components/Toaster'
 import { btnPrimarySm, btnSecondarySm } from '~/lib/ui'
 import { msToNextReset } from '~/lib/games/dailyTz'
@@ -25,10 +27,31 @@ import type {
   GuessOption,
   SplashdleAnswer,
   SplashdleGuess,
+  SplashdleState,
   StreakInfo,
 } from '~/lib/games/types'
 
 // ─── image viewport ─────────────────────────────────────────────────────────
+
+// Only bleed the current clue into the background, never the full answer.
+export function DailyStage({
+  image,
+  children,
+}: {
+  image: string
+  children: ReactNode
+}) {
+  return (
+    <div className="relative isolate w-full">
+      <img src={image} alt="" aria-hidden className="ab-aura absolute inset-0 -z-10 size-full object-cover" />
+      <div className="ab-cut relative border border-[#c8aa6e]/35 bg-linear-to-br from-(--ab-gold) via-gold5/50 to-gold2 p-0.5">
+        <figure className="ab-cut relative aspect-video overflow-hidden bg-hextech-black after:pointer-events-none after:absolute after:inset-0 after:shadow-[inset_0_0_0_1px_var(--ab-line),inset_0_0_20px_var(--color-hextech-black)]">
+          {children}
+        </figure>
+      </div>
+    </div>
+  )
+}
 
 // An image that stays invisible until it has actually decoded, then plays
 // its entrance. Without the gate, the animation runs against an empty box
@@ -99,67 +122,100 @@ export function GuessViewport({
       ? 'animate-zoom-step'
       : 'animate-reveal-splash'
   return (
-    <figure
-      className={`relative aspect-video w-full overflow-hidden bg-hextech-black/60 outline outline-gold5/60 -outline-offset-2 ${
-        shake ? 'animate-shake' : ''
-      }`}
-    >
-      {pair.prev && (
-        <img
-          src={pair.prev}
-          alt=""
-          aria-hidden
-          className="absolute inset-0 h-full w-full object-cover"
+    <div className={shake ? 'animate-shake' : undefined}>
+      <DailyStage image={pair.current}>
+        {pair.prev && (
+          <img
+            src={pair.prev}
+            alt=""
+            aria-hidden
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        )}
+        <LoadedSplash
+          key={levelKey}
+          src={pair.current}
+          anim={anim}
+          alt={playing ? playingAlt : `${answerName} splash art`}
         />
-      )}
-      <LoadedSplash
-        key={levelKey}
-        src={pair.current}
-        anim={anim}
-        alt={playing ? playingAlt : `${answerName} splash art`}
-      />
-      {playing && caption && (
-        <figcaption className="absolute bottom-0 right-0 bg-hextech-black/70 px-3 py-1 text-xs font-bold uppercase tracking-widest text-gold2">
-          {caption}
-        </figcaption>
-      )}
-    </figure>
+        {playing && caption && (
+          <figcaption className="absolute bottom-0 right-0 bg-hextech-black/70 px-3 py-1 text-xs font-bold uppercase tracking-widest text-gold2">
+            {caption}
+          </figcaption>
+        )}
+      </DailyStage>
+    </div>
   )
 }
 
-// ─── guess squares ──────────────────────────────────────────────────────────
-
-function guessTone(g: SplashdleGuess): string {
-  if (g.correct) return 'bg-success/80 outline-success-border/70'
-  if (g.championMatch) return 'bg-gold4/70 outline-gold2/80'
-  // Same skin line: a hextech-teal warm, distinct from the gold champion hint.
-  if (g.lineMatch) return 'bg-blue3/70 outline-blue2/80'
-  return 'bg-danger-surface/70 outline-danger-border/50'
+const pipTone = {
+  exact: 'bg-(--ab-gold) shadow-glow-sm',
+  champion: 'bg-gold2',
+  line: 'bg-blue2',
+  close: 'bg-blue2',
+  miss: 'bg-danger-border',
+  current: 'border border-(--ab-gold) bg-gold2/30 shadow-glow-sm motion-safe:animate-pulse',
+  unused: 'border border-icon/30 bg-hextech-black/60',
 }
 
-export function GuessSlots({
-  guesses,
-  maxGuesses,
+export function DailyPips({
+  results,
+  total,
+  playing,
 }: {
-  guesses: SplashdleGuess[]
-  maxGuesses: number
+  results: (keyof typeof pipTone)[]
+  total: number
+  playing: boolean
 }) {
+  const pips = Array.from({ length: total }, (_, i) =>
+    results[i] ?? (playing && i === results.length ? 'current' : 'unused'),
+  )
   return (
-    <div className="flex items-center gap-2">
-      {Array.from({ length: maxGuesses }, (_, i) => {
-        const g = guesses[i]
-        // Key flips when a slot fills so the square remounts and pops in.
-        const justFilled = g && i === guesses.length - 1
-        return (
-          <span
-            key={g ? `filled-${i}` : `empty-${i}`}
-            className={`h-4 w-4 outline -outline-offset-1 ${
-              g ? guessTone(g) : 'bg-hextech-black/40 outline-icon/30'
-            } ${justFilled ? 'animate-tile-pop' : ''}`}
-          />
-        )
-      })}
-    </div>
+    <span role="img" aria-label={pips.join(', ')} className="inline-flex gap-1">
+      {pips.map((tone, i) => (
+        <span key={i} className={`h-2 w-4 skew-x-[-18deg] transition-colors sm:w-5 ${pipTone[tone]}`} />
+      ))}
+    </span>
+  )
+}
+
+function guessTone(g: SplashdleGuess): keyof typeof pipTone {
+  if (g.correct) return 'exact'
+  if (g.championMatch) return 'champion'
+  if (g.lineMatch) return 'line'
+  return 'miss'
+}
+
+export function GuessHeader({
+  title,
+  eyebrow,
+  state,
+}: {
+  title: string
+  eyebrow: string
+  state: SplashdleState
+}) {
+  const playing = state.status === 'in_progress'
+  return (
+    <header className="animate-fade-up mb-5">
+      <p className="mb-2 text-sm font-semibold uppercase tracking-[0.25em] text-gold2">
+        {eyebrow}
+      </p>
+      <h1 className="ab-page-title">{title}</h1>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+        <span className="font-bold text-gold1">Puzzle #{state.puzzleNumber}</span>
+        <DailyPips results={state.guesses.map(guessTone)} total={state.maxGuesses} playing={playing} />
+        {playing && (
+          <span className="text-grey1">Guess {state.guesses.length + 1} of {state.maxGuesses}</span>
+        )}
+        {state.streak.current > 0 && (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-gold2/35 bg-gold5/20 px-3 py-1 font-bold text-(--ab-gold)">
+            <FontAwesomeIcon icon={faFire} className="h-3.5" />
+            {state.streak.current}-day streak
+          </span>
+        )}
+      </div>
+    </header>
   )
 }
 
@@ -227,10 +283,7 @@ export function GuessInput({
       }),
     [options],
   )
-  const matches = useMemo(
-    () => (open ? searcher.search(query) : []),
-    [searcher, query, open],
-  )
+  const matches = useMemo(() => searcher.search(query), [searcher, query])
   // The options list loads in the background after first paint; until it
   // arrives, typing shows a loading row - never a false "no skins match".
   const listLoading = options.length === 0
@@ -253,17 +306,30 @@ export function GuessInput({
 
   const pick = (o: GuessOption) => {
     setSelected(o)
+    setHighlight(0)
     setQuery(o.name)
     setOpen(false)
   }
 
   const submit = () => {
-    if (!selected || disabled) return
-    if (guessed.has(selected.skinId)) {
+    if (disabled) return
+    if (!query.trim()) return
+    // An exact typed name can go straight through. Never spend an attempt
+    // on an ambiguous search without confirming a skin first.
+    const exact = matches.filter((o) => o.name.toLowerCase() === query.trim().toLowerCase())
+    const choice = selected ?? (exact.length === 1 ? exact[0] : null)
+    if (!choice) {
+      inputRef.current?.focus({ preventScroll: true })
+      setOpen(true)
+      if (matches[highlight]) pick(matches[highlight])
+      else if (!listLoading) toast('Choose a skin from the list.', 'error')
+      return
+    }
+    if (guessed.has(choice.skinId)) {
       toast('You already guessed that skin.', 'error')
       return
     }
-    onSubmit(selected)
+    onSubmit(choice)
     setQuery('')
     setSelected(null)
     setOpen(false)
@@ -297,8 +363,8 @@ export function GuessInput({
   }
 
   return (
-    <div className="flex flex-col gap-3 sm:flex-row">
-      <div className="relative flex-1">
+    <div className="relative z-10 flex flex-col gap-3 sm:flex-row">
+      <div className="relative min-w-0 flex-1 border border-[#c8aa6e]/35 bg-[#0a1019]/90 transition focus-within:border-[#c8aa6e] focus-within:shadow-[0_0_24px_rgba(200,170,110,0.22)]">
         <FontAwesomeIcon
           icon={faMagnifyingGlass}
           className="pointer-events-none absolute left-4 top-1/2 h-4 -translate-y-1/2 text-gold2"
@@ -320,11 +386,9 @@ export function GuessInput({
             setOpen(true)
           }}
           onFocus={() => setOpen(true)}
-          onBlur={() => setTimeout(() => setOpen(false), 120)}
+          onBlur={() => setOpen(false)}
           onKeyDown={onKeyDown}
-          className={`h-12 w-full bg-hextech-black/40 pl-11 pr-4 text-gold1 placeholder-grey1 outline -outline-offset-1 transition duration-150 hover:outline-icon focus:outline-gold2 disabled:cursor-not-allowed disabled:opacity-40 ${
-            selected ? 'outline-gold2/70' : 'outline-icon/30'
-          }`}
+          className="h-12 w-full bg-transparent pl-11 pr-4 text-gold1 placeholder-grey1 focus-visible:outline-none! disabled:cursor-not-allowed disabled:opacity-40"
         />
         {open && matches.length > 0 && (
           <ul
@@ -383,8 +447,11 @@ export function GuessInput({
       </div>
       <button
         onClick={submit}
-        disabled={disabled || !selected}
-        className={btnPrimarySm}
+        disabled={disabled || !query.trim()}
+        className={`min-h-12 sm:w-32 ${query.trim()
+          ? dailyCta
+          : 'ab-cut inline-flex cursor-not-allowed items-center justify-center gap-2 border border-icon/20 bg-grey3 text-sm font-extrabold uppercase tracking-wider text-grey1'
+        }`}
       >
         {submitting && (
           <FontAwesomeIcon icon={faCircleNotch} className="h-4 animate-spin" />
@@ -448,6 +515,7 @@ export function GuessBoard({
   // "N others also guessed this" caption.
   counts?: Record<string, number>
 }) {
+  const solved = guesses.some((guess) => guess.correct)
   return (
     <ol className="flex flex-col gap-2">
       {Array.from({ length: maxGuesses }, (_, i) => {
@@ -457,10 +525,12 @@ export function GuessBoard({
         return (
           <li
             key={i}
-            className={`flex h-11 items-center gap-3 px-4 outline -outline-offset-1 transition-colors duration-300 ${
+            className={`flex h-14 items-center gap-3 border bg-linear-to-r from-blue6/70 to-hextech-black/80 px-3 shadow-inner transition-colors duration-300 ${
               g || isPending
-                ? 'bg-hextech-black/30 outline-icon/20'
-                : 'bg-hextech-black/20 outline-icon/10'
+                ? 'border-gold2/30'
+                : i === guesses.length && !solved
+                  ? 'border-gold2/55'
+                  : 'border-icon/15'
             }`}
           >
             {g ? (
@@ -469,27 +539,25 @@ export function GuessBoard({
                 className={`flex min-w-0 flex-1 items-center gap-3 ${animate ? 'animate-fade-in' : ''}`}
               >
                 <span
-                  className={`h-3.5 w-3.5 shrink-0 outline -outline-offset-1 ${guessTone(g)} ${
-                    animate && i === guesses.length - 1 ? 'animate-tile-pop' : ''
-                  }`}
+                  className={`size-2.5 shrink-0 rotate-45 ${pipTone[guessTone(g)]} ${animate && i === guesses.length - 1 ? 'animate-tile-pop' : ''}`}
                 />
-                <span className="min-w-0 flex-1 truncate font-bold text-gold1">
-                  {g.name}
-                </span>
-                <span className="ml-auto flex shrink-0 items-center gap-2.5 text-sm text-grey1">
-                  <span className="hidden sm:inline">
-                    {g.championMatch ? (
-                      <span className="font-bold text-gold2">
-                        Right champion, wrong skin
-                      </span>
-                    ) : g.lineMatch ? (
-                      <span className="font-bold text-blue2">
-                        Same skin line{g.lineName ? `: ${g.lineName}` : ''}
-                      </span>
-                    ) : (
-                      g.championName
-                    )}
+                <span className="flex min-w-0 flex-1 flex-col items-start sm:flex-row sm:items-center sm:gap-3">
+                  <span className="max-w-full min-w-0 truncate font-bold text-gold1 sm:flex-1" title={g.name}>
+                    {g.name}
                   </span>
+                  {g.correct || g.championMatch || g.lineMatch ? (
+                    <span className={`max-w-full truncate border px-2 text-xs font-bold sm:max-w-[50%] sm:py-1 ${
+                      g.correct || g.championMatch
+                        ? 'border-gold2/40 bg-gold5/20 text-(--ab-gold)'
+                        : 'border-blue2/40 bg-blue5/50 text-blue2'
+                    }`}>
+                      {g.correct ? 'Correct' : g.championMatch ? 'Right champion' : `Same skin line${g.lineName ? ': ' + g.lineName : ''}`}
+                    </span>
+                  ) : (
+                    <span className="hidden text-sm text-grey1 sm:inline">{g.championName}</span>
+                  )}
+                </span>
+                <span className="ml-auto flex shrink-0 items-center">
                   {counts && counts[g.skinId] != null && (
                     <ConsensusStat
                       others={counts[g.skinId] - 1}
@@ -513,7 +581,7 @@ export function GuessBoard({
               </div>
             ) : (
               <>
-                <span className="h-3.5 w-3.5 shrink-0 bg-hextech-black/40 outline outline-icon/20 -outline-offset-1" />
+                <span className="size-2.5 shrink-0 rotate-45 bg-hextech-black/40 outline outline-gold2/50 -outline-offset-1" />
                 <span className="text-sm font-bold text-grey1">
                   Guess {i + 1}
                 </span>
@@ -542,6 +610,7 @@ export function ResultPanel({
   shareText,
   animate,
   gameName,
+  nextDaily,
   sharePath,
 }: {
   status: 'won' | 'lost'
@@ -556,6 +625,7 @@ export function ResultPanel({
   gameName: string // "Splashdle" | "Chroma Vision" - used in the countdown
   // The puzzle's own page, which the share links to (with attribution) so
   // the pasted link unfurls as that puzzle's card.
+  nextDaily: '/battle/chroma-vision' | '/battle/price-point'
   sharePath: string
 }) {
   const posthog = usePostHog()
@@ -592,7 +662,7 @@ export function ResultPanel({
   const won = status === 'won'
 
   return (
-    <div className={`flex flex-col gap-5 ${animate ? 'stagger' : ''}`}>
+    <div className={`flex flex-col gap-4 border border-gold2/35 bg-hextech-black/70 p-4 sm:p-6 ${animate ? 'stagger' : ''}`}>
       <div>
         <p className="mb-1 text-sm font-semibold uppercase tracking-[0.3em] text-gold2">
           {won ? `Solved in ${guesses.length}/${maxGuesses}` : 'Out of guesses'}
@@ -610,20 +680,13 @@ export function ResultPanel({
         <p className="text-grey1">{answer.championName}</p>
       </div>
 
+      {streak.best > 1 && (
+        <span className="text-sm text-grey1">Best streak: {streak.best} days</span>
+      )}
       <div className="flex flex-wrap items-center gap-3">
-        <GuessSlots guesses={guesses} maxGuesses={maxGuesses} />
-        {streak.current > 0 && (
-          <span className="flex items-center gap-1.5 px-3 py-1 text-sm font-bold text-gold2 outline outline-icon/30 -outline-offset-1">
-            <FontAwesomeIcon icon={faFire} className="h-3.5" />
-            {streak.current}-day streak
-          </span>
-        )}
-        {streak.best > 1 && (
-          <span className="text-sm text-grey1">Best: {streak.best}</span>
-        )}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3">
+        <Link to={nextDaily} className={dailyCta}>
+          Play Next Daily <FontAwesomeIcon icon={faArrowRight} />
+        </Link>
         <button onClick={share} className={`group ${btnPrimarySm}`}>
           <FontAwesomeIcon icon={faShareNodes} className="h-4" />
           Share result

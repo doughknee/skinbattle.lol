@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
+  faArrowRight,
   faCoins,
   faFire,
   faShareNodes,
@@ -21,8 +22,8 @@ import { guestRestoreToken, rememberGuestToken } from '~/lib/games/client'
 import { canonicalLink, ogMeta } from '~/lib/games/ogMeta'
 import { shareOrCopy } from '~/lib/games/settle'
 import TodayStrip from '~/components/games/TodayStrip'
-import GameBreadcrumb from '~/components/games/GameBreadcrumb'
-import { ConsensusStat } from '~/components/games/GuessKit'
+import GameBreadcrumb, { dailyCta } from '~/components/games/GameBreadcrumb'
+import { ConsensusStat, DailyPips, DailyStage } from '~/components/games/GuessKit'
 import type { PriceCheckState, PriceRoundResult } from '~/lib/games/types'
 
 export const Route = createFileRoute('/battle/price-point')({
@@ -65,7 +66,7 @@ export const Route = createFileRoute('/battle/price-point')({
   component: PriceCheckPage,
 })
 
-const rp = (v: number) => `${v.toLocaleString()} RP`
+const rp = (v: number) => `${v.toLocaleString('en-US')} RP`
 
 // ─── results board ──────────────────────────────────────────────────────────
 
@@ -86,40 +87,33 @@ function ResultsBoard({
           return (
             <li
               key={i}
-              className="flex h-11 items-center bg-hextech-black/30 px-3 text-sm text-grey1 outline outline-icon/10 -outline-offset-1"
+              className="flex h-14 items-center bg-hextech-black/30 px-3 text-sm text-grey1 outline outline-icon/10 -outline-offset-1"
             >
               Round {i + 1}
             </li>
           )
         }
-        const mark = r.correct ? '🟩' : r.oneOff ? '🟨' : '🟥'
         return (
           <li
             key={i}
-            className={`flex h-11 items-center gap-2 overflow-hidden whitespace-nowrap bg-hextech-black/30 px-3 text-sm outline outline-icon/10 -outline-offset-1 ${
+            className={`flex h-14 items-center gap-3 border border-(--ab-line) bg-hextech-black/60 px-3 text-sm ${
               i === results.length - 1 ? 'animate-history-in' : ''
             }`}
           >
-            <span className="shrink-0">{mark}</span>
-            <span className="min-w-0 flex-1 truncate font-bold text-gold1">
-              {r.name}
+            <span className={`w-10 shrink-0 text-xs font-bold ${verdictColor(r)}`}>
+              {verdict(r)}
             </span>
-            <span className="ml-auto flex shrink-0 items-center gap-2.5 text-grey1">
-              <ConsensusStat
-                others={r.guessedBy - 1}
-                what={`said ${rp(r.guess)} for ${r.name}`}
-              />
-              <span>
-                {r.correct ? (
-                  <b className="text-blue2">{rp(r.actual)}</b>
-                ) : (
-                  <>
-                    you said {rp(r.guess)} ·{' '}
-                    <b className="text-gold1">{rp(r.actual)}</b>
-                  </>
-                )}
+            <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
+              <span className="truncate font-bold text-gold1 sm:flex-1" title={r.name}>{r.name}</span>
+              <span className="text-xs text-grey1 sm:text-sm">
+                {!r.correct && <span>You chose {rp(r.guess)} · </span>}
+                <b className="text-gold1">{rp(r.actual)}</b>
               </span>
             </span>
+            <ConsensusStat
+              others={r.guessedBy - 1}
+              what={`said ${rp(r.guess)} for ${r.name}`}
+            />
           </li>
         )
       })}
@@ -129,41 +123,34 @@ function ResultsBoard({
 
 // ─── feedback line ──────────────────────────────────────────────────────────
 
-// Fixed-height: exists from first paint, only its content swaps.
-function FeedbackBar({
-  last,
-  finished,
-}: {
-  last: PriceRoundResult | null
-  finished: boolean
-}) {
+const verdict = (r: PriceRoundResult) => r.correct ? 'Exact' : r.oneOff ? 'Close' : 'Miss'
+const verdictColor = (r: PriceRoundResult) =>
+  r.correct ? 'text-(--ab-gold)' : r.oneOff ? 'text-blue2' : 'text-danger'
+
+function chipStyle(tier: number, result: PriceRoundResult | null) {
+  if (!result) {
+    return 'border-gold2/40 from-grey3 to-hextech-black text-gold1 enabled:hover:border-(--ab-gold) enabled:hover:text-(--ab-gold) enabled:hover:shadow-glow motion-safe:enabled:hover:-translate-y-1 enabled:active:translate-y-0 disabled:opacity-60'
+  }
+  if (tier === result.actual) return 'border-(--ab-gold) from-gold1 to-(--ab-accent) text-(--ab-base) shadow-glow'
+  if (tier !== result.guess) return 'border-icon/20 from-grey3 to-hextech-black text-grey1 opacity-50'
+  return result.oneOff
+    ? 'border-blue2 from-blue5 to-hextech-black text-blue2'
+    : 'border-danger-border from-danger-surface to-hextech-black text-danger'
+}
+
+function FeedbackBar({ result }: { result: PriceRoundResult | null }) {
   return (
-    <div className="flex h-14 items-center justify-center overflow-hidden px-2 text-center">
-      {last ? (
-        <p
-          key={last.skinId}
-          className="animate-feedback-pop flex flex-wrap items-baseline justify-center gap-x-2 text-sm md:text-base"
-        >
-          {last.correct ? (
-            <span className="font-bold text-blue2">{rp(last.actual)}, exact!</span>
-          ) : (
-            <span className="text-grey1">
-              <b className="text-gold1">{rp(last.actual)}</b>
-              {last.oneOff ? ' (one tier off)' : ` (you said ${rp(last.guess)})`}
-            </span>
-          )}
-          {last.legacy && (
-            <span className="text-grey1">
-              · Legacy vault, not even buyable anymore
-            </span>
-          )}
+    <div role="status" className="flex min-h-16 items-center justify-center text-center text-sm text-grey1">
+      {result ? (
+        <p key={result.skinId} className="animate-feedback-pop">
+          <b className={verdictColor(result)}>{verdict(result)}</b>
+          {result.oneOff && ' (one tier off)'}
+          {!result.correct && ` · You chose ${rp(result.guess)}`}
+          {' · '}<b className="text-gold1">{rp(result.actual)}</b>
+          {result.legacy && ' · Legacy vault'}
         </p>
       ) : (
-        <p className="text-sm text-grey1">
-          {finished
-            ? 'Come back tomorrow for five fresh skins.'
-            : 'How much did this skin cost on release day? Pure gut feel.'}
-        </p>
+        <p>How much did this skin cost on release day?</p>
       )}
     </div>
   )
@@ -176,7 +163,20 @@ function PriceCheckPage() {
   const posthog = usePostHog()
   const [state, setState] = useState<PriceCheckState>(initial)
   const busyRef = useRef(false)
-  const playedRef = useRef(false)
+  const [pending, setPending] = useState(false)
+  const [revealing, setRevealing] = useState(false)
+  const finished = state.status !== 'in_progress'
+  const active = !finished && !!state.current && !revealing && !pending
+  const last = state.results[state.results.length - 1] ?? null
+  const result = finished || revealing ? last : null
+  const shown = result ?? state.current
+
+  // Hold the answered splash and its chips together before advancing.
+  useEffect(() => {
+    if (!revealing) return
+    const timer = window.setTimeout(() => setRevealing(false), 1100)
+    return () => window.clearTimeout(timer)
+  }, [revealing])
 
   // One-time entrance: content cascades up on mount, then we drop the
   // `stagger` class so the cascade only ever fires once per visit. Replays on
@@ -193,9 +193,9 @@ function PriceCheckPage() {
   }, [state.guestToken])
 
   const guess = useCallback(async (tier: number) => {
-    if (busyRef.current) return
+    if (!active || busyRef.current) return
     busyRef.current = true
-    playedRef.current = true
+    setPending(true)
     try {
       const next = await submitPriceGuess({
         data: { tier, restoreToken: guestRestoreToken() },
@@ -217,6 +217,7 @@ function PriceCheckPage() {
         })
       }
       setState(next)
+      setRevealing(next.status === 'in_progress')
     } catch (err) {
       toast(
         err instanceof Error ? err.message : "That guess didn't count. Try again.",
@@ -224,8 +225,29 @@ function PriceCheckPage() {
       )
     } finally {
       busyRef.current = false
+      setPending(false)
     }
-  }, [posthog, state.current?.round])
+  }, [active, posthog, state.current?.round])
+
+  useEffect(() => {
+    if (!active) return
+    const onKey = (event: KeyboardEvent) => {
+      const editable = 'input, textarea, select, [contenteditable], [role="textbox"]'
+      if (
+        !/^[1-6]$/.test(event.key) || event.defaultPrevented || event.repeat ||
+        event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+        document.activeElement?.closest(editable) ||
+        (event.target instanceof Element && event.target.closest(editable)) ||
+        document.querySelector('[role="dialog"], dialog[open]')
+      ) return
+      const tier = state.tiers[Number(event.key) - 1]
+      if (tier == null) return
+      event.preventDefault()
+      void guess(tier)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [active, guess, state.tiers])
 
   const share = async () => {
     if (!state.shareText) return
@@ -248,11 +270,6 @@ function PriceCheckPage() {
     }
   }
 
-  const finished = state.status !== 'in_progress'
-  const last = state.results[state.results.length - 1] ?? null
-  // The viewport shows the round in play, or the final answered skin.
-  const shown = state.current ?? last
-
   return (
     // Content cascades up on mount (see `entering`); the class drops once the
     // cascade finishes so it only plays once per visit, not on every re-render.
@@ -264,64 +281,68 @@ function PriceCheckPage() {
         <p className="mb-2 text-sm font-semibold uppercase tracking-[0.3em] text-gold2">
           Daily · what did it cost?
         </p>
-        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-          <h1 className="ab-page-title">
-            Price Point #{state.puzzleNumber}
-          </h1>
-          <p className="text-sm text-grey1">
-            {finished ? (
-              <>
-                <b className="text-gold1">{state.score}</b>/{state.totalRounds}{' '}
-                exact
-              </>
-            ) : (
-              <>
-                Round <b className="text-gold1">{state.current?.round}</b> of{' '}
-                {state.totalRounds} · {state.score} exact
-              </>
-            )}
-          </p>
+        <h1 className="ab-page-title">Price Point</h1>
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-grey1">
+          <b className="text-gold1">Puzzle #{state.puzzleNumber}</b>
+          <DailyPips
+            results={state.results.map((r) => r.correct ? 'exact' : r.oneOff ? 'close' : 'miss')}
+            total={state.totalRounds}
+            playing={!finished && !revealing}
+          />
+          <span>Round <b className="text-gold1">{result ? state.results.length : state.current?.round}</b> of {state.totalRounds}</span>
+          <span>{state.score} exact</span>
         </div>
       </header>
 
       {/* Splash viewport - fixed aspect so nothing below it ever moves.
           Keyed per skin so each round's art plays one entrance. */}
-      <div className="relative aspect-video w-full overflow-hidden bg-hextech-black/60 outline outline-icon/20 -outline-offset-2">
-        {shown && (
+      {shown && (
+        <DailyStage image={shown.splashUrl}>
           <img
             key={shown.skinId}
             src={shown.splashUrl}
             alt={`${shown.name} splash art`}
             loading="eager"
             decoding="async"
-            className={`h-full w-full object-cover ${playedRef.current ? 'animate-fade-in' : ''}`}
+            className="animate-fade-in h-full w-full object-cover"
           />
-        )}
-        {shown && (
-          <span className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col bg-gradient-to-t from-hextech-black/95 via-hextech-black/60 to-transparent px-4 pb-3 pt-10">
-            <span className="font-serif text-lg font-extrabold leading-tight text-gold1 md:text-2xl">
+          <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col bg-linear-to-t from-hextech-black/95 via-hextech-black/60 to-transparent px-4 pb-3 pt-10">
+            <span className="text-shadow-hero font-serif text-lg font-extrabold leading-tight text-gold1 md:text-2xl">
               {shown.name}
             </span>
             <span className="text-sm text-grey1">{shown.championName}</span>
-          </span>
-        )}
-      </div>
+          </figcaption>
+        </DailyStage>
+      )}
 
-      <FeedbackBar last={last} finished={finished} />
+      <FeedbackBar result={result} />
 
-      {/* Tier buttons - always present at fixed height; disabled once done. */}
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-        {state.tiers.map((t) => (
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6" aria-busy={pending}>
+        {state.tiers.map((t, i) => (
           <button
             key={t}
             onClick={() => void guess(t)}
-            disabled={finished}
-            className="flex h-12 cursor-pointer items-center justify-center bg-hextech-black/40 font-serif font-bold text-gold1 outline outline-icon/30 -outline-offset-2 transition duration-150 hover:bg-gold5/30 hover:outline-gold2 disabled:cursor-not-allowed disabled:opacity-40"
+            disabled={!active}
+            aria-keyshortcuts={String(i + 1)}
+            aria-label={rp(t)}
+            className={`flex h-16 cursor-pointer flex-col items-center justify-center gap-1 border bg-linear-to-b font-bold tabular-nums shadow-[inset_0_1px_0_var(--ab-line)] transition duration-150 disabled:cursor-default ${chipStyle(t, result)}`}
           >
-            {t.toLocaleString()}
+            <span className="flex items-center gap-2">
+              <span aria-hidden className={`size-2 rotate-45 border ${t === result?.actual ? 'border-gold5 bg-gold4' : 'border-(--ab-gold) bg-gold2/50'}`} />
+              {t.toLocaleString('en-US')}
+            </span>
+            <span className="flex h-4 items-center gap-1.5 text-xs">
+              {result && t === result.actual ? 'Answer' : result && t === result.guess ? 'Your pick' : 'RP'}
+              {!result && <kbd aria-hidden className="hidden rounded-sm border border-icon/40 px-1 text-[11px] leading-4 text-grey1 md:block">{i + 1}</kbd>}
+            </span>
           </button>
         ))}
       </div>
+      {finished && (
+        <Link to="/battle/tier-drop" className={`${dailyCta} mt-5 w-full`}>
+          Play Tier Drop <FontAwesomeIcon icon={faArrowRight} />
+        </Link>
+      )}
 
       <section className="mt-8">
         <ResultsBoard results={state.results} totalRounds={state.totalRounds} />

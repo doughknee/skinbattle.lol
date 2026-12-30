@@ -2,6 +2,10 @@ import { useEffect, useRef } from 'react'
 import { Link } from '@tanstack/react-router'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { DAILY_ARCADE } from '~/lib/siteMap'
+import { btnGoldChamferSm } from '~/lib/ui'
+
+// Arena Hub provides the cut corners and animated sheen.
+export const dailyCta = `${btnGoldChamferSm} cta-sheen bg-linear-to-b! from-gold1 via-(--ab-gold) to-(--ab-accent) py-2 text-center`
 
 export default function GameBreadcrumb({ label }: { label: string }) {
   const strip = useRef<HTMLElement>(null)

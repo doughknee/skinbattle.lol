@@ -45,15 +45,13 @@ import {
 } from '@fortawesome/free-solid-svg-icons'
 import { usePostHog } from 'posthog-js/react'
 import ErrorState from '~/components/ErrorState'
-import GameBreadcrumb from '~/components/games/GameBreadcrumb'
-import TodayStrip from '~/components/games/TodayStrip'
+import GameBreadcrumb, { dailyCta } from '~/components/games/GameBreadcrumb'
 import { toast } from '~/components/Toaster'
 import { openLightbox } from '~/components/Lightbox'
 import { AnimatedNumber } from '~/components/games/AnimatedNumber'
 import { canonicalLink, ogMeta } from '~/lib/games/ogMeta'
 import {
   createTierShare,
-  fetchDailyHub,
   fetchSharedTierList,
   fetchTierList,
   fetchTierScopes,
@@ -68,7 +66,6 @@ import {
 } from '~/lib/games/tierSound'
 import type { ShareMode } from '~/lib/games/share'
 import type {
-  DailyHubState,
   SharedRankingRow,
   SharedTierListState,
   SubmittedTierList,
@@ -97,12 +94,8 @@ export const Route = createFileRoute('/battle/tier-drop')({
       }
     }
     // `set` (a boardId) means a picked/random board to play; absent = the menu.
-    // The hub powers the "more ways to play" strip at the bottom.
-    const [state, hub] = await Promise.all([
-      fetchTierList({ data: { restoreToken, boardId: deps.set } }),
-      fetchDailyHub({ data: { restoreToken } }),
-    ])
-    return { kind: 'normal' as const, state, hub }
+    const state = await fetchTierList({ data: { restoreToken, boardId: deps.set } })
+    return { kind: 'normal' as const, state }
   },
   head: ({ loaderData }) => {
     const shared = loaderData?.kind === 'shared' ? loaderData.shared : null
@@ -316,11 +309,10 @@ function TierListPage() {
         key={set}
         initialBoard={data.state.board}
         initialSubmitted={data.state.submitted}
-        hub={data.hub}
       />
     )
   }
-  return <TierListLanding state={data.state} hub={data.hub} />
+  return <TierListLanding state={data.state} />
 }
 
 // ─── landing ─────────────────────────────────────────────────────────────────
@@ -353,13 +345,7 @@ const allScopes = (s: TierScopeCatalog): ReelItem[] => [
 // The page opens on this menu — today's set, make-your-own, or a random spin —
 // rather than dropping you straight into a board. Choosing one navigates to
 // `?set=<boardId>`, so the URL reflects the board.
-function TierListLanding({
-  state,
-  hub,
-}: {
-  state: TierListState
-  hub: DailyHubState
-}) {
+function TierListLanding({ state }: { state: TierListState }) {
   const navigate = useNavigate()
   const [pickerOpen, setPickerOpen] = useState(false)
   const [scopes, setScopes] = useState<TierScopeCatalog | null>(null)
@@ -436,6 +422,8 @@ function TierListLanding({
   const dailyTitle = state.board.title.replace(/^Rank /, '')
   const splash = state.board.skins[0]?.splashUrl
   const done = !!state.submitted
+  const actionCard = 'group flex items-center gap-4 border border-(--ab-line) bg-linear-to-br from-grey3/90 to-hextech-black p-5 text-left shadow-[inset_0_1px_0_var(--ab-line)] transition-[border-color,box-shadow] hover:border-gold2 hover:shadow-glow disabled:opacity-50'
+  const actionIcon = 'ab-cut-sm grid size-11 shrink-0 place-items-center border border-gold2/45 bg-gold5/25 text-(--ab-gold) transition-colors group-hover:bg-gold5/50'
 
   return (
     <div className="container mx-auto max-w-3xl px-6 pt-28 pb-16">
@@ -451,96 +439,72 @@ function TierListLanding({
         </p>
       </header>
 
-      {/* Today's set — the hero pick */}
-      <motion.button
-        ref={dailyRef}
-        onClick={() => go(state.board.boardId)}
-        onPointerMove={onDailyTilt}
-        onPointerLeave={resetDailyTilt}
-        disabled={navigating}
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.08, duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        style={
-          reduce
-            ? undefined
-            : { rotateX: tiltX, rotateY: tiltY, transformPerspective: 800 }
-        }
-        whileHover={
-          reduce
-            ? undefined
-            : { scale: 1.01, transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] } }
-        }
-        whileTap={reduce ? undefined : { scale: 0.99, transition: { duration: 0.08 } }}
-        className="card-sheen-host group relative mb-3 flex min-h-[8.5rem] w-full items-end overflow-hidden bg-hextech-black/60 p-5 text-left will-change-transform disabled:opacity-60"
-      >
-        {splash && (
-          <img
-            src={splash}
-            alt=""
-            aria-hidden
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[50%_30%] opacity-85 transition duration-500 group-hover:scale-105 group-hover:opacity-100"
-          />
-        )}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-hextech-black/95 via-hextech-black/55 to-transparent" />
-        <span aria-hidden className="card-sheen" />
-        <div className="relative z-10">
-          <p
-            className={`flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.25em] ${done ? 'text-gold1' : 'text-gold2'}`}
-          >
-            {done && <FontAwesomeIcon icon={faCircleCheck} className="h-3.5" />}
-            {done ? 'Completed' : "Today's set"}
-          </p>
-          <p className="mt-1 font-serif text-2xl font-extrabold text-gold1">{dailyTitle}</p>
-          <p className="mt-2 inline-flex items-center gap-2 text-sm font-bold text-gold1">
-            {done ? 'View your ranking' : 'Rank it'}
-            <FontAwesomeIcon
-              icon={faArrowRight}
-              className="h-3.5 transition-transform group-hover:translate-x-0.5"
+      <div className="relative isolate mb-4">
+        {splash && <img src={splash} alt="" aria-hidden className="ab-aura absolute inset-0 -z-10 size-full object-cover" />}
+        <motion.button
+          ref={dailyRef}
+          onClick={() => go(state.board.boardId)}
+          onPointerMove={onDailyTilt}
+          onPointerLeave={resetDailyTilt}
+          disabled={navigating}
+          style={
+            reduce
+              ? undefined
+              : { rotateX: tiltX, rotateY: tiltY, transformPerspective: 800 }
+          }
+          whileHover={
+            reduce
+              ? undefined
+              : { scale: 1.01, transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] } }
+          }
+          whileTap={reduce ? undefined : { scale: 0.99, transition: { duration: 0.08 } }}
+          className="ab-cut ab-art-card group relative flex min-h-64 w-full cursor-pointer items-center overflow-hidden border border-gold2/70 bg-hextech-black p-5 text-left focus-visible:outline-offset-[-4px]! disabled:opacity-60 sm:min-h-72 sm:p-8"
+        >
+          {splash && (
+            <img
+              src={splash}
+              alt=""
+              aria-hidden
+              className="ab-card-art pointer-events-none absolute inset-0 size-full object-cover object-[60%_30%]"
             />
-          </p>
-        </div>
-        {/* Unmistakable "you finished today's" stamp, like the daily puzzles. */}
-        {done && (
-          <span className="absolute right-4 top-4 z-10 flex items-center gap-1.5 bg-gold5/25 px-2.5 py-1 text-xs font-bold text-gold1 outline outline-gold2/60 -outline-offset-1">
-            <FontAwesomeIcon icon={faCircleCheck} className="h-3.5" />
-            Ranked
+          )}
+          <span className="pointer-events-none absolute inset-0 bg-linear-to-r from-hextech-black/95 via-hextech-black/55 to-transparent sm:via-hextech-black/35" />
+          <span className="relative flex min-w-0 flex-col items-start gap-4">
+            <span className="inline-flex items-center gap-2 rounded-full border border-gold2/60 bg-hextech-black/85 px-3 py-1 text-xs font-bold uppercase tracking-[0.16em] text-(--ab-gold)">
+              {done && <FontAwesomeIcon icon={faCircleCheck} />}
+              Today's set{done && ' · Ranked'}
+            </span>
+            <span className="text-shadow-hero max-w-[13ch] font-serif text-3xl font-extrabold leading-tight tracking-tight text-balance text-gold1 [overflow-wrap:anywhere] sm:text-5xl">
+              {dailyTitle}
+            </span>
+            <span className={`${dailyCta} max-w-full motion-safe:group-hover:before:animate-[ab-sheen_580ms_ease-out_forwards]`}>
+              {done ? 'View your ranking' : `Rank ${dailyTitle}`}
+              <FontAwesomeIcon icon={faArrowRight} className="shrink-0 transition-transform group-hover:translate-x-1" />
+            </span>
           </span>
-        )}
-        {/* Border overlay so the splash zoom can't clip it (see DraggableTile). */}
-        <span
-          aria-hidden
-          className={`pointer-events-none absolute inset-0 outline outline-2 -outline-offset-2 transition-[outline-color] duration-150 ${
-            done
-              ? 'outline-gold2/70'
-              : 'outline-gold2/50 group-hover:outline-gold1'
-          }`}
-        />
-      </motion.button>
+        </motion.button>
+      </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <motion.button
           onClick={openPicker}
           disabled={navigating}
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.16, duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
           whileHover={
             reduce
               ? undefined
               : { scale: 1.02, transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] } }
           }
           whileTap={reduce ? undefined : { scale: 0.98, transition: { duration: 0.08 } }}
-          className="flex items-center gap-3 bg-hextech-black/40 p-4 text-left outline outline-icon/20 -outline-offset-1 transition-colors hover:outline-gold2/60 disabled:opacity-50"
+          className={actionCard}
         >
-          <span className="flex w-6 shrink-0 justify-center">
-            <FontAwesomeIcon icon={faLayerGroup} className="h-5 text-gold2" />
+          <span className={actionIcon}>
+            <FontAwesomeIcon icon={faLayerGroup} className="h-5" />
           </span>
           <span>
             <span className="block font-serif text-lg font-bold text-gold1">
-              Make your own
+              Make Your Own
             </span>
-            <span className="block text-xs text-grey1">
+            <span className="mt-1 block text-sm text-grey1">
               Any champion, line, year, price, or rarity.
             </span>
           </span>
@@ -548,25 +512,22 @@ function TierListLanding({
         <motion.button
           onClick={startRandom}
           disabled={navigating || scopesLoading}
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.22, duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
           whileHover={
             reduce
               ? undefined
               : { scale: 1.02, transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] } }
           }
           whileTap={reduce ? undefined : { scale: 0.98, transition: { duration: 0.08 } }}
-          className="flex items-center gap-3 bg-hextech-black/40 p-4 text-left outline outline-icon/20 -outline-offset-1 transition-colors hover:outline-gold2/60 disabled:opacity-50"
+          className={actionCard}
         >
-          <span className="flex w-6 shrink-0 justify-center">
-            <FontAwesomeIcon icon={faDice} className="h-5 text-gold2" />
+          <span className={actionIcon}>
+            <FontAwesomeIcon icon={faDice} className="h-5" />
           </span>
           <span>
             <span className="block font-serif text-lg font-bold text-gold1">
-              Surprise me
+              Surprise Me
             </span>
-            <span className="block text-xs text-grey1">
+            <span className="mt-1 block text-sm text-grey1">
               Spin for a random set to rank.
             </span>
           </span>
@@ -574,32 +535,25 @@ function TierListLanding({
       </div>
 
       {state.stats.community > 0 && (
-        <motion.div
-          className="mt-6"
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3, duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        >
+        <div className="mt-6 flex justify-center">
           <Link
             to="/battle/tier-drop/browse"
-            className="group inline-flex items-center gap-1.5 text-xs text-grey1 transition-colors hover:text-gold1"
+            className="group inline-flex min-h-11 items-center gap-2 rounded-full border border-gold2/40 bg-[#0a1019] px-4 py-2 text-center text-sm font-semibold text-[#f0e6d2]/85 transition hover:border-gold2 hover:text-gold1 hover:shadow-glow"
           >
-            <FontAwesomeIcon icon={faUsers} className="h-3 text-gold2/60" />
+            <FontAwesomeIcon icon={faUsers} className="h-3.5 shrink-0 text-(--ab-gold)" />
             <span>
-              <span className="tabular-nums">
+              <span className="font-extrabold tabular-nums text-(--ab-gold)">
                 {state.stats.community.toLocaleString()}
               </span>{' '}
               tier lists ranked by the community
             </span>
             <FontAwesomeIcon
               icon={faArrowRight}
-              className="h-3 transition-transform duration-150 group-hover:translate-x-0.5"
+              className="h-3 shrink-0 text-(--ab-gold) transition-transform duration-150 group-hover:translate-x-0.5"
             />
           </Link>
-        </motion.div>
+        </div>
       )}
-
-      <TodayStrip hub={hub} current="tier-list" />
 
       <BoardPicker
         open={pickerOpen}
@@ -776,13 +730,11 @@ function Builder({
   initialSubmitted,
   challenge,
   banner,
-  hub,
 }: {
   initialBoard: TierBoard
   initialSubmitted?: SubmittedTierList | null
   challenge?: Challenge
   banner?: ReactNode
-  hub?: DailyHubState
 }) {
   const posthog = usePostHog()
   const [board, setBoard] = useState<TierBoard>(initialBoard)
@@ -1316,7 +1268,6 @@ function Builder({
           />
         )}
       </AnimatePresence>
-      {hub && <TodayStrip hub={hub} current="tier-list" />}
       </div>
       <BoardPicker
         open={pickerOpen}

@@ -16,7 +16,7 @@ import {
   faTag,
   faXmark,
 } from '@fortawesome/free-solid-svg-icons'
-import { btnPrimarySm } from '~/lib/ui'
+import { btnGoldChamfer, btnPrimarySm } from '~/lib/ui'
 import { useAuth } from '~/lib/useAuth'
 import { createSearcher } from '~/lib/search'
 import type {
@@ -541,57 +541,73 @@ function ChampionRow({ c }: { c: ChampionCompletion }) {
 
 // ─── empty state ────────────────────────────────────────────────────────────
 
-// What the mirror WILL become - never a blank page. Ghost tiers sketch the
-// shape; the CTA points at the loop that fills it. No user is minted by
-// being here.
-const GHOST_TILES: Record<TierName, number> = { S: 2, A: 4, B: 5, C: 3, D: 2 }
+const PREVIEW_TIERS = [
+  { tier: 'S', color: 'text-[#c8aa6e]', cards: 2 },
+  { tier: 'A', color: 'text-[#0ac8b9]', cards: 4 },
+  { tier: 'B', color: 'text-[#67bcff]', cards: 5 },
+  { tier: 'C', color: 'text-[#bf9aff]', cards: 3 },
+  { tier: 'D', color: 'text-[#a5b6cc]', cards: 2 },
+] as const
+
+function MirrorProgress({ picks }: { picks: number }) {
+  return (
+    <div className="max-w-sm text-sm font-bold text-(--ab-gold) tabular-nums" aria-live="polite">
+      {picks} / 5 picks to {picks ? 'sharpen' : 'reveal'} your mirror
+      <div className="ab-taste-meter mt-3" aria-hidden>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <i key={i} data-filled={i < picks} />
+        ))}
+      </div>
+    </div>
+  )
+}
 
 function EmptyMirror({ state }: { state: MirrorState }) {
   return (
     <>
-      <section className={`${sectionCard} animate-fade-up max-w-3xl`}>
-        <div className="pointer-events-none flex flex-col gap-2 opacity-50" aria-hidden>
-          {(Object.keys(GHOST_TILES) as TierName[]).map((t) => (
-            <div key={t} className="flex items-stretch gap-2">
-              <div
-                className={`flex w-12 shrink-0 items-center justify-center bg-hextech-black/60 font-serif text-2xl font-bold outline outline-icon/20 -outline-offset-2 ${TIER_STYLE[t].label}`}
-              >
-                {t}
-              </div>
-              <div className="flex min-h-[62px] flex-1 flex-wrap content-start gap-1.5 bg-hextech-black/30 p-1.5 outline outline-icon/10 -outline-offset-1">
-                {Array.from({ length: GHOST_TILES[t] }, (_, i) => (
-                  <div
-                    key={i}
-                    className="flex aspect-video w-24 items-center justify-center bg-hextech-black/50 font-serif text-lg font-bold text-grey1/40 outline outline-icon/10 -outline-offset-1"
-                  >
-                    ?
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-        <div className="mt-6">
-          <h2 className="font-serif text-2xl font-bold text-gold1">
-            This is where your taste takes shape
-          </h2>
-          <p className="mt-2 max-w-xl text-grey1">
-            Every Head-to-Head pick and every Tier Drop board rates the skins
-            you judged, and the Mirror turns those verdicts into your personal
-            tier list, your most contrarian takes, and the champions you
-            secretly over-index on. No account needed. It starts with one
-            battle.
-          </p>
-          <div className="mt-5 flex flex-wrap items-center gap-3">
-            <Link to="/battle" className={btnPrimarySm}>
+      <section className="ab-cut animate-fade-up bg-linear-to-br from-(--ab-gold) via-[#483d2d] to-[#a48851] p-px">
+        <div className="ab-cut grid items-center gap-6 bg-linear-to-br from-[#142034] to-(--ab-base) p-4 sm:p-6 md:grid-cols-[2fr_3fr] lg:gap-10 lg:p-8">
+          <div>
+            <h2 className="font-serif text-2xl font-bold text-gold1 lg:text-3xl">
+              Your taste in skins
+            </h2>
+            <p className="mt-2 mb-5 leading-relaxed text-grey1">
+              Pick your favorite in each duel. Your Mirror turns those picks
+              and your Tier Drop boards into a personal tier list. No account needed.
+            </p>
+            <MirrorProgress picks={state.totalBattles} />
+            <Link
+              to="/battle"
+              className={`${btnGoldChamfer} cta-sheen mt-6 w-full px-3! text-center`}
+            >
               <FontAwesomeIcon icon={faShuffle} className="h-4" />
-              Fight your first battle
+              Fight Your First Battle
             </Link>
+          </div>
+          <div className="grid gap-2" aria-hidden>
+            {PREVIEW_TIERS.map(({ tier, color, cards }) => (
+              <div key={tier} className={`flex gap-2 ${color}`}>
+                <div className="ab-tier-badge grid w-10 shrink-0 place-items-center font-serif text-2xl font-extrabold lg:w-14">
+                  {tier}
+                </div>
+                <div className="grid min-w-0 flex-1 grid-cols-5 gap-1 bg-[#050a12]/70 p-1.5 inset-ring inset-ring-white/10 sm:gap-2">
+                  {Array.from({ length: cards }, (_, i) => (
+                    <div
+                      key={i}
+                      className="ab-mystery card-sheen-host relative grid h-8 min-w-0 place-items-center overflow-hidden font-serif text-lg font-bold sm:h-auto sm:aspect-video"
+                    >
+                      ?
+                      <span className="card-sheen" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      <section className="animate-fade-up mt-10 max-w-3xl">
+      <section className="animate-fade-up mt-6">
         <div className="flex items-baseline justify-between gap-4">
           <p className="text-sm text-grey1">
             Wardrobe: <b className="text-gold1">0</b> of{' '}
@@ -637,6 +653,11 @@ export default function MirrorView({ state }: { state: MirrorState }) {
 
   return (
     <>
+      {state.totalBattles > 0 && state.totalBattles < 5 && (
+        <div className="mb-5">
+          <MirrorProgress picks={state.totalBattles} />
+        </div>
+      )}
       {state.skinsRated > 0 && (
         <p className="animate-fade-up mb-8 text-sm text-grey1">
           <b className="text-gold1">{state.totalBattles.toLocaleString()}</b>{' '}

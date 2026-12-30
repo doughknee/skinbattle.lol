@@ -74,7 +74,7 @@ function SkinCard({ skin, compact }: { skin: CatalogSkinEntry; compact: boolean 
     // Reserve the splash plus the caption even while the browser skips an
     // offscreen link. Its intrinsic size estimate never sizes the grid row.
     <li
-      className={`card-sheen-host group relative box-content aspect-[16/9] w-full overflow-hidden bg-hextech-black/60 transition-shadow duration-150 hover:shadow-glow ${compact ? 'pb-14' : 'pb-16'}`}
+      className={`ab-catalog-card card-sheen-host group relative box-content aspect-[16/9] w-full overflow-hidden bg-hextech-black/60 ${compact ? 'pb-14' : 'pb-16'}`}
     >
       <Link
         to="/skins/$slug"
@@ -89,22 +89,22 @@ function SkinCard({ skin, compact }: { skin: CatalogSkinEntry; compact: boolean 
             alt=""
             loading="lazy"
             decoding="async"
-            className="h-full w-full object-cover object-[50%_16%] transition duration-500 ease-out group-hover:scale-105 group-hover:brightness-110 group-hover:saturate-[1.06]"
+            className="h-full w-full object-cover object-[50%_16%] motion-safe:transition motion-safe:duration-500 motion-safe:ease-out motion-safe:group-hover:scale-105 group-hover:brightness-110"
           />
         </span>
         <span aria-hidden className="card-sheen" />
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-0 z-10 outline outline-icon/25 -outline-offset-1 transition duration-300 group-hover:outline-gold2"
+          className="pointer-events-none absolute inset-0 z-10 inset-ring inset-ring-[#c8aa6e]/25 motion-safe:transition-shadow group-hover:inset-ring-(--ab-gold)"
         />
-        <span className="block px-1 py-1 sm:px-2">
+        <span className="ab-skin-caption relative block px-1 py-1 sm:px-2">
           <span
             title={skin.name}
             className={`line-clamp-2 text-gold1 transition-colors duration-150 group-hover:text-gold2 ${compact ? 'min-h-8 text-xs leading-4' : 'min-h-[2.5rem] text-sm leading-snug lg:font-serif lg:font-bold'}`}
           >
             {skin.name}
           </span>
-          <span className="block truncate text-xs text-grey1">
+          <span className="block truncate text-xs text-[#cbd5e5]">
             {skin.championName}
           </span>
         </span>
@@ -163,12 +163,6 @@ function AllSkinsPage() {
   const page = visible.slice(0, limit)
   const remaining = visible.length - page.length
   const compact = density === 'compact'
-  const densityBtn = (active: boolean) =>
-    `flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center outline -outline-offset-1 transition duration-150 ${
-      active
-        ? 'bg-gold5/30 text-gold1 outline-gold2'
-        : 'bg-hextech-black/40 text-grey1 outline-icon/30 hover:text-gold1 hover:outline-icon'
-    }`
 
   return (
     <div className="container mx-auto max-w-5xl px-6 pt-28 pb-16">
@@ -183,7 +177,7 @@ function AllSkinsPage() {
 
       {/* Toolbar: search / sort / density - the same controls as the By
           Champion lens, so switching views doesn't switch idioms. */}
-      <div className="mb-6 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 sm:grid-cols-[minmax(0,20rem)_11rem_auto_1fr] sm:gap-3">
+      <div className="ab-catalog-toolbar mb-6 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 sm:grid-cols-[minmax(0,20rem)_11rem_auto_1fr] sm:gap-3">
         <div className="relative col-span-full h-10 min-w-0 sm:col-span-1">
           <FontAwesomeIcon
             icon={faMagnifyingGlass}
@@ -195,7 +189,7 @@ function AllSkinsPage() {
             onChange={(e) => filterSkins(e.target.value)}
             placeholder="Filter skins…"
             aria-label="Filter skins"
-            className="h-10 w-full bg-hextech-black/40 pl-9 pr-3 text-sm text-gold1 placeholder-grey1 outline outline-icon/30 -outline-offset-1 hover:outline-icon"
+            className="h-10 w-full pr-3 pl-9 text-sm text-gold1 placeholder-grey1"
           />
         </div>
         <div className="h-10 min-w-0">
@@ -217,7 +211,7 @@ function AllSkinsPage() {
             aria-label="Comfortable grid"
             aria-pressed={!compact}
             title="Comfortable grid"
-            className={densityBtn(!compact)}
+            className="grid size-10 shrink-0 cursor-pointer place-items-center"
           >
             <FontAwesomeIcon icon={faTableCellsLarge} className="h-4" />
           </button>
@@ -226,7 +220,7 @@ function AllSkinsPage() {
             aria-label="Compact grid"
             aria-pressed={compact}
             title="Compact grid"
-            className={densityBtn(compact)}
+            className="grid size-10 shrink-0 cursor-pointer place-items-center"
           >
             <FontAwesomeIcon icon={faTableCells} className="h-4" />
           </button>

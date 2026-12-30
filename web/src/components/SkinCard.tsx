@@ -25,7 +25,7 @@ interface SkinCardProps {
 
 // Reveal-on-hover, with a touch fallback (no :hover → show always).
 const reveal =
-  'opacity-0 pointer-events-none transition-opacity duration-200 group-hover:opacity-100 group-hover:pointer-events-auto [@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto'
+  'opacity-0 pointer-events-none motion-safe:transition-opacity duration-200 group-focus-within:opacity-100 group-focus-within:pointer-events-auto group-hover:opacity-100 group-hover:pointer-events-auto [@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto'
 
 export default function SkinCard({
   skin,
@@ -39,7 +39,7 @@ export default function SkinCard({
   const slug = skinSlug(skin.name, skin.id)
 
   return (
-    <div className="card-sheen-host group relative w-full overflow-hidden bg-hextech-black/60 transition duration-300 hover:shadow-glow">
+    <div className="ab-catalog-card card-sheen-host group relative w-full overflow-hidden bg-hextech-black/60">
       {/* Splash is the click target - it leads to the skin's page. */}
       <Link
         to="/skins/$slug"
@@ -56,7 +56,7 @@ export default function SkinCard({
             alt={`${skinName} splash art`}
             loading="lazy"
             decoding="async"
-            className="h-full w-full object-cover object-[50%_22%] transition duration-500 ease-out group-hover:scale-105 group-hover:brightness-110 group-hover:saturate-[1.06]"
+            className="h-full w-full object-cover object-[50%_22%] motion-safe:transition motion-safe:duration-500 motion-safe:ease-out motion-safe:group-hover:scale-105 group-hover:brightness-110"
           />
         </span>
       </Link>
@@ -65,7 +65,7 @@ export default function SkinCard({
       {/* Frame on its own overlay so the hover zoom can't paint over it. */}
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-0 z-10 outline outline-icon/25 -outline-offset-1 transition duration-300 group-hover:outline-gold2"
+        className="pointer-events-none absolute inset-0 z-10 inset-ring inset-ring-[#c8aa6e]/25 motion-safe:transition-shadow group-hover:inset-ring-(--ab-gold)"
       />
 
       {rank != null && (
@@ -98,7 +98,7 @@ export default function SkinCard({
       </button>
 
       {/* Bottom plate: champion (optional) + name. */}
-      <div className="pointer-events-none relative z-20 px-2 py-1">
+      <div className="ab-skin-caption pointer-events-none relative z-20 px-2 py-1">
         {showChampion && (
           <Link
             to="/champions/$id"

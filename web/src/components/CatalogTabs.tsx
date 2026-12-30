@@ -20,7 +20,7 @@ export default function CatalogTabs({
   return (
     <nav
       aria-label="Catalog view"
-      className="mb-6 flex flex-wrap items-center gap-2"
+      className="mb-5 flex flex-wrap items-center gap-2"
     >
       {LENSES.map((lens) => {
         const active = lens.to === current
@@ -29,13 +29,13 @@ export default function CatalogTabs({
             key={lens.to}
             to={lens.to}
             aria-current={active ? 'page' : undefined}
-            className={`flex h-10 items-center gap-2 px-3.5 text-sm font-bold outline -outline-offset-1 transition duration-150 ${
+            className={`flex min-h-11 items-center gap-2 px-3 text-sm font-extrabold motion-safe:transition-colors sm:px-5 ${
               active
-                ? 'bg-gold5/40 text-gold1 outline-gold2'
-                : 'bg-hextech-black/40 text-gold1 outline-icon/30 hover:bg-gold5/25 hover:outline-gold2/70'
+                ? 'ab-cut-sm bg-(--ab-gold) text-(--ab-base) shadow-[inset_0_-3px_#b88b34] hover:bg-[#ffe79e] focus-visible:-outline-offset-4!'
+                : 'bg-[#0b1524] text-gold1 inset-ring inset-ring-[#c8aa6e]/25 hover:bg-[#c8aa6e]/10 hover:inset-ring-(--ab-gold)'
             }`}
           >
-            <FontAwesomeIcon icon={lens.icon} className="h-3.5 text-gold2" />
+            <FontAwesomeIcon icon={lens.icon} className="h-3.5" />
             {lens.label}
           </Link>
         )

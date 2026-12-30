@@ -139,22 +139,42 @@ declare module '../homeArenaFn' {
   }
 }
 
-// Event IDs follow insertion order. Read backwards until 12 complete pairs
-// match, avoiding a sort of the entire battle history via a JSON index.
-// An undo removes the original event. Never send player data to this feed.
+// Bound the scan before joining the catalog. Event IDs break timestamp ties
+// and still reflect insertion order after an undo deletes a vote.
 export function recentCommunityPicks(db = getDb()): RecentCommunityPick[] {
-  return db
+  const limit = 12
+  const rows = db
     .prepare(
-      `SELECT w.name AS winnerName, l.name AS loserName,
+      `WITH recent AS (
+         SELECT id, payload, created_at FROM game_events NOT INDEXED
+         WHERE game = 'quick-battle' AND type = 'battle_voted'
+         ORDER BY id DESC LIMIT 300
+       )
+       SELECT w.id AS winnerId, w.name AS winnerName,
+              w.splash_url AS winnerSplashUrl, l.name AS loserName,
               w.champion_id AS championId, w.champion_name AS championName,
               e.created_at AS createdAt
-       FROM game_events AS e NOT INDEXED
+       FROM recent AS e
        JOIN catalog_skins AS w ON w.id = json_extract(e.payload, '$.winnerId')
        JOIN catalog_skins AS l ON l.id = json_extract(e.payload, '$.loserId')
-       WHERE e.game = 'quick-battle' AND e.type = 'battle_voted'
-       ORDER BY e.id DESC LIMIT 12`,
+       ORDER BY e.id DESC`,
     )
-    .all() as unknown as RecentCommunityPick[]
+    .all() as unknown as (Omit<RecentCommunityPick, 'championSlug'> & { winnerId: string })[]
+
+  // Keep newest-first order within each group. Repeats only fill the tail
+  // when the window contains fewer than 12 different winning skins.
+  const seen = new Set<string>()
+  const unique: RecentCommunityPick[] = []
+  const repeats: RecentCommunityPick[] = []
+  for (const { winnerId, ...pick } of rows) {
+    const repeated = seen.has(winnerId)
+    if (repeated && repeats.length >= limit - unique.length) continue
+    const group = repeated ? repeats : unique
+    group.push({ ...pick, championSlug: pick.championId.toLowerCase() })
+    seen.add(winnerId)
+    if (unique.length === limit) return unique
+  }
+  return unique.concat(repeats.slice(0, limit - unique.length))
 }
 
 // Match the ranking slices' order, including catalog order on exact ties.

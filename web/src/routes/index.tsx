@@ -9,10 +9,7 @@ import {
   faPause,
   faPlay,
 } from '@fortawesome/free-solid-svg-icons'
-import DiagonalDuelArena, {
-  DuelAura,
-  type DiagonalDuelArenaProps,
-} from '~/components/games/DiagonalDuelArena'
+import DiagonalDuelArena, { DuelAura } from '~/components/games/DiagonalDuelArena'
 import { HomeSkeleton } from '~/components/Skeletons'
 import { guestRestoreToken } from '~/lib/games/client'
 import { msToNextReset } from '~/lib/games/dailyTz'
@@ -88,7 +85,7 @@ function HomePage() {
   const [pinnedSkinId, setPinnedSkinId] = useState<string | null>(null)
   const confirmedPool = useRef(qb?.scope?.slug ?? null)
   const [poolRequestKey, setPoolRequestKey] = useState(0)
-  const [picks, setPicks] = useState(0)
+  const [picks, setPicks] = useState(qb?.stats.total ?? 0)
   const [battles, setBattles] = useState(home?.community.battles)
   const showdowns = home?.showdowns ?? []
   const upsets = showdowns.filter((s) => s.isUpset)
@@ -97,13 +94,6 @@ function HomePage() {
     const previous = showdowns.find((s) => s.championSlug === confirmedPool.current)
     setSelectedPool(confirmedPool.current)
     setPinnedSkinId(previous?.skinId ?? null)
-  }
-
-  const handleVote: NonNullable<DiagonalDuelArenaProps['onVoteComplete']> = ({
-    result,
-  }) => {
-    setPicks((n) => Math.min(5, n + 1))
-    setBattles(result.stats.community)
   }
 
   function challenge(s: HomeShowdown | null, scroll = false) {
@@ -152,11 +142,12 @@ function HomePage() {
                     pinnedSkinId={pinnedSkinId}
                     poolRequestKey={poolRequestKey}
                     onPairChange={setActivePair}
-                    onStatsChange={(_, scope) => {
+                    onStatsChange={(stats, scope) => {
+                      setPicks(stats.total)
+                      setBattles(stats.community)
                       confirmedPool.current = scope?.slug ?? null
                     }}
                     onPoolError={restorePool}
-                    onVoteComplete={handleVote}
                   />
                   <ShowdownDock
                     showdowns={showdowns}
@@ -183,35 +174,42 @@ function HomePage() {
             <h2 className={`${heading} mb-5`}>Biggest Upsets Right Now</h2>
             <div className="grid grid-cols-1 gap-4 min-[761px]:grid-cols-3">
               {upsets.map((s) => (
-                <button
-                  key={s.skinId}
-                  type="button"
-                  aria-label={`Challenge ${s.skinName}, ranked #${s.rank}`}
-                  onClick={() => challenge(s, true)}
-                  className="ab-cut ab-art-card group relative isolate flex min-h-[118px] min-w-0 cursor-pointer items-center justify-between gap-2 overflow-hidden bg-[#080f1c] p-4 text-left text-lg text-shadow-hero focus-visible:shadow-[inset_0_0_0_3px_white] min-[761px]:min-h-[148px] min-[981px]:p-6"
-                >
-                  <img
-                    src={skinThumb(s.splashUrl, 640)}
-                    data-raw={s.splashUrl}
-                    onError={fallbackToRaw}
-                    alt=""
-                    loading="lazy"
-                    className={`${zoom} absolute inset-0 -z-20 size-full`}
-                  />
-                  <span className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,#040712fa,#040712aa_46%,transparent_90%)]" />
-                  <span>
-                    {s.skinName}
-                    <b className="block text-2xl font-extrabold text-(--ab-gold)">
-                      {s.cost !== null && (
-                        <span className="whitespace-nowrap">
-                          {s.cost.toLocaleString('en-US')} RP ·{' '}
+                <div key={s.skinId} className="ab-upset-frame min-w-0">
+                  <button
+                    type="button"
+                    aria-label={`Challenge ${s.skinName}, ${s.cost} RP, ranked #${s.rank} for ${s.championName}`}
+                    onClick={() => challenge(s, true)}
+                    className="ab-cut ab-art-card relative isolate flex size-full min-h-[128px] cursor-pointer items-end justify-between gap-2 overflow-hidden bg-[#080f1c] p-4 text-left focus-visible:shadow-[inset_0_0_0_3px_white] min-[761px]:min-h-[168px] min-[981px]:p-6"
+                  >
+                    <img
+                      src={skinThumb(s.splashUrl, 640)}
+                      data-raw={s.splashUrl}
+                      onError={fallbackToRaw}
+                      alt=""
+                      loading="lazy"
+                      className={`${zoom} absolute inset-0 -z-20 size-full`}
+                    />
+                    <span className="absolute inset-0 -z-10 bg-[linear-gradient(0deg,#040712fa,#040712a8_46%,transparent_95%)]" />
+                    <span className="min-w-0">
+                      <strong className="text-shadow-hero block text-lg leading-tight text-white">
+                        {s.skinName}
+                      </strong>
+                      <span className="ab-cut-sm mt-3 inline-flex items-stretch text-sm font-extrabold">
+                        {s.cost !== null && (
+                          <span className="bg-[#070e19] px-3 py-1.5 whitespace-nowrap text-(--ab-gold) inset-ring inset-ring-(--ab-line)">
+                            {s.cost.toLocaleString('en-US')} RP
+                          </span>
+                        )}
+                        <span className="bg-(--ab-gold) px-3 py-1.5 whitespace-nowrap text-(--ab-base)">
+                          Rank #{s.rank}
                         </span>
-                      )}
-                      {rankLabel(s)}
-                    </b>
-                  </span>
-                  <Swords />
-                </button>
+                      </span>
+                    </span>
+                    <span className="mb-1 text-xl min-[761px]:max-[981px]:hidden">
+                      <Swords />
+                    </span>
+                  </button>
+                </div>
               ))}
             </div>
           </section>
@@ -427,31 +425,28 @@ function DailyArcade({
 
 function TasteStrip({ picks }: { picks: number }) {
   return (
-    <div className="mx-auto mt-[26px] flex flex-col items-center justify-center gap-2.5 text-sm text-[#fff3cd] min-[761px]:flex-row min-[761px]:gap-6">
-      <span
-        aria-live="polite"
-        className="inline-flex min-h-11 w-[240px] items-center justify-center"
-      >
-        {picks < 5 ? (
-          `Pick ${picks + 1} of 5 to reveal your taste`
-        ) : (
-          <Link
-            to="/profile"
-            className="inline-flex min-h-11 items-center font-bold text-(--ab-gold) hover:underline"
-          >
-            View your taste →
-          </Link>
-        )}
+    <Link
+      to="/profile"
+      className="group mx-auto mt-5 flex min-h-11 w-fit max-w-full flex-col items-center justify-center gap-3 px-4 py-2 text-sm text-[#fff3cd] hover:text-white min-[761px]:flex-row min-[761px]:gap-5"
+    >
+      <span aria-live="polite" className="text-center">
+        {picks < 5
+          ? `${picks} / 5 picks to reveal your mirror`
+          : 'Your personal tier list is ready'}
       </span>
-      <div className="flex w-[min(320px,84%)] gap-1.5" aria-hidden>
+      <span className="ab-taste-meter w-[min(260px,70vw)]" aria-hidden>
         {[0, 1, 2, 3, 4].map((i) => (
-          <i
-            key={i}
-            className={`h-[5px] flex-1 -skew-x-[24deg] transition-colors ${i < picks ? 'bg-(--ab-gold) shadow-[0_0_12px_#f3bf50]' : 'bg-[#d2d5ef38]'}`}
-          />
+          <i key={i} data-filled={i < picks} />
         ))}
-      </div>
-    </div>
+      </span>
+      <span className="flex items-center gap-2 font-bold text-(--ab-gold)">
+        {picks === 0 ? 'Preview' : 'View'} your Mirror
+        <FontAwesomeIcon
+          icon={faArrowRight}
+          className="motion-safe:transition-transform motion-safe:group-hover:translate-x-1"
+        />
+      </span>
+    </Link>
   )
 }
 
@@ -528,12 +523,21 @@ function CommunityPicks({ initial }: { initial: RecentCommunityPick[] }) {
                 <Link
                   key={`${pick.createdAt}-${i}`}
                   to="/battle"
-                  search={{ champion: pick.championId.toLowerCase() }}
+                  search={{ champion: pick.championSlug }}
                   tabIndex={copy ? -1 : undefined}
                   aria-label={`${pick.winnerName} beat ${pick.loserName}. Battle ${pick.championName} skins`}
                   title={`Battle ${pick.championName} skins`}
-                  className="mr-2 inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-3 text-[#f4f6fb] inset-ring inset-ring-white/10 transition-colors hover:bg-[#d4af37]/10 hover:inset-ring-(--ab-gold) focus-visible:-outline-offset-4!"
+                  className="mr-2 inline-flex min-h-11 items-center whitespace-nowrap rounded-full pr-3 pl-2 text-[#f4f6fb] inset-ring inset-ring-white/10 transition-colors hover:bg-[#d4af37]/10 hover:inset-ring-(--ab-gold) focus-visible:-outline-offset-4!"
                 >
+                  <img
+                    alt=""
+                    width={22}
+                    height={22}
+                    src={skinThumb(pick.winnerSplashUrl, 96)}
+                    data-raw={pick.winnerSplashUrl}
+                    onError={fallbackToRaw}
+                    className="mr-2 size-[22px] rounded-md object-cover ring-1 ring-(--ab-line)"
+                  />
                   <span className="font-bold text-(--ab-gold)">{pick.winnerName}</span>
                   <span className="mx-1.5 text-(--ab-dim)"> beat </span>
                   {pick.loserName}
@@ -549,33 +553,43 @@ function CommunityPicks({ initial }: { initial: RecentCommunityPick[] }) {
 
 function Spotlight({ skin }: { skin: NonNullable<HomeArenaState['spotlight']> }) {
   return (
-    <Link
-      to="/battle"
-      search={{ champion: skin.championSlug, skin: Number(skin.skinId) }}
-      className="ab-cut ab-art-card group relative isolate mt-6 flex min-h-[210px] flex-col items-start justify-center gap-1.5 overflow-hidden bg-[#080f1c] p-5 text-shadow-hero focus-visible:shadow-[inset_0_0_0_3px_white] min-[761px]:min-h-[230px] min-[761px]:px-[5%] min-[761px]:py-[3%]"
-    >
+    <div className="relative isolate mt-6">
       <img
         alt=""
         loading="lazy"
         src={skinThumb(skin.splashUrl, 640)}
         data-raw={skin.splashUrl}
         onError={fallbackToRaw}
-        className={`${zoom} absolute inset-y-0 right-0 -z-20 h-full w-4/5`}
+        className="ab-aura absolute inset-0 -z-10 size-full object-cover"
       />
-      <span className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,#040712fa,#040712b0_40%,transparent_85%)]" />
-      <span className="flex items-center gap-2 text-sm text-(--ab-gold)">
-        <FontAwesomeIcon icon={faCrown} />{' '}
-        {skin.rating === null ? 'Skin Spotlight' : 'Top-Rated Spotlight'}
-      </span>
-      <strong className="font-serif text-2xl lg:text-4xl leading-tight font-extrabold">
-        {skin.name}
-      </strong>
-      {skin.rating !== null && <b>{skin.rating.toLocaleString('en-US')} Elo</b>}
-      <span
-        className={`${btnGoldChamferSm} mt-2.5 text-shadow-none group-hover:bg-[#ffe79e]`}
+      <Link
+        to="/battle"
+        search={{ champion: skin.championSlug, skin: Number(skin.skinId) }}
+        className="ab-cut ab-art-card group relative isolate flex min-h-[210px] flex-col items-start justify-center gap-1.5 overflow-hidden bg-[#080f1c] p-5 text-shadow-hero focus-visible:shadow-[inset_0_0_0_3px_white] min-[761px]:min-h-[230px] min-[761px]:px-[5%] min-[761px]:py-[3%]"
       >
-        Challenge <FontAwesomeIcon icon={faArrowRight} />
-      </span>
-    </Link>
+        <img
+          alt=""
+          loading="lazy"
+          src={skinThumb(skin.splashUrl, 640)}
+          data-raw={skin.splashUrl}
+          onError={fallbackToRaw}
+          className={`${zoom} absolute inset-y-0 right-0 -z-20 h-full w-4/5`}
+        />
+        <span className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,#040712fa,#040712b0_40%,transparent_85%)]" />
+        <span className="flex items-center gap-2 text-sm text-(--ab-gold)">
+          <FontAwesomeIcon icon={faCrown} />{' '}
+          {skin.rating === null ? 'Skin Spotlight' : 'Top-Rated Spotlight'}
+        </span>
+        <strong className="font-serif text-2xl lg:text-4xl leading-tight font-extrabold">
+          {skin.name}
+        </strong>
+        {skin.rating !== null && <b>{skin.rating.toLocaleString('en-US')} Elo</b>}
+        <span
+          className={`${btnGoldChamferSm} mt-2.5 text-shadow-none group-hover:bg-[#ffe79e]`}
+        >
+          Challenge <FontAwesomeIcon icon={faArrowRight} />
+        </span>
+      </Link>
+    </div>
   )
 }

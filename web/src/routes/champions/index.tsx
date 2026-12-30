@@ -30,7 +30,7 @@ const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
 
 // Reveal-on-hover, with a touch fallback (no :hover → show always).
 const revealFade =
-  'opacity-0 transition-opacity duration-200 group-hover:opacity-100 [@media(hover:none)]:opacity-100'
+  'opacity-0 motion-safe:transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100'
 
 type Density = 'comfortable' | 'compact'
 const DENSITY_KEY = 'sb:championDensity'
@@ -89,7 +89,7 @@ function ChampionCard({
   return (
     <li
       id={`champ-${champion.championId}`}
-      className="card-sheen-host group relative aspect-[16/9] w-full scroll-mt-28 overflow-hidden bg-hextech-black/40 transition-shadow duration-150 hover:shadow-glow"
+      className="ab-catalog-card card-sheen-host group relative aspect-[16/9] w-full scroll-mt-28 overflow-hidden bg-hextech-black/40"
     >
       <Link
         to="/champions/$id"
@@ -104,17 +104,17 @@ function ChampionCard({
           alt=""
           loading="lazy"
           decoding="async"
-          className="h-full w-full object-cover object-[50%_16%] transition duration-500 ease-out group-hover:scale-105 group-hover:brightness-110 group-hover:saturate-[1.06]"
+          className="h-full w-full object-cover object-[50%_16%] motion-safe:transition motion-safe:duration-500 motion-safe:ease-out motion-safe:group-hover:scale-105 group-hover:brightness-110"
         />
       </Link>
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-t from-hextech-black via-hextech-black/25 to-transparent"
+        className="pointer-events-none absolute inset-0 z-[1] bg-[linear-gradient(0deg,#03070ffa,#050a12c9_22%,transparent_66%)]"
       />
       <span aria-hidden className="card-sheen" />
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-0 z-10 outline outline-icon/25 -outline-offset-1 transition duration-300 group-hover:outline-gold2"
+        className="pointer-events-none absolute inset-0 z-10 inset-ring inset-ring-[#c8aa6e]/25 motion-safe:transition-shadow group-hover:inset-ring-(--ab-gold)"
       />
       {/* Skin count earns its keep on hover; the resting card is just art + name. */}
       <span
@@ -208,16 +208,15 @@ function ChampionsPage() {
   const jumpTo = (id: string) => {
     document
       .getElementById(`champ-${id}`)
-      ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      ?.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'instant'
+          : 'smooth',
+        block: 'start',
+      })
   }
 
   const compact = density === 'compact'
-  const densityBtn = (active: boolean) =>
-    `flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center outline -outline-offset-1 transition duration-150 ${
-      active
-        ? 'bg-gold5/30 text-gold1 outline-gold2'
-        : 'bg-hextech-black/40 text-grey1 outline-icon/30 hover:text-gold1 hover:outline-icon'
-    }`
 
   return (
     <div className="container mx-auto max-w-5xl px-6 pt-28 pb-16">
@@ -231,7 +230,7 @@ function ChampionsPage() {
       <CatalogTabs current="/champions" />
 
       {/* Toolbar: search / sort / density */}
-      <div className="mb-6 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 sm:grid-cols-[minmax(0,20rem)_11rem_auto_1fr] sm:gap-3">
+      <div className="ab-catalog-toolbar mb-6 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 sm:grid-cols-[minmax(0,20rem)_11rem_auto_1fr] sm:gap-3">
         {/* Full row on phones so the field never wraps mid-toolbar */}
         <div className="relative col-span-full h-10 min-w-0 sm:col-span-1">
           <FontAwesomeIcon
@@ -244,7 +243,7 @@ function ChampionsPage() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter champions…"
             aria-label="Filter champions"
-            className="h-10 w-full bg-hextech-black/40 pl-9 pr-3 text-sm text-gold1 placeholder-grey1 outline outline-icon/30 -outline-offset-1 hover:outline-icon"
+            className="h-10 w-full pr-3 pl-9 text-sm text-gold1 placeholder-grey1"
           />
         </div>
         <div className="h-10 min-w-0">
@@ -263,7 +262,7 @@ function ChampionsPage() {
             aria-label="Comfortable grid"
             aria-pressed={!compact}
             title="Comfortable grid"
-            className={densityBtn(!compact)}
+            className="grid size-10 shrink-0 cursor-pointer place-items-center"
           >
             <FontAwesomeIcon icon={faTableCellsLarge} className="h-4" />
           </button>
@@ -272,7 +271,7 @@ function ChampionsPage() {
             aria-label="Compact grid"
             aria-pressed={compact}
             title="Compact grid"
-            className={densityBtn(compact)}
+            className="grid size-10 shrink-0 cursor-pointer place-items-center"
           >
             <FontAwesomeIcon icon={faTableCells} className="h-4" />
           </button>
@@ -316,7 +315,7 @@ function ChampionsPage() {
                   onClick={() => target && jumpTo(target)}
                   aria-label={`Jump to ${letter}`}
                   style={{ transform: `scale(${scale})` }}
-                  className={`flex h-6 w-6 items-center justify-center font-serif text-xs font-bold leading-none transition-transform duration-150 ${
+                  className={`flex h-6 w-6 items-center justify-center font-serif text-xs font-bold leading-none motion-safe:transition-transform motion-safe:duration-150 motion-reduce:transform-none! ${
                     target
                       ? 'cursor-pointer text-gold2 hover:text-gold1'
                       : 'cursor-default text-grey2/60'
