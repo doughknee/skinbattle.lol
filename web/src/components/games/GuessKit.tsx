@@ -241,7 +241,7 @@ export function GuessInput({
   // a submission settles (mouse-only on touch devices - popping the soft
   // keyboard over the splash would hide the new image).
   useEffect(() => {
-    if (finePointer()) inputRef.current?.focus()
+    if (finePointer()) inputRef.current?.focus({ preventScroll: true })
   }, [])
   const wasDisabled = useRef(disabled)
   useEffect(() => {

@@ -1,25 +1,12 @@
-// The site map - the single source of truth for where everything lives.
-//
-// The navbar, mobile nav, footer, command palette, 404 page, and /sitemap.xml
-// all render from this registry. To add a page to the site: create the route
-// file, then add one entry here - it shows up in every navigation surface at
-// once. Nothing should hand-roll its own list of site links.
-//
-// The model (see ROUTES.md): the top nav is a growth instrument, not a filing
-// cabinet. Three doors, three verbs - Battle (do), Skins (find), Rankings
-// (see) - plus Search and the account avatar on the right. The profile/Mirror
-// sits behind the account button and is deliberately NOT a door. The
-// legal/utility pages live in the footer, which is the full sitemap. Leaf
-// content (champion/skin detail pages, slices) never appears.
-//
-// Skins is one door over two routes: /skins is the "All Skins" lens and
-// /champions is the "By Champion" lens, joined on-page by CatalogTabs. Both
-// hang off the Skins section here so every nav surface shows the pair.
+// Shared page records for navigation, search, the 404 page and /sitemap.xml.
+// PRIMARY_NAV groups the same pages by task for the header and thumb bar.
+// SITE_SECTIONS keeps the three landing pages used by search and the 404 page.
 
 import {
   faChartLine,
   faCoins,
   faFileContract,
+  faGamepad,
   faHourglassHalf,
   faHouse,
   faImage,
@@ -125,7 +112,8 @@ const CHROMA_VISION: SitePage = {
 const FULL_RANKING: SitePage = {
   to: '/rankings/all',
   label: 'Full ranking',
-  blurb: 'Every rated skin, one list - slice it by price, line, champion, year.',
+  blurb:
+    'Every rated skin, one list - slice it by price, line, champion, year.',
   icon: faListOl,
   search: 'best skins overall top list full ranking all',
 }
@@ -180,9 +168,7 @@ export const CHAMPIONS: SitePage = {
   group: 'Browse by',
 }
 
-// The Mirror. Not a nav door (ROUTES.md: it sits behind the account button),
-// so these two reach people through the footer, the command palette and the
-// avatar - never the navbar.
+// Personal pages.
 const YOUR_TIER_LIST: SitePage = {
   to: '/profile',
   label: 'Your tier list',
@@ -199,7 +185,7 @@ export const ACCOUNT: SitePage = {
   search: 'account settings username avatar sign in out profile',
 }
 
-// ─── The three doors (navbar) ───────────────────────────────────────────────
+// Landing pages for search and 404 suggestions.
 
 export const SITE_SECTIONS: SiteSection[] = [
   {
@@ -217,9 +203,7 @@ export const SITE_SECTIONS: SiteSection[] = [
     children: [HEAD_TO_HEAD, TIER_DROP, SPLASHDLE, PRICE_POINT, CHROMA_VISION],
   },
   {
-    // The catalog door. Lands on the flat "All Skins" lens; the dropdown and
-    // the on-page tab bar both carry the second lens (/champions), so the two
-    // routes always travel together as one door.
+    // Search groups both catalog views under the original Skins label.
     to: '/skins',
     match: '/skins',
     label: 'Skins',
@@ -232,9 +216,7 @@ export const SITE_SECTIONS: SiteSection[] = [
     children: [SKIN_CATALOG, CHAMPIONS],
   },
   {
-    // The section lands on the full ranking - the list IS the product, and its
-    // slice bar handles price/line/champion/year discovery in-page. A plain
-    // link, no dropdown: the deeper rankings views live in the footer.
+    // Rankings lands on the full list and owns the slice routes.
     to: '/rankings/all',
     match: '/rankings',
     label: 'Rankings',
@@ -266,9 +248,7 @@ export const FOOTER_COLUMNS: { title: string; pages: SitePage[] }[] = [
   { title: 'More', pages: [] },
 ]
 
-// Secondary pages: real destinations that aren't one of the three doors. They
-// live in the footer's "More" column, the command palette, and the sitemap -
-// never in the navbar.
+// Site information and policies.
 export const SECONDARY_PAGES: SitePage[] = [
   {
     to: '/roadmap',
@@ -302,9 +282,84 @@ export const SECONDARY_PAGES: SitePage[] = [
 ]
 FOOTER_COLUMNS[FOOTER_COLUMNS.length - 1].pages = SECONDARY_PAGES
 
+// The arcade has no landing page. Its picker and in-game strip share this
+// order. Leaderboards is a shortcut here but belongs to Rankings.
+const DAILY_GAMES = [TIER_DROP, SPLASHDLE, CHROMA_VISION, PRICE_POINT]
+export const DAILY_ARCADE = [...DAILY_GAMES, LEADERBOARDS]
+const RANKING_LINKS = [
+  { ...FULL_RANKING, label: 'Top Skins' },
+  DROUGHT,
+  LEADERBOARDS,
+  HOW_RANKINGS_WORK,
+]
+
+export const PRIMARY_NAV = [
+  {
+    id: 'battle',
+    label: 'Battle',
+    icon: HEAD_TO_HEAD.icon,
+    to: HEAD_TO_HEAD.to,
+    items: [],
+  },
+  {
+    id: 'daily',
+    label: 'Daily Games',
+    icon: faGamepad,
+    to: null,
+    items: DAILY_ARCADE,
+  },
+  {
+    id: 'rankings',
+    label: 'Rankings',
+    icon: faRankingStar,
+    to: FULL_RANKING.to,
+    items: RANKING_LINKS,
+  },
+  {
+    id: 'champions',
+    label: CHAMPIONS.label,
+    icon: CHAMPIONS.icon,
+    to: CHAMPIONS.to,
+    items: [
+      { ...CHAMPIONS, label: 'By Champion', blurb: '173 wardrobes' },
+      { ...SKIN_CATALOG, blurb: 'Flat catalog' },
+    ],
+  },
+] as const
+
+export type NavDoor = (typeof PRIMARY_NAV)[number]
+
+export function activeDoor(path: string): NavDoor['id'] | undefined {
+  const pathname = path.replace(/\/+$/, '') || '/'
+  const within = (root: string) =>
+    pathname === root || pathname.startsWith(root + '/')
+  if (pathname === HEAD_TO_HEAD.to) return 'battle'
+  if (within(TIER_DROP.to) || DAILY_GAMES.some((game) => game.to === pathname))
+    return 'daily'
+  if (
+    within('/rankings') ||
+    pathname === HOW_RANKINGS_WORK.to ||
+    pathname === LEADERBOARDS.to
+  )
+    return 'rankings'
+  if (within(CHAMPIONS.to) || within(SKIN_CATALOG.to)) return 'champions'
+}
+
+export const MOBILE_GROUPS = [
+  {
+    title: 'Play',
+    pages: [
+      { ...HEAD_TO_HEAD, label: 'Battle' },
+      { ...YOUR_TIER_LIST, label: 'Your Tier List' },
+      ...DAILY_GAMES,
+    ],
+  },
+  { title: 'Browse', pages: [CHAMPIONS, SKIN_CATALOG, ...RANKING_LINKS] },
+  { title: 'More', pages: SECONDARY_PAGES },
+]
+
 // Flat, deduped list of every navigable page - powers the command palette and
-// the sitemap. Includes pages that aren't in the navbar (the deeper rankings
-// views, the Mirror) so Search and crawlers still reach them.
+// the sitemap, including pages beyond the landing pages.
 export function allSitePages(): SitePage[] {
   const seen = new Set<string>()
   const out: SitePage[] = []

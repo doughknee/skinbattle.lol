@@ -777,12 +777,13 @@ html {
   --ab-cut: polygon(0 12px, 12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
   --ab-cut-sm: polygon(0 6px, 6px 0, 100% 0, 100% 100%, 0 100%);
   --ab-nav-height: 60px;
+  --ab-bottom-height: calc(4rem + env(safe-area-inset-bottom));
   --ab-hud-height: 78px;
   --ab-frame-height: clamp(446px, 61svh, 742px);
 }
 
 @media (min-width: 48rem) {
-  :root { --ab-nav-height: 68px; }
+  :root { --ab-nav-height: 68px; --ab-bottom-height: 0px; }
 }
 
 /* MobileNav renders its link groups in a portal outside the nav element. */
@@ -866,7 +867,7 @@ html {
 }
 
 .ab-cinema {
-  height: calc(100dvh - var(--ab-nav-height) - var(--ab-hud-height));
+  height: calc(100dvh - var(--ab-nav-height) - var(--ab-hud-height) - var(--ab-bottom-height));
 }
 
 .ab-fighter {

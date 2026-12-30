@@ -1,8 +1,7 @@
-import { Fragment, useState, type MouseEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useRouterState } from '@tanstack/react-router'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
-  faArrowRight,
   faChevronDown,
   faMagnifyingGlass,
 } from '@fortawesome/free-solid-svg-icons'
@@ -10,174 +9,244 @@ import AccountButton from './AccountButton'
 import MobileNav from './MobileNav'
 import { CrownMark, Wordmark } from './Brand'
 import { openCommandPalette } from './CommandPalette'
-import { CHAMPIONS, SITE_SECTIONS, type SiteSection } from '~/lib/siteMap'
+import { msToNextReset } from '~/lib/games/dailyTz'
+import { activeDoor, HOME, PRIMARY_NAV, type NavDoor } from '~/lib/siteMap'
 
-// Primary nav renders from the site-map registry (~/lib/siteMap). Sections
-// with children get a hover/focus dropdown on desktop; on mobile the panel is
-// hidden and tapping the section lands on its hub page, which lists the same
-// children. Home lives on the logo and profile behind the account button.
-
-// Desktop gives both catalog views a direct link. Mobile keeps the
-// registry's grouped catalog and its By Champion shortcut.
-const desktopSections = SITE_SECTIONS.flatMap((section) =>
-  section.children?.includes(CHAMPIONS)
-    ? [CHAMPIONS, { ...section, children: undefined }]
-    : [section],
-)
-
-function sectionIsActive(section: SiteSection, pathname: string): boolean {
-  if (section.to === '/') return pathname === '/'
-  // `match` widens ownership when the landing page lives deeper than the
-  // section's subtree (Rankings lands on /rankings/all, owns /rankings/*).
-  const own = pathname.startsWith(section.match ?? section.to)
-  const child = (section.children ?? []).some((c) => pathname.startsWith(c.to))
-  return own || child
-}
-
-function NavItem({ section }: { section: SiteSection }) {
-  const pathname = useRouterState({ select: (s) => s.location.pathname })
-  const active = sectionIsActive(section, pathname)
-  const hasMenu = (section.children?.length ?? 0) > 0
-
-  // Clicking any menu link dismisses the panel immediately. The blur matters:
-  // a clicked link keeps focus, and group-focus-within would otherwise pin
-  // the panel open after the pointer leaves. Mouse-leave re-arms the menu.
-  const [menuDismissed, setMenuDismissed] = useState(false)
-  const dismissMenu = (e: MouseEvent<HTMLAnchorElement>) => {
-    e.currentTarget.blur()
-    setMenuDismissed(true)
-  }
-
-  const trigger = (
-    <Link
-      to={section.to}
-      aria-label={section.label}
-      aria-current={active ? 'page' : undefined}
-      title={section.label}
-      onClick={hasMenu ? dismissMenu : undefined}
-      className={`flex h-full shrink-0 items-center gap-1.5 whitespace-nowrap px-1.5 font-sans text-sm font-bold transition-colors hover:text-[#f0d27a] group-hover:text-[#f0d27a] group-focus-within:text-[#f0d27a] lg:gap-2 lg:px-3.5 ${
-        active ? 'text-[#f0d27a] shadow-[inset_0_-2px_#f0d27a]' : 'text-[#d2d8e4]'
-      }`}
-    >
-      <FontAwesomeIcon icon={section.icon} className="text-[#f0d27a]" />
-      {section.label}
-      {hasMenu && (
-        <FontAwesomeIcon
-          icon={faChevronDown}
-          className="text-[10px] text-[#f0d27a] transition-transform group-hover:rotate-180"
-        />
-      )}
-    </Link>
-  )
-
-  if (!hasMenu) return trigger
-
-  const hero = section.children!.find((c) => c.hero)
-  const rest = section.children!.filter((c) => !c.hero)
+function ResetCountdown() {
+  const [time, setTime] = useState('--:--:--')
+  useEffect(() => {
+    const tick = () => {
+      const seconds = Math.ceil(msToNextReset(Date.now()) / 1000)
+      setTime(
+        [
+          Math.floor(seconds / 3600),
+          Math.floor(seconds / 60) % 60,
+          seconds % 60,
+        ]
+          .map((n) => String(n).padStart(2, '0'))
+          .join(':'),
+      )
+    }
+    tick()
+    const timer = window.setInterval(tick, 1000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   return (
-    <div
-      className="group relative h-full shrink-0"
-      onMouseLeave={() => setMenuDismissed(false)}
-    >
-      {trigger}
-      {/* Desktop dropdown. opacity (not visibility) keeps the links tabbable,
-          so keyboard focus reveals the panel via group-focus-within. After a
-          click it hides outright until the pointer leaves and returns. */}
-      <div
-        className={`${
-          menuDismissed ? 'hidden' : 'hidden md:block'
-        } pointer-events-none absolute left-0 top-full w-[22rem] -translate-y-1 opacity-0 transition-[opacity,transform] duration-150 group-focus-within:pointer-events-auto group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100`}
-      >
-        <div className="border-t-2 border-t-gold5 bg-hextech-black/95 pb-2 shadow-2xl outline outline-icon/30 -outline-offset-1 backdrop-blur-2xl">
-          {/* The featured destination - the menu leads with what to do. */}
-          {hero && (
-            <Link
-              to={hero.to}
-              search={hero.linkSearch}
-              onClick={dismissMenu}
-              className="group/hero flex items-center gap-3 border-b border-icon/20 bg-gold5/10 px-4 py-4 transition duration-150 hover:bg-gold5/20"
-            >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-hextech-black/60 outline outline-gold2/60 -outline-offset-2">
-                <FontAwesomeIcon icon={hero.icon} className="h-4.5 text-gold1" />
+    <div className="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-(--ab-dim)">
+      <span className="ab-live-dot" aria-hidden />
+      Resets in <span className="tabular-nums text-(--ab-live)">{time}</span>
+    </div>
+  )
+}
+
+// Shared between desktop disclosures and the mobile daily picker.
+export function NavMenu({
+  door,
+  dismiss,
+}: {
+  door: NavDoor
+  dismiss: () => void
+}) {
+  return (
+    <>
+      {door.items.map((page, index) => (
+        <Link
+          key={page.to}
+          to={page.to}
+          onClick={dismiss}
+          activeOptions={{ exact: true, includeSearch: false }}
+          className={`flex min-h-12 items-center gap-3 px-3 text-sm font-bold text-[#d2d8e4] transition-colors hover:bg-white/5 hover:text-(--ab-gold) aria-[current=page]:bg-[#d4af37]/10 aria-[current=page]:text-(--ab-gold) ${
+            door.id === 'daily' && index === door.items.length - 1
+              ? 'mt-1 border-t border-(--ab-line)'
+              : ''
+          }`}
+        >
+          <FontAwesomeIcon
+            icon={page.icon}
+            className="h-4! w-5 text-(--ab-gold)"
+          />
+          <span>
+            {page.label}
+            {door.id === 'champions' && (
+              <span className="block text-xs font-medium text-(--ab-dim)">
+                {page.blurb}
               </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-bold text-gold1">
-                  {hero.label}
-                </span>
-                <span className="block text-xs text-grey1">{hero.blurb}</span>
-              </span>
-              <FontAwesomeIcon
-                icon={faArrowRight}
-                className="h-3.5 shrink-0 text-gold2 transition duration-150 group-hover/hero:translate-x-0.5"
-              />
-            </Link>
-          )}
-          {rest.map((c, i) => (
-            <Fragment key={c.to}>
-              {c.group && c.group !== rest[i - 1]?.group && (
-                <p className="px-4 pb-1.5 pt-3.5 text-xs font-semibold uppercase tracking-[0.2em] text-gold2/70">
-                  {c.group}
-                </p>
-              )}
+            )}
+          </span>
+        </Link>
+      ))}
+      {door.id === 'daily' && <ResetCountdown />}
+    </>
+  )
+}
+
+type OpenMenu = { id: NavDoor['id']; pinned: boolean }
+
+function DesktopNav() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
+  const active = activeDoor(pathname)
+  const [menu, setMenu] = useState<OpenMenu | null>(null)
+  const openItem = useRef<HTMLDivElement>(null)
+  const dismiss = () => setMenu(null)
+
+  useEffect(() => {
+    dismiss()
+  }, [pathname])
+
+  useEffect(() => {
+    if (!menu) return
+    const outside = (event: Event) => {
+      if (!openItem.current?.contains(event.target as Node)) dismiss()
+    }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      const item = openItem.current
+      if (item?.contains(document.activeElement))
+        item.querySelector('button')?.focus()
+      dismiss()
+    }
+    const desktop = window.matchMedia('(min-width: 48rem)')
+    desktop.addEventListener('change', dismiss)
+    document.addEventListener('keydown', escape)
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
+    return () => {
+      desktop.removeEventListener('change', dismiss)
+      document.removeEventListener('keydown', escape)
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('focusin', outside)
+    }
+  }, [menu])
+
+  return (
+    <div className="hidden h-full items-center whitespace-nowrap text-[13px] font-bold md:flex lg:text-sm">
+      {PRIMARY_NAV.map((door) => {
+        const open = menu?.id === door.id
+        const panelId = `nav-${door.id}`
+        const current = active === door.id
+        const label = (
+          <>
+            <FontAwesomeIcon
+              icon={door.icon}
+              className="hidden! h-4! text-(--ab-gold) min-[1120px]:inline-block!"
+            />
+            {door.label}
+          </>
+        )
+        return (
+          <div
+            key={door.id}
+            ref={open ? openItem : undefined}
+            className={`relative flex h-full items-center transition-colors hover:text-(--ab-gold) ${
+              current
+                ? 'text-(--ab-gold) shadow-[inset_0_-2px_var(--ab-gold)]'
+                : open
+                  ? 'text-(--ab-gold)'
+                  : 'text-[#d2d8e4]'
+            }`}
+            onPointerEnter={(event) => {
+              if (
+                event.pointerType !== 'mouse' ||
+                open ||
+                menu?.pinned ||
+                openItem.current?.contains(document.activeElement)
+              )
+                return
+              setMenu(door.items.length ? { id: door.id, pinned: false } : null)
+            }}
+            onPointerLeave={(event) => {
+              if (
+                event.pointerType === 'mouse' &&
+                open &&
+                !menu?.pinned &&
+                !event.currentTarget.contains(document.activeElement)
+              )
+                dismiss()
+            }}
+          >
+            {door.to && (
               <Link
-                to={c.to}
-                search={c.linkSearch}
-                onClick={dismissMenu}
-                className="group/row flex items-center gap-3 px-4 py-2.5 transition duration-150 hover:bg-gold5/15"
+                to={door.to}
+                activeOptions={{ exact: true, includeSearch: false }}
+                aria-current={current ? 'location' : undefined}
+                onClick={dismiss}
+                className={`flex h-full items-center gap-2 pl-2 lg:pl-3 ${door.items.length ? '' : 'pr-2 lg:pr-3'}`}
               >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-hextech-black/60 outline outline-gold5/50 -outline-offset-2 transition duration-150 group-hover/row:outline-gold2/70">
-                  <FontAwesomeIcon icon={c.icon} className="h-3.5 text-gold2" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-bold text-gold1">
-                    {c.label}
-                  </span>
-                  <span className="block text-xs text-grey1">{c.blurb}</span>
-                </span>
+                {label}
               </Link>
-            </Fragment>
-          ))}
-        </div>
-      </div>
+            )}
+            {door.items.length > 0 && (
+              <button
+                type="button"
+                aria-label={door.to ? `${door.label} menu` : undefined}
+                aria-expanded={open}
+                aria-controls={open ? panelId : undefined}
+                aria-current={!door.to && current ? 'location' : undefined}
+                className={`flex h-full min-w-11 cursor-pointer items-center justify-center gap-2 hover:bg-white/5 ${door.to ? '' : 'px-2 lg:px-3'}`}
+                onClick={() => {
+                  // A mouse click pins the hover preview. Touch and keyboard
+                  // open directly, and another activation closes the menu.
+                  setMenu(
+                    open && menu?.pinned ? null : { id: door.id, pinned: true },
+                  )
+                }}
+              >
+                {!door.to && label}
+                <FontAwesomeIcon
+                  icon={faChevronDown}
+                  className={`h-3! text-[10px] text-(--ab-gold) transition-transform ${open ? 'rotate-180' : ''}`}
+                />
+              </button>
+            )}
+            {open && (
+              <div
+                id={panelId}
+                className={`absolute top-full max-h-[calc(100dvh-var(--ab-nav-height)-8px)] w-64 overflow-y-auto border border-(--ab-line) border-t-2 border-t-(--ab-accent) bg-[#050a12]/98 p-2 shadow-2xl motion-safe:animate-tooltip-in ${
+                  door.id === 'champions' ? 'right-0' : 'left-0'
+                }`}
+              >
+                <NavMenu door={door} dismiss={dismiss} />
+              </div>
+            )}
+          </div>
+        )
+      })}
     </div>
   )
 }
 
 export default function NavBar() {
   return (
-    <nav className="fixed top-0 left-0 z-50 h-[60px] w-full border-b border-[rgba(228,198,122,0.26)] bg-[#050a12]/95 backdrop-blur-md md:h-[68px]">
-      <div className="flex h-full items-center gap-1 px-2 sm:px-4 lg:gap-2 lg:px-6">
-        {/* Crown + wordmark */}
+    <nav
+      aria-label="Main"
+      className="fixed inset-x-0 top-0 z-50 h-[var(--ab-nav-height)] border-b border-(--ab-line) bg-[#050a12]/95 font-sans backdrop-blur-md"
+    >
+      <div className="flex h-full items-center gap-1 px-2 sm:px-3 lg:gap-2 lg:px-5 xl:px-6">
         <Link
-          to="/"
+          to={HOME.to}
+          activeOptions={{ exact: true }}
           aria-label="SkinBattle home"
-          className="flex min-h-[44px] min-w-[44px] shrink-0 items-center gap-1 whitespace-nowrap lg:gap-2 lg:pr-4"
+          className="flex min-h-11 min-w-11 shrink-0 items-center gap-1 whitespace-nowrap lg:gap-2 xl:pr-4"
         >
           <CrownMark className="h-7 w-7 sm:h-8 sm:w-8" />
-          <Wordmark className="text-sm max-[360px]:text-xs sm:text-base lg:text-lg" />
+          <Wordmark className="text-sm max-[360px]:text-xs lg:text-base xl:text-lg" />
         </Link>
-
-        {/* Primary nav - Home lives on the logo. Desktop only; phones get the
-            full-screen MobileNav takeover (hover dropdowns don't tap open). */}
-        <div className="hidden h-full min-w-0 items-center md:flex">
-          {desktopSections.map((s) => (
-            <NavItem key={s.to} section={s} />
-          ))}
-        </div>
-
-        {/* Right cluster: search, account */}
+        <DesktopNav />
         <div className="ml-auto flex shrink-0 items-center gap-1 lg:gap-2">
           <button
             onClick={openCommandPalette}
             type="button"
             aria-label="Search pages, champions, and skins (Ctrl+K)"
             title="Search (Ctrl+K)"
-            className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center gap-2 text-sm font-bold text-[#d2d8e4] outline outline-icon/30 -outline-offset-1 transition-colors hover:text-[#f0d27a] hover:outline-icon xl:px-3"
+            className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 text-sm font-bold text-[#d2d8e4] outline outline-icon/30 -outline-offset-1 transition-colors hover:text-(--ab-gold) hover:outline-icon min-[860px]:px-3"
           >
-            <FontAwesomeIcon icon={faMagnifyingGlass} className="text-[#f0d27a]" />
-            <span className="hidden xl:inline">Search</span>
-            <kbd className="hidden px-1.5 py-0.5 font-sans text-xs font-normal text-grey1 outline outline-icon/30 xl:inline">
+            <FontAwesomeIcon
+              icon={faMagnifyingGlass}
+              className="text-(--ab-gold)"
+            />
+            <span className="hidden min-[860px]:inline">Search</span>
+            <kbd className="hidden px-1.5 py-0.5 font-sans text-xs font-semibold text-(--ab-dim) outline outline-icon/30 lg:inline">
               Ctrl K
             </kbd>
           </button>

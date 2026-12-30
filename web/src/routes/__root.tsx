@@ -9,6 +9,7 @@ import '~/lib/fontawesome'
 import globalCss from '~/styles/globals.css?url'
 import ClientProviders from '~/components/ClientProviders'
 import NavBar from '~/components/Navbar'
+import MobileBottomBar from '~/components/MobileBottomBar'
 import NotFound from '~/components/NotFound'
 import CommandPalette from '~/components/CommandPalette'
 import RouteProgress from '~/components/RouteProgress'
@@ -95,6 +96,7 @@ function RootComponent() {
           <Outlet />
         </main>
         <Footer />
+        <MobileBottomBar />
         <CommandPalette />
         <Lightbox />
         <Toaster />
@@ -113,7 +115,7 @@ function RootDocument({
   config: PublicConfig
 }) {
   return (
-    <html lang="en" className="bg-gradientTop">
+    <html lang="en" className="scroll-pb-[var(--ab-bottom-height)] bg-gradientTop">
       <head>
         <HeadContent />
         {/* Runtime public config - read by the browser before the app bundle.
@@ -127,7 +129,7 @@ function RootDocument({
       </head>
       {/* Column flex so the footer sits at the viewport bottom even on short
           pages (account, games) instead of floating mid-screen. */}
-      <body className="flex min-h-screen flex-col bg-(--ab-base) antialiased">
+      <body className="flex min-h-screen flex-col bg-(--ab-base) pb-[calc(4.25rem+env(safe-area-inset-bottom))] antialiased md:pb-0">
         {children}
         <Scripts />
       </body>

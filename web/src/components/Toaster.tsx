@@ -55,7 +55,7 @@ export default function Toaster() {
   return (
     <div
       aria-live="polite"
-      className="fixed bottom-6 left-1/2 z-[100] flex w-full max-w-sm -translate-x-1/2 flex-col items-center gap-2 px-4"
+      className="fixed bottom-[calc(var(--ab-bottom-height)+0.75rem)] md:bottom-6 left-1/2 z-[100] flex w-full max-w-sm -translate-x-1/2 flex-col items-center gap-2 px-4"
     >
       {toasts.map((t) => {
         const look = `w-fit max-w-full bg-hextech-black/95 px-4 py-2.5 text-sm font-semibold shadow-lg outline -outline-offset-1 backdrop-blur ${

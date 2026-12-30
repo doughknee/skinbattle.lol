@@ -12,16 +12,91 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   CHAMPIONS,
+  DAILY_ARCADE,
+  MOBILE_GROUPS,
+  PRIMARY_NAV,
+  activeDoor,
   SITE_SECTIONS,
   SKIN_CATALOG,
   allSitePages,
   indexablePaths,
 } from './siteMap'
 
-describe('the three doors', () => {
-  // ROUTES.md: "Three doors, three verbs - Battle (do), Skins (find),
-  // Rankings (see)". If this list changes, ROUTES.md changes in the same PR -
-  // that is the whole point of the registry being the single source of truth.
+describe('primary navigation', () => {
+  it('keeps Battle direct and makes Daily Games a picker', () => {
+    expect(PRIMARY_NAV.map(({ label, to }) => [label, to])).toEqual([
+      ['Battle', '/battle'],
+      ['Daily Games', null],
+      ['Rankings', '/rankings/all'],
+      ['Champions', '/champions'],
+    ])
+    const [battle, daily, rankings, champions] = PRIMARY_NAV
+    expect(battle.items).toHaveLength(0)
+    expect(daily.items).toEqual(DAILY_ARCADE)
+    expect(DAILY_ARCADE.map((page) => page.to)).toEqual([
+      '/battle/tier-drop',
+      '/battle/splashdle',
+      '/battle/chroma-vision',
+      '/battle/price-point',
+      '/battle/leaderboards',
+    ])
+    expect(rankings.items.map((page) => page.to)).toEqual([
+      '/rankings/all',
+      '/rankings/drought',
+      '/battle/leaderboards',
+      '/methodology',
+    ])
+    expect(champions.items.map((page) => page.to)).toEqual([
+      '/champions',
+      '/skins',
+    ])
+  })
+
+  it.each<[string, string | undefined]>([
+    ['/battle', 'battle'],
+    ['/battle/', 'battle'],
+    ['/battle/tier-drop/browse/', 'daily'],
+    ['/battle/splashdle/', 'daily'],
+    ['/battle/chroma-vision/', 'daily'],
+    ['/battle/price-point/', 'daily'],
+    ['/battle/leaderboards/', 'rankings'],
+    ['/methodology/', 'rankings'],
+    ['/rankings/all/', 'rankings'],
+    ['/champions/', 'champions'],
+    ['/skins/', 'champions'],
+    ['/battle/tier-drop', 'daily'],
+    ['/battle/tier-drop/browse', 'daily'],
+    ['/battle/splashdle', 'daily'],
+    ['/battle/chroma-vision', 'daily'],
+    ['/battle/price-point', 'daily'],
+    ['/battle/leaderboards', 'rankings'],
+    ['/methodology', 'rankings'],
+    ['/rankings/all', 'rankings'],
+    ['/rankings/drought', 'rankings'],
+    ['/champions', 'champions'],
+    ['/champions/ahri', 'champions'],
+    ['/skins', 'champions'],
+    ['/skins/spirit-blossom-ahri', 'champions'],
+    ['/battle/unknown', undefined],
+    ['/profile', undefined],
+    ['/', undefined],
+  ])('assigns %s to the correct door', (pathname, expected) => {
+    expect(activeDoor(pathname)).toBe(expected)
+  })
+
+  it('offers every page once in mobile discovery, with Home on the logo', () => {
+    const paths = MOBILE_GROUPS.flatMap((group) =>
+      group.pages.map((page) => page.to),
+    )
+    expect(['/', ...paths].sort()).toEqual(
+      allSitePages()
+        .map((page) => page.to)
+        .sort(),
+    )
+  })
+})
+
+describe('the landing pages used by search and the 404 page', () => {
   it('is exactly Battle, Skins, Rankings', () => {
     expect(SITE_SECTIONS.map((s) => s.label)).toEqual([
       'Battle',
@@ -30,8 +105,7 @@ describe('the three doors', () => {
     ])
   })
 
-  it('keeps the profile/Mirror out of the navbar', () => {
-    // It lives behind the account button, not in the nav.
+  it('keeps the profile/Mirror out of the landing pages', () => {
     expect(SITE_SECTIONS.map((s) => s.to)).not.toContain('/profile')
   })
 

@@ -45,6 +45,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons'
 import { usePostHog } from 'posthog-js/react'
 import ErrorState from '~/components/ErrorState'
+import GameBreadcrumb from '~/components/games/GameBreadcrumb'
 import TodayStrip from '~/components/games/TodayStrip'
 import { toast } from '~/components/Toaster'
 import { openLightbox } from '~/components/Lightbox'
@@ -308,7 +309,7 @@ function TierListPage() {
   const { set } = Route.useSearch()
   if (data.kind === 'shared') return <SharedTierList shared={data.shared} />
   // `?set=<boardId>` → play that board; no param → the menu. Driving mode from
-  // the URL is what makes the navbar "Tier List" link return here from a board.
+  // the URL is what makes the Tier Drop pill return here from a board.
   if (set) {
     return (
       <Builder
@@ -320,35 +321,6 @@ function TierListPage() {
     )
   }
   return <TierListLanding state={data.state} hub={data.hub} />
-}
-
-// Battle › Tier List › [set] — the last crumb links back to the menu, so the
-// path out of a board is always one click (and matches the navbar link).
-function TierBreadcrumb({ current }: { current?: string }) {
-  return (
-    <nav className="mb-5 flex items-center gap-2 text-xs font-semibold text-grey1">
-      <Link to="/battle" className="transition-colors hover:text-gold1">
-        Battle
-      </Link>
-      <span className="text-icon/40">/</span>
-      {current ? (
-        <Link
-          to="/battle/tier-drop"
-          className="transition-colors hover:text-gold1"
-        >
-          Tier Drop
-        </Link>
-      ) : (
-        <span className="text-gold2">Tier Drop</span>
-      )}
-      {current && (
-        <>
-          <span className="text-icon/40">/</span>
-          <span className="truncate text-gold2">{current}</span>
-        </>
-      )}
-    </nav>
-  )
 }
 
 // ─── landing ─────────────────────────────────────────────────────────────────
@@ -380,7 +352,7 @@ const allScopes = (s: TierScopeCatalog): ReelItem[] => [
 
 // The page opens on this menu — today's set, make-your-own, or a random spin —
 // rather than dropping you straight into a board. Choosing one navigates to
-// `?set=<boardId>`, so the URL (and the navbar/breadcrumb) reflect the board.
+// `?set=<boardId>`, so the URL reflects the board.
 function TierListLanding({
   state,
   hub,
@@ -467,7 +439,7 @@ function TierListLanding({
 
   return (
     <div className="container mx-auto max-w-3xl px-6 pt-28 pb-16">
-      <TierBreadcrumb />
+      <GameBreadcrumb label="Tier Drop" />
       <header className="animate-fade-up mb-8">
         <p className="mb-2 text-sm font-semibold uppercase tracking-[0.3em] text-gold2">
           <FontAwesomeIcon icon={faLayerGroup} className="mr-2 h-3.5" />
@@ -1068,8 +1040,8 @@ function Builder({
   return (
     <>
       <div className="container mx-auto max-w-4xl px-4 pt-28 pb-16 md:px-6">
-        {banner}
-      {!banner && <TierBreadcrumb current={board.title.replace(/^Rank /, '')} />}
+      <GameBreadcrumb label="Tier Drop" />
+      {banner}
       <header className="animate-fade-up mb-6">
         <div className="mb-2 flex items-center justify-between gap-3">
           <p className="text-sm font-semibold uppercase tracking-[0.3em] text-gold2">
@@ -1965,6 +1937,7 @@ function RevealView({
 }) {
   return (
     <div className="container mx-auto max-w-3xl px-4 pt-28 pb-16 md:px-6">
+      <GameBreadcrumb label="Tier Drop" />
       <header className="animate-fade-up mb-6 text-center">
         <p className="mb-2 text-sm font-semibold uppercase tracking-[0.3em] text-gold2">
           <FontAwesomeIcon icon={faShareNodes} className="mr-2 h-3.5" />

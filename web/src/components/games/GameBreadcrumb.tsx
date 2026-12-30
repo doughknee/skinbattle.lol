@@ -1,15 +1,43 @@
+import { useEffect, useRef } from 'react'
 import { Link } from '@tanstack/react-router'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { DAILY_ARCADE } from '~/lib/siteMap'
 
-// Battle › [game]. Matches the Tier List page's breadcrumb so every game page
-// reads the same.
 export default function GameBreadcrumb({ label }: { label: string }) {
+  const strip = useRef<HTMLElement>(null)
+
+  // Reveal the current pill on narrow screens without scrolling the page.
+  useEffect(() => {
+    const row = strip.current
+    const current = row?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (row && current) {
+      row.scrollLeft =
+        current.offsetLeft - (row.clientWidth - current.offsetWidth) / 2
+    }
+  }, [label])
+
   return (
-    <nav className="mb-5 flex items-center gap-2 text-xs font-semibold text-grey1">
-      <Link to="/battle" className="transition-colors hover:text-gold1">
-        Battle
-      </Link>
-      <span className="text-icon/40">/</span>
-      <span className="text-gold2">{label}</span>
+    <nav
+      ref={strip}
+      aria-label="Daily Arcade"
+      className="no-scrollbar relative mb-5 flex w-full min-w-0 gap-1 overflow-x-auto overscroll-x-contain rounded-full border border-(--ab-line) bg-(--ab-base) p-1 font-sans [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    >
+      {DAILY_ARCADE.map((page) => (
+        <Link
+          key={page.to}
+          to={page.to}
+          activeOptions={{ exact: true, includeSearch: false }}
+          aria-current={page.label === label ? 'page' : undefined}
+          className={`flex min-h-11 md:min-h-9 grow shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 text-xs font-bold transition-colors focus-visible:outline-offset-[-3px]! ${
+            page.label === label
+              ? 'bg-(--ab-gold) text-(--ab-base) focus-visible:outline-black!'
+              : 'text-[#d2d8e4] hover:bg-white/5 hover:text-(--ab-gold)'
+          }`}
+        >
+          <FontAwesomeIcon icon={page.icon} className="h-3.5!" />
+          {page.label}
+        </Link>
+      ))}
     </nav>
   )
 }
