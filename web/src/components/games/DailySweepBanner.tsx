@@ -4,7 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faArrowRight, faCheck, faCopy, faTrophy } from '@fortawesome/free-solid-svg-icons'
 import { toast } from '~/components/Toaster'
 import { guestRestoreToken } from '~/lib/games/client'
-import { msToNextReset } from '~/lib/games/dailyTz'
+import { msToNextReset, puzzleDay } from '~/lib/games/dailyTz'
 import { fetchDailyHub } from '~/lib/games/serverFns'
 import type { DailySweepGameId, DailySweepItem, DailySweepState } from '~/lib/games/types'
 import { usePostHog } from '~/lib/posthog'
@@ -44,29 +44,71 @@ export function notifyDailyCompleted(id: DailySweepGameId) {
   }
 }
 
+export function rolloverSweepIfStale(
+  sweep: DailySweepState | null,
+  currentDay: string,
+): DailySweepState | null {
+  if (!sweep || sweep.date >= currentDay) return sweep
+  return {
+    date: currentDay,
+    completed: 0,
+    total: 4,
+    allDone: false,
+    items: sweep.items.map((item) => ({ ...item, done: false, won: false, summary: 'Open' })),
+  }
+}
+
 export function useDailySweep(initial?: DailySweepState | null) {
   const [sweep, setSweep] = useState(initial ?? null)
   useEffect(() => {
-    setSweep(initial ?? null)
+    let reset: number
+    let retry: number | undefined
     let request = 0
-    const refresh = async () => {
+    const sync = async (canRetry: boolean) => {
       const current = ++request
       try {
         const hub = await fetchDailyHub({ data: { restoreToken: guestRestoreToken() } })
-        if (current === request) setSweep(hub.dailySweep)
+        if (current !== request) return
+        // Never put yesterday's trophy back while the server clock catches up.
+        if (hub.dailySweep.date >= puzzleDay()) {
+          setSweep(hub.dailySweep)
+          return
+        }
       } catch {
-        // Keep the last confirmed result. Returning to the tab retries the read.
+        // Keep the current day's local state if the phone is still reconnecting.
+      }
+      if (canRetry && current === request) {
+        retry = window.setTimeout(() => void sync(false), 1500)
       }
     }
-    if (!initial) void refresh()
+    function scheduleReset() {
+      window.clearTimeout(reset)
+      reset = window.setTimeout(refresh, msToNextReset(Date.now()))
+    }
+    function refresh() {
+      const today = puzzleDay()
+      setSweep((previous) => rolloverSweepIfStale(previous, today))
+      window.clearTimeout(retry)
+      scheduleReset()
+      void sync(true)
+    }
+    function onVisibilityChange() {
+      if (document.visibilityState === 'visible') refresh()
+    }
+    const today = puzzleDay()
+    setSweep(rolloverSweepIfStale(initial ?? null, today))
+    scheduleReset()
+    if (!initial || initial.date < today) void sync(true)
     window.addEventListener(refreshEvent, refresh)
     window.addEventListener('focus', refresh)
-    const reset = window.setTimeout(refresh, msToNextReset(Date.now()) + 1000)
+    document.addEventListener('visibilitychange', onVisibilityChange)
     return () => {
       request++
       window.clearTimeout(reset)
+      window.clearTimeout(retry)
       window.removeEventListener(refreshEvent, refresh)
       window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   }, [initial])
   return sweep

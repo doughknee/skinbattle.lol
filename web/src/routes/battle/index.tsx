@@ -246,6 +246,7 @@ function BattlePage() {
   const [poolRequestKey, setPoolRequestKey] = useState(0)
   // The arena restores scopeBattles from its pre-vote snapshot on undo.
   const scopePicks = stats.scopeBattles ?? stats.total
+  const takeSize = scope ? Math.min(3, scope.total) : 3
   const unlocked = scopePicks >= 5
   const [takeOpen, setTakeOpen] = useState(false)
   const [take, setTake] = useState<PersonalTakeState | null>(null)
@@ -274,8 +275,8 @@ function BattlePage() {
       // The ref still prevents a repeat reveal after an undo.
     }
     setTakeOpen(true)
-    toast('Your Top 3 is ready! Tap My Top 3 to compare.', 'success')
-  }, [scopePicks, scope?.slug])
+    toast(`Your Top ${takeSize} is ready! Tap My Top ${takeSize} to compare.`, 'success')
+  }, [scopePicks, scope?.slug, takeSize])
 
   useEffect(() => {
     if (!takeOpen || !unlocked) {
@@ -293,12 +294,12 @@ function BattlePage() {
       .catch(() => {
         if (!current) return
         setTakeOpen(false)
-        toast('Could not load your picks. Tap My Top 3 to retry.', 'error')
+        toast(`Could not load your picks. Tap My Top ${takeSize} to retry.`, 'error')
       })
     return () => {
       current = false
     }
-  }, [takeOpen, unlocked, scopePicks, scope?.slug])
+  }, [takeOpen, unlocked, scopePicks, scope?.slug, takeSize])
 
   useEffect(() => {
     if (!take || !takeOpen || !scrollRequested.current) return
@@ -396,7 +397,7 @@ function BattlePage() {
   }) => {
     setStreak(streak)
     if ((result.stats.scopeBattles ?? result.stats.total) === 10) {
-      toast('10 duels in! Your Top 3 updated', 'info')
+      toast(`10 duels in! Your Top ${takeSize} updated`, 'info')
     }
     void refreshStandings()
     sessionPicks.current++
@@ -456,7 +457,7 @@ function BattlePage() {
         <div
           ref={stripRef}
           role="group"
-          aria-label={`${scope?.championName ?? 'Global'} top three`}
+          aria-label={`${scope?.championName ?? 'Global'} top ${takeSize}`}
           className="col-start-1 row-start-1 grid w-[clamp(184px,52vw,238px)] min-w-0 grid-cols-3 items-center gap-2 min-[761px]:w-[198px] min-[981px]:w-[252px] min-[981px]:gap-4 min-[1161px]:w-[min(50vw,760px)]"
         >
           {standings.map((row) => (
@@ -500,7 +501,7 @@ function BattlePage() {
               onClick={toggleTake}
               className={`${control} rounded-full border border-(--ab-gold) bg-[#080f1c] px-3 text-(--ab-gold) shadow-glow-sm hover:bg-(--ab-gold) hover:text-(--ab-base)!`}
             >
-              My Top 3
+              My Top {takeSize}
             </button>
           )}
           <button
@@ -545,7 +546,7 @@ function BattlePage() {
             {[0, 1, 2, 3, 4].map((i) => <i key={i} data-filled={i < scopePicks} />)}
           </span>
           <span>
-            <b className="text-(--ab-gold) tabular-nums">{scopePicks} / 5</b> picks to reveal your {scope?.championName} Top 3 vs Community
+            <b className="text-(--ab-gold) tabular-nums">{scopePicks} / 5</b> picks to reveal your {scope?.championName} Top {takeSize} vs Community
           </span>
         </div>
       )}
@@ -566,7 +567,7 @@ function BattlePage() {
           )}
         </AnimatePresence>
         {unlocked && takeOpen && !take && (
-          <p role="status" className="py-4 text-center text-sm text-(--ab-dim)">Loading your Top 3…</p>
+          <p role="status" className="py-4 text-center text-sm text-(--ab-dim)">Loading your Top {takeSize}…</p>
         )}
       </div>
 

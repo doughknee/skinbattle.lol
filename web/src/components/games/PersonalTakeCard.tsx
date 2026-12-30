@@ -111,11 +111,16 @@ export function PersonalTakeCard({ state, onKeepVoting, compact }: PersonalTakeC
   }, [copiedText])
 
   if (!yourTop3.length) return null
-  const locked = top3Overlap === 3
+  const size = yourTop3.length
+  const exactLock = state.exactMatches === size
+  let badge = `${top3Overlap}/${size} match with community`
+  if (exactLock) badge = `${size}/${size} Consensus Lock`
+  else if (state.poolSize < 3) badge = 'Flipped #1'
+  else if (top3Overlap === size) badge = `${size}/${size} Same Top ${size}`
 
   async function copyForReddit() {
     if (!(await copyText(shareText))) {
-      toast('Could not copy your Top 3. Try Share.', 'error')
+      toast(`Could not copy your Top ${size}. Try Share.`, 'error')
       return
     }
     setCopiedText(shareText)
@@ -159,10 +164,9 @@ export function PersonalTakeCard({ state, onKeepVoting, compact }: PersonalTakeC
           </div>
           {communityTop3.length > 0 && (
             <span
-              className={`ab-cut-sm ab-tier-badge px-3 py-2 text-sm font-bold ${locked ? 'text-(--ab-live)' : 'text-(--ab-gold)'}`}
+              className={`ab-cut-sm ab-tier-badge px-3 py-2 text-sm font-bold ${exactLock ? 'text-(--ab-live)' : 'text-(--ab-gold)'}`}
             >
-              {top3Overlap}/{yourTop3.length}{' '}
-              {locked ? 'Consensus Lock' : 'match with community'}
+              {badge}
             </span>
           )}
         </header>

@@ -5,7 +5,7 @@ import {
   type ReactNode,
 } from 'react'
 import { Link } from '@tanstack/react-router'
-import { DailySweepBanner } from './DailySweepBanner'
+import { DailySweepBanner, useDailySweep } from './DailySweepBanner'
 import { AnimatedNumber } from './AnimatedNumber'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
@@ -20,7 +20,7 @@ import {
   faPalette,
 } from '@fortawesome/free-solid-svg-icons'
 import { msToNextReset } from '~/lib/games/dailyTz'
-import type { DailyHubState, HubGame } from '~/lib/games/types'
+import type { DailyHubState, DailySweepItem, HubGame } from '~/lib/games/types'
 
 // The "more ways to play" strip that lives at the bottom of every game page -
 // the old games hub, compacted into a mode switcher. Head-to-Head (endless)
@@ -373,21 +373,23 @@ function DailyCard({
   game,
   index,
   current,
+  newDayItem,
 }: {
   game: HubGame
   index: number
   current: boolean
+  newDayItem?: DailySweepItem
 }) {
   const card = GAME_CARDS[game.id]
-  const done = game.status === 'won' || game.status === 'lost'
-  const won = game.status === 'won'
+  const done = newDayItem?.done ?? (game.status === 'won' || game.status === 'lost')
+  const won = newDayItem?.won ?? (game.status === 'won')
   const tone: Tone = current
     ? 'current'
-    : game.status === 'not_started'
-      ? 'fresh'
-      : game.status === 'in_progress'
+    : done
+      ? 'done'
+      : !newDayItem && game.status === 'in_progress'
         ? 'active'
-        : 'done'
+        : 'fresh'
   // Unmistakable "you finished today's" mark - gold for a win, muted for a
   // loss (still done, just not a win). Hidden on the "you're here" card.
   const badge =
@@ -412,6 +414,10 @@ function DailyCard({
       right={
         current ? (
           <HereChip />
+        ) : newDayItem ? (
+          <span className="text-sm font-bold text-gold1">
+            {done ? newDayItem.summary : "Play today's"}
+          </span>
         ) : (
           <>
             <StreakHook game={game} />
@@ -471,21 +477,26 @@ export default function TodayStrip({
   hub: DailyHubState
   current?: ModeId
 }) {
-  const { completed: done, total, items } = hub.dailySweep
+  const sweep = useDailySweep(hub.dailySweep) ?? hub.dailySweep
+  const { completed: done, total, items } = sweep
   const tierDone = items.some((item) => item.id === 'tier-drop' && item.done)
+  // After midnight the loader's per-game guesses and streaks belong to yesterday.
+  const newDayItem = (game: HubGame) =>
+    sweep.date > hub.date ? items.find((item) => item.id === game.id) : undefined
   // Active dailies first (resume what you started, then fresh ones); finished
   // ones fall to the bottom. Array.sort is stable, so each group keeps order.
-  const rank = (s: HubGame['status']) =>
-    s === 'in_progress' ? 0 : s === 'not_started' ? 1 : 2
-  const orderedGames = [...hub.games].sort(
-    (a, b) => rank(a.status) - rank(b.status),
-  )
+  const rank = (game: HubGame) => {
+    const item = newDayItem(game)
+    if (item) return item.done ? 2 : 1
+    return game.status === 'in_progress' ? 0 : game.status === 'not_started' ? 1 : 2
+  }
+  const orderedGames = [...hub.games].sort((a, b) => rank(a) - rank(b))
 
   return (
     <section className="mt-16">
-      {hub.dailySweep.allDone && (
+      {sweep.allDone && (
         <div className="mb-6">
-          <DailySweepBanner sweep={hub.dailySweep} variant="compact" />
+          <DailySweepBanner sweep={sweep} variant="compact" />
         </div>
       )}
       <h2 className="mb-6 font-serif text-2xl font-bold text-gold2">
@@ -514,7 +525,7 @@ export default function TodayStrip({
       </div>
       <div className="stagger mb-8 flex flex-col gap-3">
         {orderedGames.map((g, i) => (
-          <DailyCard key={g.id} game={g} index={i} current={current === g.id} />
+          <DailyCard key={g.id} game={g} index={i} current={current === g.id} newDayItem={newDayItem(g)} />
         ))}
         <TierListCard index={orderedGames.length} current={current === 'tier-list'} done={tierDone} />
       </div>

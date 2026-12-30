@@ -55,7 +55,7 @@ export async function personalTakeState(
     ? db
         .prepare(
           `
-        SELECT champion_name FROM catalog_skins c
+        SELECT champion_name, COUNT(*) AS poolSize FROM catalog_skins c
         WHERE LOWER(c.champion_id) = LOWER(?) AND c.num != 0
         GROUP BY c.champion_id HAVING COUNT(*) >= 2
       `,
@@ -64,6 +64,10 @@ export async function personalTakeState(
     : undefined
   const championSlug = wardrobe ? slug : null
   const championName = wardrobe ? String(wardrobe.champion_name) : null
+  const poolSize = Number(
+    wardrobe?.poolSize ??
+      db.prepare('SELECT COUNT(*) AS poolSize FROM catalog_skins WHERE num != 0').get()!.poolSize,
+  )
 
   // Rank the whole field before slicing either podium. A personal pick can
   // have no community rating, so keep it even when the rank join misses.
@@ -114,13 +118,17 @@ export async function personalTakeState(
   }
   yourTop3.sort((a, b) => a.yourRank - b.yourRank)
   communityTop3.sort((a, b) => a.communityRank - b.communityRank)
-  const top3Overlap = yourTop3.filter(
-    (s) => s.communityRank !== null && s.communityRank <= 3,
-  ).length
+  const exactMatches = yourTop3.filter((s) => s.rankDiff === 0).length
+  // With only two skins, inclusion is automatic. Compare positions instead.
+  const top3Overlap = poolSize < 3
+    ? exactMatches
+    : yourTop3.filter((s) => s.communityRank !== null && s.communityRank <= 3).length
   let hotTake: PersonalTakeState['hotTake'] = null
   let largestGap = 1
   for (const { skinName, yourRank, communityRank, rankDiff } of yourTop3) {
-    if (communityRank !== null && rankDiff !== null && Math.abs(rankDiff) > largestGap) {
+    if (communityRank === null || rankDiff === null) continue
+    const flippedLeader = poolSize < 3 && yourRank === 1 && rankDiff !== 0
+    if (flippedLeader || Math.abs(rankDiff) > largestGap) {
       largestGap = Math.abs(rankDiff)
       hotTake = { skinName, yourRank, communityRank }
     }
@@ -128,10 +136,12 @@ export async function personalTakeState(
   return {
     championSlug,
     championName,
+    poolSize,
     picksInScope: countPicks(db, userId, championSlug),
     yourTop3,
     communityTop3,
     top3Overlap,
+    exactMatches,
     hotTake,
   }
 }

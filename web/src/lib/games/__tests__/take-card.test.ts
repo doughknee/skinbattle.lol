@@ -58,6 +58,8 @@ describe('personalTakeState', () => {
       championSlug: 'akali',
       championName: 'Akali',
       picksInScope: 7,
+      poolSize: 6,
+      exactMatches: 1,
       top3Overlap: 1,
       yourTop3: [
         { skinId: '6', splashUrl: '/6.jpg', yourRank: 1, communityRank: 6, rankDiff: 5 },
@@ -88,6 +90,7 @@ Vote yours: https://skinbattle.lol/battle?champion=akali`)
       championSlug: null,
       championName: null,
       picksInScope: 10,
+      poolSize: 8,
       top3Overlap: 2,
       hotTake: { skinName: 'K/DA ALL OUT Akali', yourRank: 2, communityRank: 7 },
     })
@@ -104,23 +107,56 @@ Vote yours: https://skinbattle.lol/battle`)
     expect(text).not.toContain('—')
   })
 
+  it('reports a flipped winner as a disagreement in a two-skin wardrobe', async () => {
+    db.exec(`
+      UPDATE skin_ratings SET battles = 1 WHERE skin_id = '8';
+      UPDATE user_skin_ratings SET battles = 1, rating = 1600 WHERE skin_id = '8';
+    `)
+    const take = await personalTakeState(token, 'lux')
+    expect(take).toMatchObject({
+      poolSize: 2,
+      exactMatches: 0,
+      top3Overlap: 0,
+      hotTake: { skinName: 'Star Guardian Lux', yourRank: 1, communityRank: 2 },
+    })
+    const text = buildTakeShareText(take)
+    expect(text).toContain('My Lux Top 2 on SkinBattle')
+    expect(text).toContain('Community #1: Cosmic Lux · Flipped #1')
+    expect(text).not.toContain('Overlap')
+  })
+
+  it('recognizes an exact match in a two-skin wardrobe', async () => {
+    db.exec(`
+      UPDATE skin_ratings SET battles = 1 WHERE skin_id = '8';
+      UPDATE user_skin_ratings SET battles = 1 WHERE skin_id = '8';
+    `)
+    const take = await personalTakeState(token, 'lux')
+    expect(take).toMatchObject({ poolSize: 2, exactMatches: 2, top3Overlap: 2, hotTake: null })
+    expect(buildTakeShareText(take)).toContain('Community #1: Cosmic Lux · Exact match')
+  })
+
   it('distinguishes consensus from the same three skins in reverse order', async () => {
     db.exec(`
       UPDATE user_skin_ratings SET rating = 1800 WHERE skin_id = '1';
       INSERT INTO user_skin_ratings VALUES ('me','3',1700,1);
       UPDATE user_skin_ratings SET rating = 1750 WHERE skin_id = '2';
     `)
-    expect(await personalTakeState(token, 'akali')).toMatchObject({
+    const exact = await personalTakeState(token, 'akali')
+    expect(exact).toMatchObject({
       top3Overlap: 3,
+      exactMatches: 3,
       hotTake: null,
     })
+    expect(buildTakeShareText(exact)).toContain('Overlap: 3/3 (exact order)')
     db.exec(`
       UPDATE user_skin_ratings SET rating = 1900 WHERE skin_id = '3';
       UPDATE user_skin_ratings SET rating = 1650 WHERE skin_id = '1';
     `)
     const take = await personalTakeState(token, 'akali')
+    expect(take).toMatchObject({ top3Overlap: 3, exactMatches: 1 })
     expect(take.yourTop3[2].rankDiff).toBe(-2)
     expect(take.hotTake).toMatchObject({ yourRank: 1, communityRank: 3 })
+    expect(buildTakeShareText(take)).toContain('Overlap: 3/3\n')
   })
 
   it('keeps unrated picks without inventing ranks or a disagreement', async () => {

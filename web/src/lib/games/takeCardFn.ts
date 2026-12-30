@@ -26,9 +26,11 @@ export interface PersonalTakeState {
   championSlug: string | null
   championName: string | null
   picksInScope: number
+  poolSize: number
   yourTop3: PersonalTakeSkin[]
   communityTop3: CommunityTakeSkin[]
   top3Overlap: number
+  exactMatches: number
   hotTake: PersonalTakeHotTake | null
 }
 
@@ -41,13 +43,17 @@ export function buildTakeShareText(state: PersonalTakeState): string {
   const size = yourTop3.length
   if (!size) return `Vote yours: ${takeBattleUrl(state)}`
   const leader = communityTop3[0]
+  const comparison =
+    state.poolSize < 3
+      ? state.exactMatches === size ? 'Exact match' : 'Flipped #1'
+      : `Overlap: ${top3Overlap}/${size}${state.exactMatches === 3 ? ' (exact order)' : ''}`
   return [
     `My ${championName ?? 'League Skin'} Top ${size} on SkinBattle (after ${picksInScope} ${picksInScope === 1 ? 'duel' : 'duels'}):`,
     ...yourTop3.map(
       ({ skinName, yourRank, communityRank }) =>
         `${yourRank}. ${skinName} (Community ${communityRank === null ? 'unranked' : '#' + communityRank})`,
     ),
-    ...(leader ? [`Community #1: ${leader.skinName} · Overlap: ${top3Overlap}/${size}`] : []),
+    ...(leader ? [`Community #1: ${leader.skinName} · ${comparison}`] : []),
     `Vote yours: ${takeBattleUrl(state)}`,
   ].join('\n')
 }

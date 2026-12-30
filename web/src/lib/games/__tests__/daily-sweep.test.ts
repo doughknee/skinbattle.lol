@@ -4,7 +4,9 @@ import {
   buildDailySweepShareText,
   completedDailyIds,
   nextUnplayedDaily,
+  rolloverSweepIfStale,
 } from '~/components/games/DailySweepBanner'
+import { puzzleDay } from '../dailyTz'
 import { factsFor, priceCheckIds } from '../server/facts'
 import { dailyHub } from '../server/splashdle'
 import { tierDropDailyStatus } from '../server/tierlist'
@@ -57,6 +59,31 @@ function rank(payload = board, user = 'u1', day = date) {
 }
 
 describe('Daily Sweep', () => {
+  it('keeps the current sweep until Central midnight and clears all four results on wake', async () => {
+    puzzle('splashdle', 'won', [{}])
+    puzzle('chroma-vision', 'lost', Array(6).fill({}))
+    puzzle('price-check', 'lost', [])
+    rank()
+    const { dailySweep } = await dailyHub('player')
+    expect(dailySweep.allDone).toBe(true)
+    const before = puzzleDay(new Date('2026-12-31T05:59:59.999Z'))
+    const after = puzzleDay(new Date('2026-12-31T06:00:00Z'))
+    expect(rolloverSweepIfStale(dailySweep, before)).toBe(dailySweep)
+    const rolled = rolloverSweepIfStale(dailySweep, after)
+    expect(rolled).toEqual({
+      date: '2026-12-31',
+      completed: 0,
+      total: 4,
+      allDone: false,
+      items: dailySweep.items.map(({ id, label, to }) => ({
+        id, label, to, done: false, won: false, summary: 'Open',
+      })),
+    })
+    expect(dailySweep.completed).toBe(4)
+    expect(rolloverSweepIfStale(rolled, before)).toBe(rolled)
+    expect(rolloverSweepIfStale(null, after)).toBeNull()
+  })
+
   it('starts at 0/4 without picking a board or changing the three-game hub', async () => {
     db.exec('DELETE FROM daily_puzzles; PRAGMA query_only = ON')
     const { dailySweep, games } = await dailyHub()
