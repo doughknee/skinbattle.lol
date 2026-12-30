@@ -75,7 +75,7 @@ export const Route = createRootRoute({
       { rel: 'preconnect', href: 'https://raw.communitydragon.org' },
       {
         rel: 'stylesheet',
-        href: 'https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap',
+        href: 'https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap',
       },
       { rel: 'stylesheet', href: globalCss },
     ],

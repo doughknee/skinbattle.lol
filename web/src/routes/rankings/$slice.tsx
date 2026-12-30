@@ -626,7 +626,7 @@ function RankingSlicePage() {
             })}
           </ol>
         </nav>
-        <RankingHeading>{state.title}</RankingHeading>
+        <RankingHeading>{state.title.replace(/\bskins\b/, 'Skins')}</RankingHeading>
       </header>
 
       <div className="relative z-30 mb-4 md:mb-6">

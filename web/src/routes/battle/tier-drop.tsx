@@ -279,7 +279,7 @@ function DraggableTile({
         draggable={false}
         className="pointer-events-none h-full w-full object-cover transition duration-300 group-hover:scale-105"
       />
-      <span className="pointer-events-none absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-hextech-black/95 to-transparent px-1 pb-0.5 pt-3 text-[10px] font-bold leading-tight text-gold1">
+      <span className="pointer-events-none absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-hextech-black/95 to-transparent px-1 pb-0.5 pt-3 text-[11px] font-bold leading-tight text-gold1">
         {skin.name}
       </span>
       {/* Border overlay — painted above the splash so a hover zoom can't clip it. */}
@@ -296,7 +296,7 @@ function DraggableTile({
           {compare.communityTier}
         </motion.span>
       ) : (
-        <span className="pointer-events-none absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-hextech-black/70 text-[10px] text-gold2 opacity-0 transition duration-150 group-hover:opacity-100">
+        <span className="pointer-events-none absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-hextech-black/70 text-[11px] text-gold2 opacity-0 transition duration-150 group-hover:opacity-100">
           <FontAwesomeIcon icon={faMagnifyingGlassPlus} />
         </span>
       )}
@@ -443,11 +443,9 @@ function TierListLanding({
       <header className="animate-fade-up mb-8">
         <p className="mb-2 text-sm font-semibold uppercase tracking-[0.3em] text-gold2">
           <FontAwesomeIcon icon={faLayerGroup} className="mr-2 h-3.5" />
-          Tier Drop
+          Daily · rank some skins
         </p>
-        <h1 className="font-serif text-4xl font-bold text-gold1 md:text-5xl">
-          Rank some skins.
-        </h1>
+        <h1 className="ab-page-title">Tier Drop</h1>
         <p className="mt-2 text-sm text-grey1">
           Sort a set S to D, then see how your taste stacks up against the community.
         </p>
@@ -493,7 +491,7 @@ function TierListLanding({
             {done && <FontAwesomeIcon icon={faCircleCheck} className="h-3.5" />}
             {done ? 'Completed' : "Today's set"}
           </p>
-          <p className="mt-1 font-serif text-3xl font-bold text-gold1">{dailyTitle}</p>
+          <p className="mt-1 font-serif text-2xl font-extrabold text-gold1">{dailyTitle}</p>
           <p className="mt-2 inline-flex items-center gap-2 text-sm font-bold text-gold1">
             {done ? 'View your ranking' : 'Rank it'}
             <FontAwesomeIcon
@@ -710,7 +708,7 @@ function RandomCase({
           key={landed ? 'landed' : 'spinning'}
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mb-6 px-4 text-center font-serif text-xl font-bold text-gold2"
+          className="mb-6 px-4 text-center font-serif text-lg font-extrabold text-gold2"
         >
           {landed ? `Your set: ${target.label}` : 'Choosing your set…'}
         </motion.p>
@@ -752,7 +750,7 @@ function RandomCase({
                       : ''
                 }`}
               >
-                <span className="text-[10px] font-semibold uppercase tracking-wide opacity-60">
+                <span className="text-[11px] font-semibold uppercase tracking-wide">
                   {AXIS_LABEL[item.axis]}
                 </span>
                 <span className="break-words font-serif text-sm font-bold leading-tight">
@@ -1071,7 +1069,7 @@ function Builder({
             </motion.button>
           </div>
         </div>
-        <h1 className="font-serif text-4xl font-bold text-gold1 md:text-5xl">
+        <h1 className="ab-page-title">
           {board.title}
         </h1>
         {locked ? (
@@ -1854,7 +1852,7 @@ function VerdictSummary({ rows }: { rows: TierResultRow[] }) {
       transition={{ type: 'spring', stiffness: 260, damping: 22 }}
       className="mb-6 bg-hextech-black/40 p-4 text-center outline outline-gold5/40 -outline-offset-1"
     >
-        <p className="font-serif text-xl font-bold text-gold1">
+        <p className="font-serif text-lg font-extrabold text-gold1">
           You agree with the community on{' '}
           <span className="tabular-nums text-gold2">
             <AnimatedNumber value={matched} />
@@ -1943,8 +1941,8 @@ function RevealView({
           <FontAwesomeIcon icon={faShareNodes} className="mr-2 h-3.5" />
           Shared tier list
         </p>
-        <h1 className="font-serif text-3xl font-bold text-gold1 md:text-4xl">
-          {name ? `${name}'s tier list` : 'A shared tier list'}
+        <h1 className="ab-page-title">
+          {name ? `${name}'s Tier List` : 'A Shared Tier List'}
         </h1>
         <p className="mt-2 text-sm text-grey1">
           {ranking[0]?.championName
@@ -2032,7 +2030,7 @@ function Choice({
     >
       {/* Radio dot — filled + checked when selected, empty ring when not. */}
       <span
-        className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px] ${
+        className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[11px] ${
           active
             ? 'bg-gold1 text-hextech-black'
             : 'text-transparent outline outline-icon/40 -outline-offset-1'
@@ -2253,7 +2251,7 @@ function TierBadge({ tier, label }: { tier: TierName; label: string }) {
       >
         {tier}
       </span>
-      <span className="mt-0.5 text-[10px] uppercase tracking-wide text-grey1">
+      <span className="mt-0.5 text-[11px] uppercase tracking-wide text-grey1">
         {label}
       </span>
     </div>

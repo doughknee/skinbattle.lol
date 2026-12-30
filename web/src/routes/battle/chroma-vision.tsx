@@ -179,7 +179,7 @@ function ChromaVisionPage() {
           Daily · hard mode · colors only
         </p>
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h1 className="font-serif text-4xl md:text-5xl font-bold text-gold1">
+          <h1 className="ab-page-title">
             Chroma Vision{' '}
             <span className="text-gold2">#{state.puzzleNumber}</span>
           </h1>

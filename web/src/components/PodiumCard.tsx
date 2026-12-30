@@ -11,7 +11,7 @@ const n = (v: number): string => v.toLocaleString('en-US')
 
 export function RankingHeading({ children }: { children: ReactNode }) {
   return (
-    <h1 className="flex items-center justify-center gap-2 text-center font-serif text-lg leading-tight font-extrabold tracking-[0.12em] text-balance text-(--ab-gold) uppercase before:h-px before:flex-1 before:bg-linear-to-l before:from-(--ab-line) before:to-transparent after:h-px after:flex-1 after:bg-linear-to-r after:from-(--ab-line) after:to-transparent md:gap-4 md:text-2xl">
+    <h1 className="flex items-center justify-center gap-2 text-center font-serif text-2xl leading-tight font-extrabold tracking-tight text-balance text-(--ab-gold) before:h-px before:flex-1 before:bg-linear-to-l before:from-(--ab-line) before:to-transparent after:h-px after:flex-1 after:bg-linear-to-r after:from-(--ab-line) after:to-transparent md:gap-4 md:text-4xl">
       <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
     </h1>
   )
@@ -71,7 +71,7 @@ export function VisualPodium({
       : 'mx-auto max-w-3xl grid-cols-1'
 
   return (
-    <div className={`relative isolate grid items-end gap-2 min-[761px]:gap-2.5 before:pointer-events-none before:absolute before:-inset-x-[5%] before:-inset-y-12 before:-z-10 before:bg-[radial-gradient(ellipse_at_center,#c897473b,transparent_70%)] ${layout}`}>
+    <div className={`relative isolate grid items-end gap-2 min-[761px]:gap-2.5 ${layout}`}>
       {rows.slice(0, 3).map((row) => (
         <PodiumCard key={row.skinId} row={row} confidence={confidence}>
           {row.rank === 1 && vote}
@@ -92,43 +92,59 @@ export default function PodiumCard({
 }) {
   const first = row.rank === 1
   const frame = first
-    ? 'col-span-full h-[clamp(260px,55vw,310px)] border-2 border-[#f0d27a] shadow-[0_0_50px_rgba(228,172,52,0.14)] min-[761px]:col-span-1 min-[761px]:h-[clamp(360px,34vw,540px)]'
-    : `h-[clamp(175px,37vw,210px)] border min-[761px]:h-[clamp(290px,28vw,460px)] ${row.rank === 2 ? 'border-[rgba(192,208,225,0.46)]' : 'border-[#9b6545]'}`
+    ? 'col-span-full h-[clamp(260px,55vw,310px)] min-[761px]:col-span-1 min-[761px]:h-[clamp(360px,34vw,540px)]'
+    : 'h-[clamp(175px,37vw,210px)] min-[761px]:h-[clamp(290px,28vw,460px)]'
+  const rim = first
+    ? 'border-2 border-(--ab-gold)'
+    : row.rank === 2 ? 'border border-[#c0d0e175]' : 'border border-[#9b6545]'
+  const art = skinThumb(row.splashUrl, 960)
 
   return (
-    <div className={`ab-cut group relative isolate flex min-w-0 flex-col items-center justify-end overflow-hidden bg-[#0b1626] px-[4%] pb-4 text-center text-white transition-colors hover:border-(--ab-gold) min-[761px]:pb-[8%] ${frame}`}>
-      <img
-        src={skinThumb(row.splashUrl, 960)}
-        data-raw={row.splashUrl}
-        onError={fallbackToRaw}
-        alt=""
-        fetchPriority={first ? 'high' : 'auto'}
-        className="absolute inset-0 -z-20 size-full object-cover object-[50%_28%] saturate-[1.12] motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-105"
-      />
-      <div
-        className={`absolute inset-0 -z-10 ${first
-          ? 'bg-[linear-gradient(transparent_24%,rgba(7,10,18,0.94)_92%)]'
-          : 'bg-[linear-gradient(0deg,#040913,#050812b0_29%,transparent_68%)]'}`}
-      />
-      <div className="absolute inset-x-2.5 top-2.5 flex items-start justify-between gap-2 lg:inset-x-3.5 lg:top-3.5">
-        <span className={`flex shrink-0 items-center gap-1.5 bg-[#050a12]/80 px-2.5 py-1 font-serif text-lg font-extrabold tabular-nums ${first ? 'text-(--ab-gold)' : ''}`}>
-          {first && <FontAwesomeIcon icon={faCrown} />}
-          #{row.rank}
+    <div className={`relative min-w-0 ${frame}`}>
+      {first && (
+        <img
+          aria-hidden
+          alt=""
+          className="ab-aura absolute inset-0 -z-10 size-full object-cover"
+          src={art}
+          data-raw={row.splashUrl}
+          onError={fallbackToRaw}
+        />
+      )}
+      <div className={`ab-cut ab-art-card group relative isolate flex h-full flex-col items-center justify-end overflow-hidden bg-[#0b1626] px-[4%] pb-4 text-center text-white transition-colors hover:border-(--ab-gold) min-[761px]:pb-[8%] ${rim}`}>
+        <img
+          src={art}
+          data-raw={row.splashUrl}
+          onError={fallbackToRaw}
+          alt=""
+          fetchPriority={first ? 'high' : 'auto'}
+          className="absolute inset-0 -z-20 size-full object-cover object-[50%_28%] ab-card-art"
+        />
+        <div
+          className={`absolute inset-0 -z-10 ${first
+            ? 'bg-[linear-gradient(transparent_24%,rgba(7,10,18,0.94)_92%)]'
+            : 'bg-[linear-gradient(0deg,#040913,#050812b0_29%,transparent_68%)]'}`}
+        />
+        <div className="absolute inset-x-2.5 top-2.5 flex items-start justify-between gap-2 lg:inset-x-3.5 lg:top-3.5">
+          <span className={`flex shrink-0 items-center gap-1.5 bg-[#050a12]/80 px-2.5 py-1 font-serif text-lg font-extrabold tabular-nums ${first ? 'text-(--ab-gold)' : ''}`}>
+            {first && <FontAwesomeIcon icon={faCrown} />}
+            #{row.rank}
+          </span>
+          {first && confidence && <LeaderBadge confidence={confidence} />}
+        </div>
+        {/* Stretch the title's hit area over the art. The vote link sits above it. */}
+        <Link
+          to="/skins/$slug"
+          params={{ slug: row.slug }}
+          className={`text-shadow-hero inline-flex min-h-6 items-center max-w-full font-serif leading-[1.1] font-extrabold text-balance [overflow-wrap:anywhere] after:absolute after:inset-0 after:z-10 hover:text-(--ab-gold) focus-visible:after:inset-ring-2 focus-visible:after:inset-ring-white lg:text-2xl ${first ? 'text-2xl' : 'text-sm min-[761px]:text-lg'}`}
+        >
+          {row.name}
+        </Link>
+        <span className="text-shadow-hero mt-1 text-sm font-bold text-(--ab-gold) tabular-nums md:text-base">
+          {n(row.rating)} Elo
         </span>
-        {first && confidence && <LeaderBadge confidence={confidence} />}
+        {children}
       </div>
-      {/* Stretch the title's hit area over the art. The vote link sits above it. */}
-      <Link
-        to="/skins/$slug"
-        params={{ slug: row.slug }}
-        className={`text-shadow-hero inline-flex min-h-6 items-center max-w-full font-serif leading-[1.1] font-extrabold text-balance [overflow-wrap:anywhere] after:absolute after:inset-0 after:z-10 hover:text-(--ab-gold) focus-visible:after:inset-ring-2 focus-visible:after:inset-ring-white lg:text-2xl ${first ? 'text-2xl' : 'text-sm min-[761px]:text-lg'}`}
-      >
-        {row.name}
-      </Link>
-      <span className="text-shadow-hero mt-1 text-sm font-bold text-(--ab-gold) tabular-nums md:text-base">
-        {n(row.rating)} Elo
-      </span>
-      {children}
     </div>
   )
 }

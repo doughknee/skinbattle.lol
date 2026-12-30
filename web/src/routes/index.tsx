@@ -1,8 +1,16 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { createServerFn } from '@tanstack/react-start'
 import { useEffect, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faArrowRight, faClock, faCrown } from '@fortawesome/free-solid-svg-icons'
+import {
+  faArrowRight,
+  faClock,
+  faCrown,
+  faPause,
+  faPlay,
+} from '@fortawesome/free-solid-svg-icons'
 import DiagonalDuelArena, {
+  DuelAura,
   type DiagonalDuelArenaProps,
 } from '~/components/games/DiagonalDuelArena'
 import { HomeSkeleton } from '~/components/Skeletons'
@@ -15,7 +23,7 @@ import {
 } from '~/lib/games/homeArenaFn'
 import { canonicalLink, ogMeta } from '~/lib/games/ogMeta'
 import { fetchDailyHub, fetchQuickBattle } from '~/lib/games/serverFns'
-import type { DailyHubState } from '~/lib/games/types'
+import type { DailyHubState, RecentCommunityPick } from '~/lib/games/types'
 import { fallbackToRaw, skinThumb } from '~/lib/img'
 import { btnGoldChamferSm } from '~/lib/ui'
 
@@ -51,10 +59,9 @@ export const Route = createFileRoute('/')({
 })
 
 const heading =
-  'font-serif text-2xl lg:text-3xl font-extrabold uppercase leading-tight tracking-tight text-white'
+  'font-serif text-2xl xl:text-4xl font-extrabold leading-tight tracking-tight text-white'
 const sectionHead = 'mb-4 flex min-h-[36px] items-center'
-const zoom =
-  'object-cover object-[center_38%] motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-105 motion-safe:group-focus-visible:scale-105'
+const zoom = 'ab-card-art object-cover object-[center_38%]'
 
 function Swords() {
   return (
@@ -114,30 +121,14 @@ function HomePage() {
   }
 
   return (
-    <div className="overflow-x-clip bg-(--ab-base) font-sans font-semibold text-white tabular-nums">
+    <div className="overflow-clip bg-(--ab-base) font-sans font-semibold tabular-nums">
       <div className="mx-auto w-[calc(100%-2*clamp(16px,4vw,68px))] max-w-[1480px] pt-[calc(var(--ab-nav-height)+clamp(18px,3svh,36px))] pb-16">
         <div className="grid grid-cols-1 gap-[26px] min-[761px]:grid-cols-[64fr_36fr] min-[761px]:gap-[clamp(18px,2.2vw,40px)]">
           <section
             ref={arena}
             className="relative isolate min-w-0 scroll-mt-[calc(var(--ab-nav-height)+18px)]"
           >
-            {activePair && (
-              <div
-                aria-hidden
-                className="pointer-events-none absolute -inset-x-[4%] top-[5%] -bottom-[4%] -z-10 flex opacity-[0.34] blur-[36px] saturate-150"
-              >
-                {[activePair.a, activePair.b].map((skin) => (
-                  <img
-                    key={skin.skinId}
-                    className="h-full w-1/2"
-                    src={skinThumb(skin.splashUrl, 320)}
-                    data-raw={skin.splashUrl}
-                    onError={fallbackToRaw}
-                    alt=""
-                  />
-                ))}
-              </div>
-            )}
+            {activePair && <DuelAura pair={activePair} />}
             <div className={`${sectionHead} gap-3.5`}>
               <h1 className={heading}>Skin Duel</h1>
               {qb && (
@@ -186,6 +177,7 @@ function HomePage() {
           <DailyArcade art={home?.arcadeArt} hub={hub} />
         </div>
         {qb && <TasteStrip picks={picks} />}
+        {home && <CommunityPicks initial={home.recentPicks} />}
         {qb && upsets.length > 0 && (
           <section className="mt-6 min-[761px]:mt-9">
             <h2 className={`${heading} mb-5`}>Biggest Upsets Right Now</h2>
@@ -196,7 +188,7 @@ function HomePage() {
                   type="button"
                   aria-label={`Challenge ${s.skinName}, ranked #${s.rank}`}
                   onClick={() => challenge(s, true)}
-                  className="ab-cut group relative isolate flex min-h-[118px] min-w-0 cursor-pointer items-center justify-between gap-2 overflow-hidden bg-[#080f1c] p-4 text-left text-lg text-shadow-hero transition-shadow hover:shadow-[inset_0_0_0_1px_var(--ab-gold)] focus-visible:shadow-[inset_0_0_0_3px_white] min-[761px]:min-h-[148px] min-[981px]:p-6"
+                  className="ab-cut ab-art-card group relative isolate flex min-h-[118px] min-w-0 cursor-pointer items-center justify-between gap-2 overflow-hidden bg-[#080f1c] p-4 text-left text-lg text-shadow-hero focus-visible:shadow-[inset_0_0_0_3px_white] min-[761px]:min-h-[148px] min-[981px]:p-6"
                 >
                   <img
                     src={skinThumb(s.splashUrl, 640)}
@@ -386,7 +378,7 @@ function DailyArcade({
   return (
     <section className="min-w-0">
       <div className={`${sectionHead} justify-between gap-1 lg:gap-2`}>
-        <h2 className={`${heading} min-[761px]:max-[981px]:tracking-[-0.04em]`}>Daily Arcade</h2>
+        <h2 className={`${heading} min-[761px]:max-[981px]:text-lg min-[761px]:max-[981px]:tracking-[-0.04em]`}>Daily Arcade</h2>
         <ResetClock />
       </div>
       <div className="grid grid-cols-1 grid-rows-[repeat(4,92px)] gap-2 min-[761px]:h-[var(--ab-frame-height)] min-[761px]:grid-rows-4 min-[761px]:gap-3">
@@ -397,7 +389,7 @@ function DailyArcade({
             <Link
               key={game.key}
               to={game.to}
-              className="ab-cut group relative isolate flex min-w-0 items-center justify-between gap-2 overflow-hidden bg-[linear-gradient(110deg,#223046,#091423_80%)] pr-[5%] pl-[44%] text-left shadow-[inset_0_0_0_1px_rgba(197,211,225,0.15)] transition-shadow hover:shadow-[inset_0_0_0_1px_#0ac8b9,inset_0_0_28px_rgba(10,200,185,0.11)] focus-visible:shadow-[inset_0_0_0_3px_white] min-[761px]:pl-[36%] min-[981px]:pl-[38%] min-[1161px]:pl-[43%]"
+              className="ab-cut ab-art-card group relative isolate flex min-w-0 items-center justify-between gap-2 overflow-hidden bg-[linear-gradient(110deg,#223046,#091423_80%)] pr-[5%] pl-[44%] text-left shadow-[inset_0_0_0_1px_rgba(197,211,225,0.15)] focus-visible:shadow-[inset_0_0_0_3px_white] min-[761px]:pl-[36%] min-[981px]:pl-[38%] min-[1161px]:pl-[43%]"
             >
               {url && (
                 <img
@@ -463,12 +455,104 @@ function TasteStrip({ picks }: { picks: number }) {
   )
 }
 
+// The initial feed comes with the SSR arena. Refresh only the public picks,
+// without asking the server to rebuild the rankings or deal another pair.
+const fetchRecentPicks = createServerFn({ method: 'GET' }).handler(async () => {
+  const { recentCommunityPicks } = await import('~/lib/games/server/home')
+  return recentCommunityPicks()
+})
+
+function CommunityPicks({ initial }: { initial: RecentCommunityPick[] }) {
+  const [picks, setPicks] = useState(initial)
+  const [paused, setPaused] = useState(false)
+  const strip = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (paused) return
+    let cancelled = false
+    let refreshing = false
+    const reading = () =>
+      document.hidden || strip.current?.matches(':hover, :focus-within')
+    const timer = window.setInterval(async () => {
+      if (refreshing || reading()) return
+      refreshing = true
+      try {
+        const latest = await fetchRecentPicks()
+        if (!cancelled && !reading()) setPicks(latest)
+      } catch {
+        // A transient failure leaves the last confirmed matchups in place.
+      } finally {
+        refreshing = false
+      }
+    }, 30_000)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [paused])
+
+  if (!picks.length) return null
+  const moving = picks.length >= 4
+  return (
+    <section
+      aria-label="Recent Community Picks"
+      className="mt-5 flex min-w-0 flex-wrap items-center gap-x-3 border-y border-(--ab-line) py-1 text-xs"
+    >
+      <h2 className="flex min-h-11 items-center gap-2 font-bold text-[#f4f6fb]">
+        <span aria-hidden className="ab-live-dot" />
+        Recent Community Picks
+      </h2>
+      {moving && (
+        <button
+          type="button"
+          className="ml-auto grid size-11 cursor-pointer place-items-center text-(--ab-dim) hover:text-(--ab-gold) motion-reduce:hidden md:order-last"
+          aria-label={paused ? 'Resume community picks' : 'Pause community picks'}
+          onClick={() => setPaused(!paused)}
+        >
+          <FontAwesomeIcon icon={paused ? faPlay : faPause} />
+        </button>
+      )}
+      <div
+        ref={strip}
+        className="ab-ticker min-w-0 basis-full md:flex-1"
+        data-moving={moving && !paused}
+      >
+        <div
+          className="ab-ticker-track flex w-max"
+          style={{ animationDuration: `${picks.length * 8}s` }}
+        >
+          {/* A second pass makes the loop seamless. Only the first is tabbable. */}
+          {[false, true].map((copy) => (
+            <div key={String(copy)} aria-hidden={copy || undefined} className="flex">
+              {picks.map((pick, i) => (
+                <Link
+                  key={`${pick.createdAt}-${i}`}
+                  to="/battle"
+                  search={{ champion: pick.championId.toLowerCase() }}
+                  tabIndex={copy ? -1 : undefined}
+                  aria-label={`${pick.winnerName} beat ${pick.loserName}. Battle ${pick.championName} skins`}
+                  title={`Battle ${pick.championName} skins`}
+                  className="mr-2 inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-3 text-[#f4f6fb] inset-ring inset-ring-white/10 transition-colors hover:bg-[#d4af37]/10 hover:inset-ring-(--ab-gold) focus-visible:-outline-offset-4!"
+                >
+                  <span className="font-bold text-(--ab-gold)">{pick.winnerName}</span>
+                  <span className="mx-1.5 text-(--ab-dim)"> beat </span>
+                  {pick.loserName}
+                </Link>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
 function Spotlight({ skin }: { skin: NonNullable<HomeArenaState['spotlight']> }) {
   return (
     <Link
       to="/battle"
       search={{ champion: skin.championSlug, skin: Number(skin.skinId) }}
-      className="ab-cut group relative isolate mt-6 flex min-h-[210px] flex-col items-start justify-center gap-1.5 overflow-hidden bg-[#080f1c] p-5 text-shadow-hero focus-visible:shadow-[inset_0_0_0_3px_white] min-[761px]:min-h-[230px] min-[761px]:px-[5%] min-[761px]:py-[3%]"
+      className="ab-cut ab-art-card group relative isolate mt-6 flex min-h-[210px] flex-col items-start justify-center gap-1.5 overflow-hidden bg-[#080f1c] p-5 text-shadow-hero focus-visible:shadow-[inset_0_0_0_3px_white] min-[761px]:min-h-[230px] min-[761px]:px-[5%] min-[761px]:py-[3%]"
     >
       <img
         alt=""

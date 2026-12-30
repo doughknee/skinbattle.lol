@@ -56,12 +56,25 @@ type Side = 0 | 1
 type Phase = 'idle' | 'dealing' | 'voting' | 'undoing'
 type Pool = { champion?: string; skin?: string }
 const HOLD_MS = 680
+const ELO_REVEAL_MS = 320
 
 function shortTitle(skin: BattleSkin) {
   const suffix = ` ${skin.championName}`
   return skin.name.toLowerCase().endsWith(suffix.toLowerCase())
     ? skin.name.slice(0, -suffix.length).trim() || skin.name
     : skin.name
+}
+
+// Render outside the clipped arena so the light can reach the surrounding
+// stage. Reuse the fighters' exact URLs, including the preloaded next pair.
+export function DuelAura({ pair }: { pair: BattlePair }) {
+  return (
+    <div aria-hidden className="ab-aura absolute inset-0 -z-10 flex">
+      {[pair.a, pair.b].map((skin) => (
+        <img key={skin.skinId} alt="" src={skin.splashUrl} className="h-full w-1/2 object-cover" />
+      ))}
+    </div>
+  )
 }
 
 function warm(pair: BattlePair) {
@@ -284,8 +297,8 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
       )
       warm(result.nextPair)
       const remaining = HOLD_MS - (performance.now() - started)
-      // Even a slow response gets a paint with the confirmed delta.
-      await new Promise((resolve) => setTimeout(resolve, Math.max(16, remaining)))
+      // Leave time for the confirmed Elo pop even on a slow connection.
+      await new Promise((resolve) => setTimeout(resolve, Math.max(ELO_REVEAL_MS, remaining)))
       if (request !== sequence.current) return
 
       setView({
@@ -454,13 +467,9 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
                   <kbd className="ab-kbd">{side + 1}</kbd>Pick this skin
                 </span>
               </span>
-              {decision && won && (
+              {decision && won && decision.delta !== null && (
                 <span className="ab-delta">
-                  {decision.delta === null
-                    ? '…'
-                    : decision.delta > 0
-                      ? `+${decision.delta} Elo`
-                      : 'Winner'}
+                  {decision.delta > 0 ? `+${decision.delta} Elo` : 'Winner'}
                 </span>
               )}
             </button>
@@ -470,6 +479,7 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
           {announcement}
         </span>
         <div className="ab-seam" aria-hidden />
+        {decision && <span className="ab-clash" aria-hidden />}
         <span className="ab-versus" aria-hidden>
           <b>VS</b>
         </span>

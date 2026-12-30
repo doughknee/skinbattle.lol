@@ -13,6 +13,7 @@ import { usePostHog } from 'posthog-js/react'
 import ErrorState from '~/components/ErrorState'
 import { toast } from '~/components/Toaster'
 import DiagonalDuelArena, {
+  DuelAura,
   type DiagonalDuelArenaProps,
   type DiagonalDuelHandle,
 } from '~/components/games/DiagonalDuelArena'
@@ -234,6 +235,7 @@ function BattlePage() {
   const sessionPicks = useRef(0)
   const [standings, setStandings] = useState(topThree)
   const [stats, setStats] = useState(qb.stats)
+  const [activePair, setActivePair] = useState(qb.pair)
   const [streak, setStreak] = useState(0)
   const [canUndo, setCanUndo] = useState(false)
   const [soundEnabled, setSoundEnabled] = useState<boolean>()
@@ -331,13 +333,17 @@ function BattlePage() {
   }
 
   return (
-    <div className="bg-(--ab-base) pt-[var(--ab-nav-height)] font-sans text-white">
+    <div className="relative isolate overflow-clip bg-(--ab-base) pt-[var(--ab-nav-height)] font-sans text-white">
+      <div className="pointer-events-none absolute inset-x-0 top-[var(--ab-nav-height)] -z-10 h-[calc(100dvh-var(--ab-nav-height)-var(--ab-bottom-height)-var(--ab-hud-height)/2)]">
+        <DuelAura pair={activePair} />
+      </div>
       <h1 className="sr-only">
         {scope ? `${scope.championName} Skin Duel` : 'Head-to-Head Skin Duel'}
       </h1>
       <DiagonalDuelArena
         ref={arenaRef}
         variant="cinema"
+        onPairChange={setActivePair}
         initialPair={qb.pair}
         initialNext={qb.next}
         initialStats={qb.stats}
@@ -355,7 +361,7 @@ function BattlePage() {
           void refreshStandings()
         }}
       />
-      <div className="mx-auto grid h-[var(--ab-hud-height)] w-[calc(100%-2*clamp(16px,4vw,68px))] max-w-[1480px] grid-cols-[auto_1fr] grid-rows-[46px_44px] items-center gap-x-2 py-1 text-xs font-semibold tabular-nums min-[761px]:flex min-[761px]:justify-center min-[761px]:gap-2 min-[761px]:whitespace-nowrap min-[861px]:gap-3 min-[981px]:gap-[clamp(14px,1.5vw,32px)] min-[981px]:text-[clamp(12px,1vw,16px)]">
+      <div className="mx-auto grid h-[var(--ab-hud-height)] w-[calc(100%-2*clamp(16px,4vw,68px))] max-w-[1480px] grid-cols-[auto_1fr] grid-rows-[46px_44px] items-center gap-x-2 py-1 text-xs font-semibold tabular-nums min-[761px]:flex min-[761px]:justify-center min-[761px]:gap-2 min-[761px]:whitespace-nowrap min-[861px]:gap-3 min-[981px]:gap-[clamp(14px,1.5vw,32px)] min-[1161px]:text-sm min-[1600px]:text-base">
         <div
           ref={stripRef}
           role="group"
@@ -386,7 +392,11 @@ function BattlePage() {
         )}
         <div className="col-span-2 row-start-2 flex items-center justify-between border-t border-(--ab-line) min-[761px]:contents">
           <span className="inline-flex min-w-[82px] shrink-0 items-center gap-1 text-(--ab-gold) min-[761px]:order-first min-[981px]:gap-2">
-            <FontAwesomeIcon icon={faFire} />
+            <FontAwesomeIcon
+              icon={faFire}
+              className="ab-flame"
+              data-heat={streak >= 10 ? 10 : streak >= 5 ? 5 : streak >= 3 ? 3 : 0}
+            />
             <b className="min-w-[3ch] text-center tabular-nums">{streak}</b> streak
           </span>
           <button

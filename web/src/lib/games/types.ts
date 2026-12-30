@@ -584,6 +584,14 @@ export interface HomeSlide {
   battles: number
 }
 
+export interface RecentCommunityPick {
+  winnerName: string
+  loserName: string
+  championId: string
+  championName: string
+  createdAt: string
+}
+
 export interface HomeState {
   date: string // puzzle day (America/Chicago) the slide set is seeded from
   slides: HomeSlide[]

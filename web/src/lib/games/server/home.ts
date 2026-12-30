@@ -8,7 +8,7 @@
 // dominates the day.
 
 import type { DatabaseSync } from 'node:sqlite'
-import type { HomeSlide, HomeState } from '../types'
+import type { HomeSlide, HomeState, RecentCommunityPick } from '../types'
 import type { HomeArenaState, HomeShowdown } from '../homeArenaFn'
 import { getDb } from './db'
 import {
@@ -127,13 +127,34 @@ export async function homeState(): Promise<HomeState> {
   }
 }
 
-// The price comparison travels with the public showdown, including an
-// explicit fallback for wardrobes with no price or ranking evidence.
+// Additional public data returned with the arena loader.
 declare module '../homeArenaFn' {
+  interface HomeArenaState {
+    recentPicks: RecentCommunityPick[]
+  }
+
   interface HomeShowdown {
     cost: number | null
     isUpset: boolean
   }
+}
+
+// Event IDs follow insertion order. Read backwards until 12 complete pairs
+// match, avoiding a sort of the entire battle history via a JSON index.
+// An undo removes the original event. Never send player data to this feed.
+export function recentCommunityPicks(db = getDb()): RecentCommunityPick[] {
+  return db
+    .prepare(
+      `SELECT w.name AS winnerName, l.name AS loserName,
+              w.champion_id AS championId, w.champion_name AS championName,
+              e.created_at AS createdAt
+       FROM game_events AS e NOT INDEXED
+       JOIN catalog_skins AS w ON w.id = json_extract(e.payload, '$.winnerId')
+       JOIN catalog_skins AS l ON l.id = json_extract(e.payload, '$.loserId')
+       WHERE e.game = 'quick-battle' AND e.type = 'battle_voted'
+       ORDER BY e.id DESC LIMIT 12`,
+    )
+    .all() as unknown as RecentCommunityPick[]
 }
 
 // Match the ranking slices' order, including catalog order on exact ties.
@@ -220,6 +241,7 @@ export async function homeArenaState(): Promise<HomeArenaState> {
 
   return {
     showdowns,
+    recentPicks: recentCommunityPicks(db),
     spotlight: spotlight
       ? {
           ...feature(spotlight, leader?.rating ?? null),

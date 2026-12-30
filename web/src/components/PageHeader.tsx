@@ -20,10 +20,8 @@ export default function PageHeader({
           {eyebrow}
         </p>
       )}
-      <h1 className="font-serif text-5xl md:text-6xl font-bold text-gold1">
-        {title}
-      </h1>
-      {subtitle && <p className="mt-3 text-xl text-grey1">{subtitle}</p>}
+      <h1 className="ab-page-title">{title}</h1>
+      {subtitle && <p className="mt-3 text-lg text-(--ab-dim)">{subtitle}</p>}
     </header>
   )
 }

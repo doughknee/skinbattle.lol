@@ -265,7 +265,7 @@ function PriceCheckPage() {
           Daily · what did it cost?
         </p>
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-          <h1 className="font-serif text-4xl font-bold text-gold1 md:text-5xl">
+          <h1 className="ab-page-title">
             Price Point #{state.puzzleNumber}
           </h1>
           <p className="text-sm text-grey1">
@@ -299,7 +299,7 @@ function PriceCheckPage() {
         )}
         {shown && (
           <span className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col bg-gradient-to-t from-hextech-black/95 via-hextech-black/60 to-transparent px-4 pb-3 pt-10">
-            <span className="font-serif text-lg font-bold leading-tight text-gold1 md:text-xl">
+            <span className="font-serif text-lg font-extrabold leading-tight text-gold1 md:text-2xl">
               {shown.name}
             </span>
             <span className="text-sm text-grey1">{shown.championName}</span>
