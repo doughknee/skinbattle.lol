@@ -107,7 +107,7 @@ function LeaderboardsPage() {
         eyebrow="Community · named players only"
         title="Leaderboards"
         subtitle="Daily solves, winning streaks, and head-to-head battles."
-        className="mb-8 max-sm:[&_h1]:text-[1.75rem] max-sm:[&_h1]:tracking-tight"
+        className="mb-8 max-sm:[&_h1]:text-[1.75rem] max-sm:[&_h1]:tracking-tight max-sm:[&>p:first-child]:text-xs max-sm:[&>p:first-child]:tracking-[0.16em]"
       />
 
       {!isAuthenticated && (

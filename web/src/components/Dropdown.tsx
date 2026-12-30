@@ -54,7 +54,7 @@ export default function Dropdown({
         onClick={() => setIsOpen(!isOpen)}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
-        className="flex h-10 w-full cursor-pointer items-center justify-between gap-2 bg-hextech-black/40 px-3 text-left text-sm text-gold1 outline outline-icon/30 -outline-offset-1 hover:outline-icon transition duration-150"
+        className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 bg-hextech-black/40 px-3 text-left text-sm text-gold1 outline outline-icon/30 -outline-offset-1 hover:outline-icon transition duration-150 md:min-h-10"
       >
         <span className="truncate">{label}</span>
         <svg
@@ -72,15 +72,15 @@ export default function Dropdown({
       </button>
 
       <div
-        className={`absolute z-20 mt-2 w-full bg-hextech-black/95 shadow-2xl backdrop-blur transition-[max-height] duration-300 ease-in-out ${isOpen ? 'max-h-48 overflow-y-auto outline outline-gold2/30 -outline-offset-1' : 'max-h-0 overflow-hidden'}`}
-        style={{ maxHeight: isOpen ? '12rem' : '0' }}
+        inert={!isOpen}
+        className={`absolute z-20 mt-2 w-full bg-hextech-black/95 shadow-2xl backdrop-blur motion-safe:transition-[max-height] motion-safe:duration-300 ease-in-out ${isOpen ? 'max-h-48 overflow-y-auto outline outline-gold2/30 -outline-offset-1' : 'invisible pointer-events-none max-h-0 overflow-hidden'}`}
       >
         {options.map((option) => (
           <button
             key={option.value}
             type="button"
             onClick={() => handleSelect(option.value)}
-            className={`block w-full cursor-pointer px-3 py-2 text-left text-sm transition duration-150 ${
+            className={`flex min-h-11 w-full cursor-pointer items-center px-3 text-left text-sm transition duration-150 md:min-h-9 ${
               option.value === selectedValue
                 ? 'bg-gold5/30 font-semibold text-gold1'
                 : 'text-grey1 hover:bg-grey-cool hover:text-gold1'

@@ -173,7 +173,7 @@ function ChromaVisionPage() {
   const animateFrom = loadedWith.current.guessCount
 
   return (
-    <div className="container mx-auto max-w-3xl px-6 pt-28 pb-16">
+    <div className="container mx-auto max-w-3xl px-6 pt-28 pb-16 [&>header>p:first-child]:text-xs [&>header>p:first-child]:tracking-[0.16em] sm:[&>header>p:first-child]:text-sm sm:[&>header>p:first-child]:tracking-[0.3em]">
       <GameBreadcrumb label="Chroma Vision" />
       <GuessHeader
         title="Chroma Vision"

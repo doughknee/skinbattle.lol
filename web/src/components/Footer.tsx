@@ -22,6 +22,9 @@ function HoneyfruitIcon({ className = '' }: { className?: string }) {
 // The footer is the full sitemap, curated into intent columns (siteMap.ts).
 // Everything the lean three-door navbar leaves out lives here.
 
+const footerAction =
+  'inline-flex min-h-11 min-w-11 items-center text-grey1 transition-colors duration-150 hover:text-gold1 md:min-h-0 md:min-w-0 md:py-0.5'
+
 function Column({
   title,
   pages,
@@ -36,14 +39,14 @@ function Column({
       <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-gold2">
         {title}
       </p>
-      <ul className="space-y-1 text-sm">
+      <ul className="space-y-0 text-sm md:space-y-1">
         {pages.map((p) => (
           // Tab links share a pathname (/profile), so the key needs the label.
           <li key={`${p.to}-${p.label}`}>
             <Link
               to={p.to}
               search={p.linkSearch}
-              className="inline-block py-0.5 text-grey1 hover:text-gold1 transition duration-150"
+              className={footerAction}
             >
               {p.label}
             </Link>
@@ -81,7 +84,7 @@ export default function Footer() {
                   <button
                     type="button"
                     onClick={openCommandPalette}
-                    className="flex items-center gap-2 py-0.5 text-grey1 transition duration-150 hover:text-gold1"
+                    className={`${footerAction} gap-2`}
                   >
                     <FontAwesomeIcon
                       icon={faMagnifyingGlass}
@@ -115,9 +118,9 @@ export default function Footer() {
             href={SUPPORT_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="group inline-flex min-h-6 items-center gap-1.5 transition duration-150 hover:text-gold1"
+            className={`${footerAction} group gap-1.5`}
           >
-            <HoneyfruitIcon className="h-3.5 w-3.5 transition duration-150 group-hover:scale-125" />
+            <HoneyfruitIcon className="h-3.5 w-3.5 motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:scale-125" />
             runs on honeyfruit, toss one
           </a>
         </p>

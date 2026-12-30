@@ -282,15 +282,17 @@ function PriceCheckPage() {
           Daily · what did it cost?
         </p>
         <h1 className="ab-page-title">Price Point</h1>
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-grey1">
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-grey1 sm:gap-x-4 sm:gap-y-2">
           <b className="text-gold1">Puzzle #{state.puzzleNumber}</b>
           <DailyPips
             results={state.results.map((r) => r.correct ? 'exact' : r.oneOff ? 'close' : 'miss')}
             total={state.totalRounds}
             playing={!finished && !revealing}
           />
-          <span>Round <b className="text-gold1">{result ? state.results.length : state.current?.round}</b> of {state.totalRounds}</span>
-          <span>{state.score} exact</span>
+          <span className="whitespace-nowrap">
+            Round <b className="text-gold1">{result ? state.results.length : state.current?.round}</b> of {state.totalRounds}
+            {' · '}{state.score} exact
+          </span>
         </div>
       </header>
 

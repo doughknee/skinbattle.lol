@@ -178,7 +178,7 @@ function AllSkinsPage() {
       {/* Toolbar: search / sort / density - the same controls as the By
           Champion lens, so switching views doesn't switch idioms. */}
       <div className="ab-catalog-toolbar mb-6 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 sm:grid-cols-[minmax(0,20rem)_11rem_auto_1fr] sm:gap-3">
-        <div className="relative col-span-full h-10 min-w-0 sm:col-span-1">
+        <div className="relative col-span-full min-w-0 sm:col-span-1">
           <FontAwesomeIcon
             icon={faMagnifyingGlass}
             className="pointer-events-none absolute left-3 top-1/2 h-3.5 -translate-y-1/2 text-gold2"
@@ -189,10 +189,10 @@ function AllSkinsPage() {
             onChange={(e) => filterSkins(e.target.value)}
             placeholder="Filter skins…"
             aria-label="Filter skins"
-            className="h-10 w-full pr-3 pl-9 text-sm text-gold1 placeholder-grey1"
+            className="block h-11 w-full pr-3 pl-9 text-sm text-gold1 placeholder-grey1 md:h-10"
           />
         </div>
-        <div className="h-10 min-w-0">
+        <div className="min-w-0">
           <Dropdown
             options={sortOptions}
             onSelect={(value) => {
@@ -205,13 +205,13 @@ function AllSkinsPage() {
             selectedValue={sortBy}
           />
         </div>
-        <div className="flex h-10 w-21 shrink-0 gap-1" role="group" aria-label="Grid density">
+        <div className="flex shrink-0 gap-1" role="group" aria-label="Grid density">
           <button
             onClick={() => changeDensity('comfortable')}
             aria-label="Comfortable grid"
             aria-pressed={!compact}
             title="Comfortable grid"
-            className="grid size-10 shrink-0 cursor-pointer place-items-center"
+            className="grid size-11 shrink-0 cursor-pointer place-items-center md:size-10"
           >
             <FontAwesomeIcon icon={faTableCellsLarge} className="h-4" />
           </button>
@@ -220,7 +220,7 @@ function AllSkinsPage() {
             aria-label="Compact grid"
             aria-pressed={compact}
             title="Compact grid"
-            className="grid size-10 shrink-0 cursor-pointer place-items-center"
+            className="grid size-11 shrink-0 cursor-pointer place-items-center md:size-10"
           >
             <FontAwesomeIcon icon={faTableCells} className="h-4" />
           </button>
