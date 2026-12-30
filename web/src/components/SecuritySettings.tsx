@@ -12,7 +12,6 @@ import { Spinner } from '~/components/Skeletons'
 import { toast } from '~/components/Toaster'
 import { useAuth } from '~/lib/useAuth'
 import { getPublicConfig } from '~/lib/config'
-import { btnChip } from '~/lib/ui'
 import {
   accountApi,
   type AccountApiError,
@@ -24,9 +23,15 @@ import {
   saveSocialLinkStash,
 } from '~/lib/socialLink'
 
-const sectionLabel = 'text-xs uppercase tracking-widest text-grey1 mb-1'
-const inputClass =
-  'h-10 w-full bg-hextech-black/60 px-3 text-sm text-gold1 outline outline-icon/40 -outline-offset-1 placeholder:text-grey1/60 focus:outline-gold2/60'
+// Shared controls for the identity and security sections of the Account card.
+export const sectionLabel =
+  'mb-3 text-xs font-bold uppercase tracking-[0.18em] text-(--ab-gold)'
+export const accountButton =
+  'inline-flex min-h-11 max-w-full shrink-0 cursor-pointer items-center justify-center gap-2 border border-[#c8aa6e]/35 bg-[#0b1524] px-3 py-2 text-sm font-bold wrap-anywhere text-gold1 transition-colors hover:border-(--ab-gold)/70 hover:bg-[#142034] focus-visible:border-(--ab-gold) disabled:cursor-not-allowed disabled:opacity-40'
+export const inputClass =
+  'min-h-11 min-w-0 w-full border border-[#c8aa6e]/35 bg-[#0b1524] px-3 text-base text-gold1 placeholder:text-grey1/70 focus:border-(--ab-gold) focus:ring-1 focus:ring-(--ab-gold) sm:text-sm'
+const proofPanel =
+  'mt-3 border border-(--ab-line) bg-[#070d18] p-3 wrap-anywhere sm:p-4'
 
 // Identity-proof records live ~10 minutes server-side; reuse one across
 // operations but refresh comfortably before the edge.
@@ -85,7 +90,7 @@ export default function SecuritySettings() {
 
   if (status === 'loading') {
     return (
-      <div className="mb-8">
+      <div className="mb-6 border-b border-(--ab-line) pb-6">
         <div className={sectionLabel}>Sign-in & security</div>
         <div className="flex items-center gap-3 py-2 text-sm text-grey1">
           <Spinner className="h-4 w-4" />
@@ -105,7 +110,7 @@ export default function SecuritySettings() {
   const staleGrant = account.identities === undefined
 
   return (
-    <div className="mb-8">
+    <div className="mb-6 border-b border-(--ab-line) pb-6">
       <div className={sectionLabel}>Sign-in & security</div>
 
       {'primaryEmail' in account && (
@@ -259,14 +264,14 @@ function VerifyIdentityPanel({
   }
 
   return (
-    <div className="mt-3 bg-hextech-black/40 p-4 outline outline-icon/20 -outline-offset-1">
+    <div className={proofPanel}>
       <p className="mb-3 text-sm text-grey1">
         First, let's verify it's you.
       </p>
 
       {mode === 'password' ? (
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 sm:[&>input]:flex-1">
             <input
               type="password"
               value={password}
@@ -281,11 +286,11 @@ function VerifyIdentityPanel({
             <button
               onClick={submitPassword}
               disabled={!password || busy}
-              className={btnChip}
+              className={accountButton}
             >
               {busy ? <Spinner className="h-4 w-4" /> : 'Verify'}
             </button>
-            <button onClick={onCancel} disabled={busy} className={btnChip}>
+            <button onClick={onCancel} disabled={busy} className={accountButton}>
               Cancel
             </button>
           </div>
@@ -295,7 +300,7 @@ function VerifyIdentityPanel({
                 setMode('code')
                 setError('')
               }}
-              className="mt-2 cursor-pointer text-xs text-grey1 underline-offset-2 hover:text-gold1 hover:underline"
+              className={`${accountButton} mt-2 w-full`}
             >
               Email me a code instead
             </button>
@@ -305,15 +310,15 @@ function VerifyIdentityPanel({
         <div>
           {!codeSent ? (
             <div className="flex flex-wrap items-center gap-2">
-              <button onClick={sendCode} disabled={busy} className={btnChip}>
+              <button onClick={sendCode} disabled={busy} className={accountButton}>
                 {busy ? <Spinner className="h-4 w-4" /> : `Send code to ${email}`}
               </button>
-              <button onClick={onCancel} disabled={busy} className={btnChip}>
+              <button onClick={onCancel} disabled={busy} className={accountButton}>
                 Cancel
               </button>
             </div>
           ) : (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 sm:[&>input]:flex-1">
               <input
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
@@ -328,11 +333,11 @@ function VerifyIdentityPanel({
               <button
                 onClick={submitCode}
                 disabled={!code.trim() || busy}
-                className={btnChip}
+                className={accountButton}
               >
                 {busy ? <Spinner className="h-4 w-4" /> : 'Verify'}
               </button>
-              <button onClick={onCancel} disabled={busy} className={btnChip}>
+              <button onClick={onCancel} disabled={busy} className={accountButton}>
                 Cancel
               </button>
             </div>
@@ -343,7 +348,7 @@ function VerifyIdentityPanel({
                 setMode('password')
                 setError('')
               }}
-              className="mt-2 cursor-pointer text-xs text-grey1 underline-offset-2 hover:text-gold1 hover:underline"
+              className={`${accountButton} mt-2 w-full`}
             >
               Use my password instead
             </button>
@@ -405,11 +410,11 @@ function EmailRow({
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="text-sm text-grey1">Email</div>
-          <div className="break-all font-serif text-lg text-gold1">
+          <div className="text-base font-semibold wrap-anywhere text-gold1">
             {account.primaryEmail ?? 'Not set'}
           </div>
         </div>
-        <button onClick={() => setOpen(!open)} className={btnChip}>
+        <button onClick={() => setOpen(!open)} className={accountButton}>
           {open ? 'Close' : account.primaryEmail ? 'Change' : 'Add'}
         </button>
       </div>
@@ -499,9 +504,9 @@ function EmailEditor({
   }
 
   return (
-    <div className="mt-3 bg-hextech-black/40 p-4 outline outline-icon/20 -outline-offset-1">
+    <div className={proofPanel}>
       {!sentRecord ? (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 sm:[&>input]:flex-1">
           <input
             type="email"
             value={email}
@@ -516,7 +521,7 @@ function EmailEditor({
           <button
             onClick={sendCode}
             disabled={!plausible || busy}
-            className={btnChip}
+            className={accountButton}
           >
             {busy ? <Spinner className="h-4 w-4" /> : 'Send code'}
           </button>
@@ -526,7 +531,7 @@ function EmailEditor({
           <p className="mb-2 text-sm text-grey1">
             We sent a code to <span className="text-gold1">{trimmed}</span>.
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 sm:[&>input]:flex-1">
             <input
               value={code}
               onChange={(e) => setCode(e.target.value)}
@@ -541,7 +546,7 @@ function EmailEditor({
             <button
               onClick={submit}
               disabled={!code.trim() || busy}
-              className={btnChip}
+              className={accountButton}
             >
               {busy ? <Spinner className="h-4 w-4" /> : 'Confirm'}
             </button>
@@ -585,11 +590,11 @@ function PasswordRow({
       <div className="flex items-center justify-between gap-3">
         <div>
           <div className="text-sm text-grey1">Password</div>
-          <div className="font-serif text-lg text-gold1">
+          <div className="text-base font-semibold text-gold1">
             {hasPassword ? '••••••••' : 'Not set'}
           </div>
         </div>
-        <button onClick={() => setOpen(!open)} className={btnChip}>
+        <button onClick={() => setOpen(!open)} className={accountButton}>
           {open ? 'Close' : hasPassword ? 'Change' : 'Set'}
         </button>
       </div>
@@ -646,7 +651,7 @@ function PasswordEditor({
   }
 
   return (
-    <div className="mt-3 bg-hextech-black/40 p-4 outline outline-icon/20 -outline-offset-1">
+    <div className={proofPanel}>
       <div className="flex flex-col gap-2">
         <input
           type="password"
@@ -668,8 +673,8 @@ function PasswordEditor({
           aria-label="Repeat new password"
           className={inputClass}
         />
-        <div className="flex items-center gap-2">
-          <button onClick={submit} disabled={!ready || busy} className={btnChip}>
+        <div className="flex flex-wrap items-center gap-2 sm:[&>input]:flex-1">
+          <button onClick={submit} disabled={!ready || busy} className={accountButton}>
             {busy ? <Spinner className="h-4 w-4" /> : 'Save password'}
           </button>
           {mismatch && (
@@ -753,14 +758,14 @@ function SocialRow({
 
   return (
     <div className="mb-2">
-      <div className="flex items-center justify-between gap-3 bg-hextech-black/30 px-3 py-2 outline outline-icon/20 -outline-offset-1">
-        <div className="flex min-w-0 items-center gap-3">
+      <div className="flex items-center justify-between gap-3 border border-white/10 bg-[#070d18] px-3 py-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           {connector.logo && (
             <img src={connector.logo} alt="" className="h-5 w-5" />
           )}
-          <span className="font-serif text-gold1">{connector.name}</span>
+          <span className="font-bold wrap-anywhere text-gold1">{connector.name}</span>
           {linked && (
-            <span className="text-xs uppercase tracking-widest text-gold2">
+            <span className="text-xs font-bold text-(--ab-live)">
               Connected
             </span>
           )}
@@ -768,7 +773,7 @@ function SocialRow({
         <button
           onClick={() => setOpen(!open)}
           disabled={busy}
-          className={btnChip}
+          className={accountButton}
         >
           {busy ? (
             <Spinner className="h-4 w-4" />
@@ -835,7 +840,7 @@ function HostedSecurityLink() {
       href={`${endpoint.replace(/\/$/, '')}/account/security`}
       target="_blank"
       rel="noopener noreferrer"
-      className="mt-4 inline-flex items-center gap-2 text-sm text-grey1 underline-offset-2 hover:text-gold1 hover:underline"
+      className={`${accountButton} mt-4 w-full`}
     >
       Passkeys &amp; two-step verification
       <FontAwesomeIcon icon={faArrowUpRightFromSquare} className="h-3" />
@@ -850,7 +855,7 @@ function HostedFallback() {
   const endpoint = getPublicConfig().logtoEndpoint
   if (!endpoint) return null
   return (
-    <div className="mb-8">
+    <div className="mb-6 border-b border-(--ab-line) pb-6">
       <div className={sectionLabel}>Sign-in & security</div>
       <p className="mb-3 text-sm text-grey1">
         Password, passkeys, and two-step verification are managed on our
@@ -860,7 +865,7 @@ function HostedFallback() {
         href={`${endpoint.replace(/\/$/, '')}/account/security`}
         target="_blank"
         rel="noopener noreferrer"
-        className={`${btnChip} inline-flex items-center gap-2`}
+        className={accountButton}
       >
         Manage sign-in &amp; security
         <FontAwesomeIcon icon={faArrowUpRightFromSquare} className="h-3" />

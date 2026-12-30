@@ -16,7 +16,7 @@ import {
   readCachedProfile,
   type CachedProfile,
 } from '~/lib/profileCache'
-import { btnPrimarySm } from '~/lib/ui'
+import { btnGoldChamferSm } from '~/lib/ui'
 import { fetchMirror } from '~/lib/games/serverFns'
 import { guestRestoreToken, rememberGuestToken } from '~/lib/games/client'
 import { ogMeta } from '~/lib/games/ogMeta'
@@ -67,23 +67,31 @@ export const Route = createFileRoute('/profile')({
 // ─── shared tab bits ────────────────────────────────────────────────────────
 
 const tabClass = (active: boolean) =>
-  `flex h-11 items-center gap-2 px-3 sm:px-5 font-serif font-bold transition duration-150 outline -outline-offset-2 ${
+  `flex min-h-11 items-center gap-2 px-3 text-sm font-extrabold motion-safe:transition-colors sm:px-5 ${
     active
-      ? 'bg-gold5/25 text-gold1 outline-gold2/60'
-      : 'bg-hextech-black/40 text-grey1 outline-icon/30 hover:text-gold1 hover:outline-icon'
+      ? 'ab-cut-sm bg-(--ab-gold) text-(--ab-base) shadow-[inset_0_-3px_#b88b34] hover:bg-[#ffe79e] focus-visible:-outline-offset-4!'
+      : 'bg-[#0b1524] text-gold1 inset-ring inset-ring-[#c8aa6e]/25 hover:bg-[#c8aa6e]/10 hover:inset-ring-(--ab-gold)'
   }`
 
 // Inline sign-in gate for the auth-only tabs - the page itself stays open to
 // guests (the Mirror works without an account).
-function SignInGate({ message }: { message: string }) {
+function SignInGate() {
   const { login } = useAuth()
   return (
-    <div className="animate-fade-up flex max-w-xl flex-col items-start gap-5 bg-hextech-black/30 p-8 outline outline-icon/20 -outline-offset-2">
-      <p className="text-grey1">{message}</p>
-      <button onClick={login} className={btnPrimarySm}>
-        Sign In
-      </button>
-    </div>
+    <section className="ab-cut animate-fade-up max-w-lg bg-linear-to-br from-(--ab-gold) via-[#483d2d] to-[#a48851] p-px">
+      <div className="ab-cut bg-linear-to-br from-[#142034] to-(--ab-base) p-6 sm:p-8">
+        <h2 className="font-serif text-2xl font-bold text-balance text-gold1">
+          Claim your SkinBattle profile
+        </h2>
+        <p className="my-5 leading-relaxed text-grey1">
+          Save your guest battles, tier list and streaks across devices.
+          Choose a name and avatar for the leaderboards.
+        </p>
+        <button onClick={login} className={`${btnGoldChamferSm} cta-sheen w-full sm:w-auto`}>
+          Sign In
+        </button>
+      </div>
+    </section>
   )
 }
 
@@ -102,10 +110,7 @@ function AccountTab({
 }) {
   const { isAuthenticated, isLoading } = useAuth()
 
-  if (!isLoading && !isAuthenticated)
-    return (
-      <SignInGate message="Sign in to manage your account, and to attach your guest battles and streaks to a name that holds leaderboard spots." />
-    )
+  if (!isLoading && !isAuthenticated) return <SignInGate />
   if (isLoading || !settled) return <AccountTabSkeleton />
 
   return <AccountSettings me={me} onChange={onChange} />
@@ -195,18 +200,18 @@ function ProfilePage() {
   return (
     <div className="container mx-auto max-w-5xl px-4 pt-[calc(var(--ab-nav-height)+24px)] pb-16 sm:px-6">
       <header className="animate-fade-up mb-5">
-        <p className="mb-2 text-sm font-semibold uppercase tracking-[0.3em] text-gold2">
+        <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-(--ab-gold) sm:text-sm sm:tracking-[0.28em]">
           {TAB_EYEBROWS[active]}
         </p>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3 sm:gap-4">
           {profile.avatarChampionId && ddVersion && (
             <img
               src={championIconUrl(profile.avatarChampionId, ddVersion)}
               alt=""
-              className="h-12 w-12 shrink-0 outline outline-gold5/60 -outline-offset-1 md:h-14 md:w-14"
+              className="ab-cut-sm size-12 shrink-0 bg-linear-to-br from-[#fff1be] via-gold5 to-(--ab-gold) p-0.5 md:size-16"
             />
           )}
-          <h1 className="min-w-0 break-words font-serif text-4xl font-bold text-gold1 md:text-5xl">
+          <h1 className="ab-page-title min-w-0">
             {profile.username ?? 'Your Profile'}
           </h1>
         </div>
@@ -225,7 +230,7 @@ function ProfilePage() {
             aria-current={active === t.id ? 'page' : undefined}
             className={tabClass(active === t.id)}
           >
-            <FontAwesomeIcon icon={t.icon} className="h-4" />
+            <FontAwesomeIcon icon={t.icon} className="h-3.5" />
             {t.label}
           </Link>
         ))}

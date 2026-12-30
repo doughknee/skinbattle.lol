@@ -3,7 +3,11 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faPen, faUser } from '@fortawesome/free-solid-svg-icons'
 import LogoutButton from '~/components/LogoutButton'
 import DeleteAccountButton from '~/components/DeleteAccountButton'
-import SecuritySettings from '~/components/SecuritySettings'
+import SecuritySettings, {
+  accountButton,
+  inputClass,
+  sectionLabel,
+} from '~/components/SecuritySettings'
 import { Spinner } from '~/components/Skeletons'
 import { toast } from '~/components/Toaster'
 import { api } from '~/lib/api'
@@ -11,7 +15,6 @@ import { useAuth } from '~/lib/useAuth'
 import { championIconUrl, useDDragonVersion } from '~/lib/ddragon'
 import { announceProfileUpdate } from '~/lib/profileCache'
 import { championDisplayName } from '~/lib/skinName'
-import { btnChip } from '~/lib/ui'
 import type { Me, UpdateMeRequest } from '~/lib/types'
 
 // Mirrors the server's rule (handlers.go usernamePattern): letters, numbers,
@@ -19,8 +22,6 @@ import type { Me, UpdateMeRequest } from '~/lib/types'
 const USERNAME_RE = /^[A-Za-z_][A-Za-z0-9_]{2,29}$/
 const USERNAME_HINT =
   '3-30 characters: letters, numbers, underscores. Cannot start with a number.'
-
-const sectionLabel = 'text-xs uppercase tracking-widest text-grey1 mb-1'
 
 // The whole Account card: avatar, username, sign-in & security (email,
 // password, connected accounts - native via the Account API), logout, and
@@ -48,7 +49,7 @@ export default function AccountSettings({
   }
 
   return (
-    <div className="animate-fade-up w-full max-w-md bg-hextech-black/30 outline outline-icon/20 -outline-offset-2 p-8">
+    <div className="ab-cut animate-fade-up w-full max-w-lg border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] p-6 wrap-anywhere sm:p-8">
       {me && <AvatarSection me={me} save={saveProfile} />}
       {me?.username && <UsernameSection me={me} save={saveProfile} />}
 
@@ -56,8 +57,8 @@ export default function AccountSettings({
 
       <LogoutButton />
 
-      <div className="mt-8 border-t border-danger-border/20 pt-6">
-        <p className="mb-1 text-xs font-semibold uppercase tracking-widest text-danger/80">
+      <div className="mt-6 border-t border-danger-border/40 pt-6">
+        <p className="mb-1 text-xs font-semibold uppercase tracking-widest text-danger">
           Danger zone
         </p>
         <p className="mb-4 text-sm text-grey1">
@@ -113,11 +114,11 @@ function UsernameSection({
   }
 
   return (
-    <div className="mb-5">
+    <div className="mb-6 border-b border-(--ab-line) pb-6">
       <div className={sectionLabel}>Username</div>
       {editing ? (
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <input
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
@@ -129,19 +130,19 @@ function UsernameSection({
               disabled={saving}
               maxLength={30}
               aria-label="New username"
-              className="h-10 min-w-0 flex-1 bg-hextech-black/60 px-3 font-serif text-lg text-gold1 outline outline-icon/40 -outline-offset-1 focus:outline-gold2/60"
+              className={`${inputClass} sm:flex-1`}
             />
             <button
               onClick={submit}
               disabled={!valid || saving}
-              className={`${btnChip} disabled:cursor-not-allowed disabled:opacity-40`}
+              className={accountButton}
             >
               {saving ? <Spinner className="h-4 w-4" /> : 'Save'}
             </button>
             <button
               onClick={() => setEditing(false)}
               disabled={saving}
-              className={btnChip}
+              className={accountButton}
             >
               Cancel
             </button>
@@ -154,12 +155,12 @@ function UsernameSection({
         </div>
       ) : (
         <div className="flex items-center gap-3">
-          <div className="text-lg text-gold1 font-serif">{me.username}</div>
+          <div className="min-w-0 text-lg font-bold text-gold1">{me.username}</div>
           <button
             onClick={startEditing}
             aria-label="Change username"
             title="Change username"
-            className="cursor-pointer text-grey1 transition duration-150 hover:text-gold1"
+            className={`${accountButton} w-11`}
           >
             <FontAwesomeIcon icon={faPen} className="h-3.5" />
           </button>
@@ -235,24 +236,24 @@ function AvatarSection({
     champions?.filter((c) => !q || c.name.toLowerCase().includes(q)) ?? []
 
   return (
-    <div className="mb-5">
+    <div className="mb-6 border-b border-(--ab-line) pb-6">
       <div className={sectionLabel}>Avatar</div>
       <div className="flex items-center gap-4">
         {avatarUrl ? (
           <img
             src={avatarUrl}
             alt={`${championDisplayName(me.avatar_champion_id!)} avatar`}
-            className="h-16 w-16 outline outline-gold5/60 -outline-offset-1"
+            className="ab-cut-sm size-16 shrink-0 bg-linear-to-br from-[#fff1be] via-gold5 to-(--ab-gold) p-0.5"
           />
         ) : (
-          <div className="flex h-16 w-16 items-center justify-center bg-hextech-black/60 outline outline-icon/30 -outline-offset-1">
+          <div className="ab-cut-sm flex size-16 shrink-0 items-center justify-center border border-(--ab-line) bg-[#0b1524]">
             <FontAwesomeIcon icon={faUser} className="h-6 text-grey1" />
           </div>
         )}
         <div className="flex flex-wrap gap-2">
           <button
             onClick={() => (pickerOpen ? setPickerOpen(false) : openPicker())}
-            className={btnChip}
+            className={accountButton}
           >
             {pickerOpen ? 'Close' : 'Change'}
           </button>
@@ -260,7 +261,7 @@ function AvatarSection({
             <button
               onClick={() => pick('')}
               disabled={saving}
-              className={btnChip}
+              className={accountButton}
             >
               Remove
             </button>
@@ -269,13 +270,13 @@ function AvatarSection({
       </div>
 
       {pickerOpen && (
-        <div className="mt-4 bg-hextech-black/40 p-4 outline outline-icon/20 -outline-offset-1">
+        <div className="mt-4 border border-(--ab-line) bg-[#070d18] p-3 sm:p-4">
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search champions…"
             aria-label="Search champions"
-            className="mb-3 h-10 w-full bg-hextech-black/60 px-3 text-sm text-gold1 outline outline-icon/40 -outline-offset-1 placeholder:text-grey1/60 focus:outline-gold2/60"
+            className={`${inputClass} mb-3`}
           />
           {loadError ? (
             <p className="py-4 text-sm text-danger">
@@ -289,7 +290,7 @@ function AvatarSection({
           ) : filtered.length === 0 ? (
             <p className="py-4 text-sm text-grey1">No champions match.</p>
           ) : (
-            <div className="grid max-h-64 grid-cols-5 gap-2 overflow-y-auto sm:grid-cols-6">
+            <div className="grid max-h-64 grid-cols-[repeat(auto-fill,minmax(44px,1fr))] gap-2 overflow-y-auto sm:grid-cols-6">
               {filtered.map((c) => (
                 <button
                   key={c.id}
@@ -297,9 +298,9 @@ function AvatarSection({
                   disabled={saving}
                   title={c.name}
                   aria-label={`Use ${c.name} as avatar`}
-                  className={`aspect-square cursor-pointer outline -outline-offset-1 transition duration-150 hover:outline-gold2 disabled:cursor-not-allowed ${
+                  className={`aspect-square min-h-11 cursor-pointer bg-[#0b1524] outline -outline-offset-1 transition hover:outline-(--ab-gold) focus-visible:-outline-offset-2! disabled:cursor-not-allowed ${
                     c.id === me.avatar_champion_id
-                      ? 'outline-gold2'
+                      ? 'outline-(--ab-gold)'
                       : 'outline-icon/30'
                   }`}
                 >

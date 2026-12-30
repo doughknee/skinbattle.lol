@@ -89,7 +89,7 @@ function FeedRow({ row }: { row: TierFeedRow }) {
     <Link
       to="/battle/tier-drop"
       search={{ set: row.boardId }}
-      className="group flex flex-col gap-2 bg-hextech-black/30 p-4 outline outline-icon/15 -outline-offset-1 transition duration-150 hover:bg-hextech-black/50 hover:outline-gold2/50 sm:flex-row sm:items-center"
+      className="ab-cut-sm group flex flex-col gap-3 border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] p-4 transition-colors hover:border-(--ab-gold)/60 focus-visible:-outline-offset-4! sm:flex-row sm:items-center sm:p-5"
     >
       <div className="min-w-0 flex-1">
         <div className="mb-1 flex flex-wrap items-center gap-2">
@@ -98,11 +98,11 @@ function FeedRow({ row }: { row: TierFeedRow }) {
           >
             {AXIS_LABEL[row.boardType] ?? row.boardType}
           </span>
-          <span className="font-serif text-lg font-bold text-gold1 group-hover:text-gold2">
+          <span className="font-serif text-lg font-bold text-gold1 transition-colors group-hover:text-(--ab-gold) [overflow-wrap:anywhere]">
             {row.boardTitle}
           </span>
         </div>
-        <p className="flex items-center gap-1.5 text-xs text-grey1">
+        <p className="flex flex-wrap items-center gap-1.5 text-xs text-grey1 [overflow-wrap:anywhere]">
           <FontAwesomeIcon icon={faUser} className="h-3 text-gold2/60" />
           {row.who}
           <span className="text-icon/40">·</span>
@@ -111,12 +111,12 @@ function FeedRow({ row }: { row: TierFeedRow }) {
           {row.placed}/{row.total} placed
         </p>
         {row.sTier.length > 0 && (
-          <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="font-bold text-[#c8423a]">S</span>
+          <p className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="ab-cut-sm ab-tier-badge inline-grid size-6 place-items-center text-sm font-extrabold text-(--ab-gold)">S</span>
             {row.sTier.slice(0, 4).map((name) => (
               <span
                 key={name}
-                className="truncate bg-hextech-black/50 px-1.5 py-0.5 text-grey1 outline outline-icon/15 -outline-offset-1"
+                className="max-w-full bg-(--ab-base)/60 px-2 py-1 text-grey1 inset-ring inset-ring-white/10 [overflow-wrap:anywhere]"
               >
                 {name}
               </span>
@@ -227,17 +227,17 @@ function BrowsePage() {
       : 'tier lists and counting'
 
   return (
-    <div className="container mx-auto max-w-3xl px-6 pt-28 pb-16">
-      <nav className="mb-5 flex items-center gap-2 text-xs font-semibold text-grey1">
-        <Link to="/battle" className="transition-colors hover:text-gold1">
+    <div className="container mx-auto max-w-3xl px-4 pt-20 pb-16 sm:px-6 md:pt-24">
+      <nav aria-label="Breadcrumb" className="mb-3 flex flex-wrap items-center gap-x-2 text-sm font-semibold text-grey1">
+        <Link to="/battle" className="-mx-1 inline-flex min-h-11 min-w-11 items-center px-1 transition-colors hover:text-gold1">
           Battle
         </Link>
-        <span className="text-icon/40">/</span>
-        <Link to="/battle/tier-drop" className="transition-colors hover:text-gold1">
+        <span aria-hidden className="text-icon/40">/</span>
+        <Link to="/battle/tier-drop" className="-mx-1 inline-flex min-h-11 min-w-11 items-center px-1 transition-colors hover:text-gold1">
           Tier Drop
         </Link>
-        <span className="text-icon/40">/</span>
-        <span className="text-gold2">Community</span>
+        <span aria-hidden className="text-icon/40">/</span>
+        <span aria-current="page" className="text-gold2">Community</span>
       </nav>
 
       <header className="animate-fade-up mb-5">
@@ -245,7 +245,7 @@ function BrowsePage() {
           <FontAwesomeIcon icon={faLayerGroup} className="mr-2 h-3.5" />
           Community Tier Lists
         </p>
-        <h1 className="font-serif text-3xl font-bold text-gold1 md:text-4xl">
+        <h1 className="ab-page-title">
           What everyone's ranking
         </h1>
         <p className="mt-2 text-sm text-grey1">
@@ -255,7 +255,7 @@ function BrowsePage() {
       </header>
 
       {/* Search for a specific set (champion, line, year, …). */}
-      <div className="animate-fade-up relative mb-3">
+      <div className="animate-fade-up relative z-10 mb-3">
         <FontAwesomeIcon
           icon={faMagnifyingGlass}
           className="pointer-events-none absolute left-3 top-1/2 h-3.5 -translate-y-1/2 text-grey1/60"
@@ -265,11 +265,12 @@ function BrowsePage() {
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => setFocused(true)}
           onBlur={() => setTimeout(() => setFocused(false), 150)}
-          placeholder="Filter by a specific set: Jax, Project, 2021…"
-          className="w-full bg-hextech-black/40 py-2 pl-9 pr-3 text-sm text-gold1 outline outline-icon/20 -outline-offset-1 placeholder:text-grey1/50 focus:outline-gold2/60"
+          aria-label="Filter by a specific set"
+          placeholder="Find a set by name, year or price…"
+          className="min-h-11 w-full border border-[#c8aa6e]/30 bg-[#0b1524] py-2 pl-9 pr-3 text-gold1 transition-colors placeholder:text-grey1 focus:border-(--ab-gold)"
         />
         {focused && suggestions.length > 0 && (
-          <ul className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto bg-hextech-black outline outline-icon/30 -outline-offset-1">
+          <ul className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto border border-(--ab-line) bg-[#0b1524] shadow-xl">
             {suggestions.map((s) => (
               <li key={s.boardId}>
                 <button
@@ -277,7 +278,7 @@ function BrowsePage() {
                     e.preventDefault()
                     pickSet(s)
                   }}
-                  className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left text-sm text-gold1 transition-colors hover:bg-gold5/15"
+                  className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left text-sm text-gold1 transition-colors hover:bg-gold5/15"
                 >
                   <span className="truncate font-semibold">{s.label}</span>
                   <span className="shrink-0 text-[10px] uppercase tracking-wide text-grey1/60">
@@ -293,19 +294,19 @@ function BrowsePage() {
       {/* The active specific-set filter, or the broad axis chips. */}
       {board ? (
         <div className="animate-fade-up mb-5">
-          <span className="inline-flex items-center gap-2 bg-gold5/25 px-3 py-1.5 text-sm font-bold text-gold1 outline outline-gold2/60 -outline-offset-1">
+          <span className="ab-cut-sm inline-flex min-h-11 max-w-full items-center gap-2 bg-(--ab-gold) pl-3 text-sm font-extrabold text-(--ab-base) shadow-[inset_0_-3px_#b88b34] [overflow-wrap:anywhere]">
             {AXIS_LABEL[board.axis] ?? board.axis}: {board.label}
             <button
               onClick={clearSet}
               aria-label="Clear filter"
-              className="cursor-pointer text-gold2 transition-colors hover:text-gold1"
+              className="grid size-11 shrink-0 cursor-pointer place-items-center transition-colors hover:bg-black/10 focus-visible:-outline-offset-4!"
             >
               <FontAwesomeIcon icon={faXmark} className="h-3.5" />
             </button>
           </span>
         </div>
       ) : (
-        <div className="animate-fade-up mb-5 flex flex-wrap gap-1.5">
+        <div className="animate-fade-up mb-5 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
           {FILTERS.map((f) => {
             const active = f.key === axis
             return (
@@ -313,10 +314,11 @@ function BrowsePage() {
                 key={f.label}
                 onClick={() => selectAxis(f.key)}
                 disabled={loading}
-                className={`cursor-pointer px-3 py-1.5 text-sm font-semibold outline -outline-offset-1 transition-colors duration-150 disabled:opacity-60 ${
+                aria-pressed={active}
+                className={`min-h-11 cursor-pointer px-1 text-sm font-extrabold motion-safe:transition-colors disabled:opacity-60 sm:px-4 ${
                   active
-                    ? 'bg-gold5/25 text-gold1 outline-gold2/60'
-                    : 'text-grey1 outline-icon/15 hover:text-gold2'
+                    ? 'ab-cut-sm bg-(--ab-gold) text-(--ab-base) shadow-[inset_0_-3px_#b88b34] hover:bg-[#ffe79e] focus-visible:-outline-offset-4!'
+                    : 'bg-[#0b1524] text-gold1 inset-ring inset-ring-[#c8aa6e]/25 hover:bg-[#c8aa6e]/10 hover:inset-ring-(--ab-gold)'
                 }`}
               >
                 {f.label}
@@ -331,7 +333,7 @@ function BrowsePage() {
           {loading ? 'Loading…' : 'No tier lists here yet.'}
         </p>
       ) : (
-        <div className="stagger flex flex-col gap-2">
+        <div className="stagger flex flex-col gap-3">
           {rows.map((row, i) => (
             <FeedRow
               key={`${board?.boardId ?? axis ?? 'all'}-${row.boardId}-${row.at}-${i}`}
@@ -346,7 +348,7 @@ function BrowsePage() {
           <button
             onClick={loadMore}
             disabled={loading}
-            className="flex cursor-pointer items-center gap-2 bg-hextech-black/50 px-5 py-2.5 text-sm font-bold text-gold2 outline outline-icon/25 -outline-offset-1 transition duration-150 hover:text-gold1 hover:outline-gold2/60 disabled:opacity-50"
+            className="ab-cut-sm inline-flex min-h-11 cursor-pointer items-center justify-center bg-[#0b1524] px-5 py-2 text-sm font-bold text-gold1 inset-ring inset-ring-[#c8aa6e]/30 transition-colors hover:bg-[#c8aa6e]/10 hover:inset-ring-(--ab-gold) focus-visible:-outline-offset-4! disabled:opacity-50"
           >
             {loading ? 'Loading…' : 'Show more'}
           </button>

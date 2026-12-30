@@ -1,11 +1,11 @@
 import { useAuth } from '~/lib/useAuth'
-import { btnSecondarySm } from '~/lib/ui'
+import { accountButton } from '~/components/SecuritySettings'
 
 export default function LogoutButton() {
   const { logout } = useAuth()
 
   return (
-    <button onClick={logout} className={`${btnSecondarySm} w-full`}>
+    <button onClick={logout} className={`${accountButton} w-full`}>
       Logout
     </button>
   )
