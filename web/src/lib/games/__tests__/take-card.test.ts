@@ -67,9 +67,9 @@ describe('personalTakeState', () => {
         { skinId: '5', yourRank: 3, communityRank: 5, rankDiff: 2 },
       ],
       communityTop3: [
-        { skinId: '1', communityRank: 1 },
-        { skinId: '2', communityRank: 2 },
-        { skinId: '3', communityRank: 3 },
+        { skinId: '1', communityRank: 1, communityTied: false },
+        { skinId: '2', communityRank: 2, communityTied: true },
+        { skinId: '3', communityRank: 2, communityTied: true },
       ],
       hotTake: { skinName: 'K/DA ALL OUT Akali', yourRank: 1, communityRank: 6 },
     })
@@ -77,7 +77,7 @@ describe('personalTakeState', () => {
     const text = buildTakeShareText(take)
     expect(text).toBe(`My Akali Top 3 on SkinBattle (after 7 duels):
 1. K/DA ALL OUT Akali (Community #6)
-2. True Damage Akali (Community #2)
+2. True Damage Akali (Community T#2)
 3. Blood Moon Akali (Community #5)
 Community #1: Prestige Coven Akali · Overlap: 1/3
 Vote yours: https://skinbattle.lol/battle?champion=akali`)
@@ -101,7 +101,7 @@ Vote yours: https://skinbattle.lol/battle?champion=akali`)
     expect(text).toBe(`My League Skin Top 3 on SkinBattle (after 10 duels):
 1. Star Guardian Lux (Community #1)
 2. K/DA ALL OUT Akali (Community #7)
-3. True Damage Akali (Community #3)
+3. True Damage Akali (Community T#3)
 Community #1: Star Guardian Lux · Overlap: 2/3
 Vote yours: https://skinbattle.lol/battle`)
     expect(text).not.toContain('—')
@@ -135,8 +135,49 @@ Vote yours: https://skinbattle.lol/battle`)
     expect(buildTakeShareText(take)).toContain('Community #1: Cosmic Lux · Exact match')
   })
 
+  it('compares positions when a three-skin wardrobe fills the podium', async () => {
+    db.exec(`
+      DELETE FROM catalog_skins WHERE id IN ('3', '4', '5');
+      UPDATE user_skin_ratings SET rating = 1700 WHERE skin_id = '6';
+    `)
+    const reversed = await personalTakeState(token, 'akali')
+    expect(reversed).toMatchObject({
+      poolSize: 3, exactMatches: 1, top3Overlap: 1,
+      yourTop3: [{ communityRank: 3 }, { communityRank: 2 }, { communityRank: 1 }],
+    })
+    expect(buildTakeShareText(reversed)).toContain('Order match: 1/3')
+    expect(buildTakeShareText(reversed)).not.toContain('Overlap:')
+
+    db.exec(`
+      UPDATE user_skin_ratings SET rating = 1800 WHERE skin_id = '1';
+      UPDATE user_skin_ratings SET rating = 1400 WHERE skin_id = '6';
+    `)
+    const exact = await personalTakeState(token, 'akali')
+    expect(exact).toMatchObject({ poolSize: 3, exactMatches: 3, top3Overlap: 3 })
+    expect(buildTakeShareText(exact)).toContain('Community #1: Prestige Coven Akali · Exact order')
+  })
+
+  it('counts a tie for third even when the other skin takes the last display slot', async () => {
+    db.exec(`
+      UPDATE skin_ratings SET rating = 1500 WHERE skin_id = '3';
+      UPDATE user_skin_ratings SET rating = 1800 WHERE skin_id = '1';
+      UPDATE user_skin_ratings SET rating = 1750 WHERE skin_id = '2';
+      INSERT INTO user_skin_ratings VALUES ('me', '4', 1700, 1);
+    `)
+    const take = await personalTakeState(token, 'akali')
+    expect(take.communityTop3).toHaveLength(3)
+    expect(take.communityTop3.map((s) => s.skinId)).toEqual(['1', '2', '3'])
+    expect(take.communityTop3[2]).toMatchObject({ communityRank: 3, communityTied: true })
+    expect(take.yourTop3[2]).toMatchObject({
+      skinId: '4', yourRank: 3, communityRank: 3, communityTied: true, rankDiff: 0,
+    })
+    expect(take).toMatchObject({ top3Overlap: 3, exactMatches: 3, hotTake: null })
+    expect(buildTakeShareText(take)).toContain('3. Infernal Akali (Community T#3)')
+  })
+
   it('distinguishes consensus from the same three skins in reverse order', async () => {
     db.exec(`
+      UPDATE skin_ratings SET rating = 1550 WHERE skin_id = '3';
       UPDATE user_skin_ratings SET rating = 1800 WHERE skin_id = '1';
       INSERT INTO user_skin_ratings VALUES ('me','3',1700,1);
       UPDATE user_skin_ratings SET rating = 1750 WHERE skin_id = '2';

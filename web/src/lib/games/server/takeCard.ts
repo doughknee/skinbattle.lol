@@ -69,8 +69,8 @@ export async function personalTakeState(
       db.prepare('SELECT COUNT(*) AS poolSize FROM catalog_skins WHERE num != 0').get()!.poolSize,
   )
 
-  // Rank the whole field before slicing either podium. A personal pick can
-  // have no community rating, so keep it even when the rank join misses.
+  // Equal ratings share a rank. Only the three display slots use a tiebreaker,
+  // so a personal pick outside the visible podium can still tie for third.
   const rows = db
     .prepare(
       `
@@ -85,16 +85,18 @@ export async function personalTakeState(
       WHERE u.user_id = ? AND u.battles > 0
       ORDER BY yourRank LIMIT 3
     ), community AS (
-      SELECT c.id, ROW_NUMBER() OVER (
-        ORDER BY r.rating DESC, c.champion_id, c.num
-      ) AS communityRank
+      SELECT c.id,
+             RANK() OVER (ORDER BY r.rating DESC) AS communityRank,
+             ROW_NUMBER() OVER (ORDER BY r.rating DESC, c.champion_id, c.num) AS communityPos,
+             COUNT(*) OVER (PARTITION BY r.rating) > 1 AS communityTied
       FROM skin_ratings r JOIN pool c ON c.id = r.skin_id
       WHERE r.battles > 0
     )
     SELECT c.id AS skinId, c.name AS skinName, c.splash_url AS splashUrl,
-           m.yourRank, r.communityRank
+           m.yourRank, r.communityRank, r.communityPos, r.communityTied
     FROM pool c LEFT JOIN mine m ON m.id = c.id LEFT JOIN community r ON r.id = c.id
-    WHERE m.yourRank IS NOT NULL OR r.communityRank <= 3
+    WHERE m.yourRank IS NOT NULL OR r.communityPos <= 3
+    ORDER BY r.communityPos
   `,
     )
     .all(championSlug, championSlug, userId) as unknown as Array<{
@@ -103,34 +105,36 @@ export async function personalTakeState(
     splashUrl: string
     yourRank: number | null
     communityRank: number | null
+    communityPos: number | null
+    communityTied: number | null
   }>
 
   const yourTop3: PersonalTakeSkin[] = []
   const communityTop3: CommunityTakeSkin[] = []
-  for (const { yourRank, communityRank, ...skin } of rows) {
+  for (const { yourRank, communityRank, communityPos, communityTied, ...art } of rows) {
+    const skin = { ...art, communityTied: Boolean(communityTied) }
     if (yourRank !== null) {
       const rankDiff = communityRank === null ? null : communityRank - yourRank
       yourTop3.push({ ...skin, yourRank, communityRank, rankDiff })
     }
-    if (communityRank !== null && communityRank <= 3) {
+    if (communityRank !== null && communityPos !== null && communityPos <= 3) {
       communityTop3.push({ ...skin, communityRank })
     }
   }
   yourTop3.sort((a, b) => a.yourRank - b.yourRank)
-  communityTop3.sort((a, b) => a.communityRank - b.communityRank)
   const exactMatches = yourTop3.filter((s) => s.rankDiff === 0).length
-  // With only two skins, inclusion is automatic. Compare positions instead.
-  const top3Overlap = poolSize < 3
+  // When the whole wardrobe fits on the podium, only the order matters.
+  const top3Overlap = poolSize <= 3
     ? exactMatches
     : yourTop3.filter((s) => s.communityRank !== null && s.communityRank <= 3).length
   let hotTake: PersonalTakeState['hotTake'] = null
   let largestGap = 1
-  for (const { skinName, yourRank, communityRank, rankDiff } of yourTop3) {
+  for (const { skinName, yourRank, communityRank, communityTied, rankDiff } of yourTop3) {
     if (communityRank === null || rankDiff === null) continue
     const flippedLeader = poolSize < 3 && yourRank === 1 && rankDiff !== 0
     if (flippedLeader || Math.abs(rankDiff) > largestGap) {
       largestGap = Math.abs(rankDiff)
-      hotTake = { skinName, yourRank, communityRank }
+      hotTake = { skinName, yourRank, communityRank, communityTied }
     }
   }
   return {

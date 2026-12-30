@@ -55,10 +55,10 @@ export default function Toaster() {
   return (
     <div
       aria-live="polite"
-      className="fixed bottom-[calc(var(--ab-bottom-height)+0.75rem)] md:bottom-6 left-1/2 z-[100] flex w-full max-w-sm -translate-x-1/2 flex-col items-center gap-2 px-4"
+      className="pointer-events-none fixed top-[calc(var(--ab-nav-height)+0.75rem)] left-1/2 z-[100] flex w-full max-w-sm -translate-x-1/2 flex-col items-center gap-2 px-4 md:top-auto md:bottom-6"
     >
       {toasts.map((t) => {
-        const look = `w-fit max-w-full bg-hextech-black/95 px-4 py-2.5 text-sm font-semibold shadow-lg outline -outline-offset-1 backdrop-blur ${
+        const look = `w-fit max-w-full bg-[#080f1c] px-4 py-2.5 text-sm font-semibold shadow-lg outline -outline-offset-1 md:bg-hextech-black/95 md:backdrop-blur ${
           t.type === 'error'
             ? 'text-danger outline-danger-border/60'
             : 'text-gold1 outline-gold2/60'
@@ -70,7 +70,7 @@ export default function Toaster() {
             href={t.href}
             target="_blank"
             rel="noopener noreferrer"
-            className={`${look} pointer-events-auto cursor-pointer transition duration-150 hover:outline-gold2`}
+            className={`${look} pointer-events-auto min-h-11 min-w-11 cursor-pointer transition duration-150 hover:outline-gold2`}
           >
             {t.message} <span aria-hidden>→</span>
           </a>

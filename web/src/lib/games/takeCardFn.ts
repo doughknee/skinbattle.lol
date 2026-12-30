@@ -4,6 +4,7 @@ interface TakeSkin {
   skinId: string
   skinName: string
   splashUrl: string
+  communityTied: boolean
 }
 
 export interface PersonalTakeSkin extends TakeSkin {
@@ -20,6 +21,7 @@ export interface PersonalTakeHotTake {
   skinName: string
   yourRank: number
   communityRank: number
+  communityTied: boolean
 }
 
 export interface PersonalTakeState {
@@ -38,22 +40,31 @@ export function takeBattleUrl({ championSlug }: PersonalTakeState): string {
   return 'https://skinbattle.lol/battle' + (championSlug ? `?champion=${championSlug}` : '')
 }
 
+export function communityRankLabel({
+  communityRank,
+  communityTied,
+}: Pick<PersonalTakeSkin, 'communityRank' | 'communityTied'>): string {
+  if (communityRank === null) return 'unranked'
+  return `${communityTied ? 'T' : ''}#${communityRank}`
+}
+
 export function buildTakeShareText(state: PersonalTakeState): string {
-  const { championName, picksInScope, yourTop3, communityTop3, top3Overlap } = state
+  const { championName, picksInScope, yourTop3, communityTop3, top3Overlap, exactMatches } = state
   const size = yourTop3.length
   if (!size) return `Vote yours: ${takeBattleUrl(state)}`
   const leader = communityTop3[0]
-  const comparison =
-    state.poolSize < 3
-      ? state.exactMatches === size ? 'Exact match' : 'Flipped #1'
-      : `Overlap: ${top3Overlap}/${size}${state.exactMatches === 3 ? ' (exact order)' : ''}`
+  let comparison = `Overlap: ${top3Overlap}/${size}${exactMatches === size ? ' (exact order)' : ''}`
+  if (state.poolSize === 2) {
+    comparison = exactMatches === size ? 'Exact match' : 'Flipped #1'
+  } else if (state.poolSize === 3) {
+    comparison = exactMatches === 3 ? 'Exact order' : `Order match: ${exactMatches}/3`
+  }
   return [
     `My ${championName ?? 'League Skin'} Top ${size} on SkinBattle (after ${picksInScope} ${picksInScope === 1 ? 'duel' : 'duels'}):`,
     ...yourTop3.map(
-      ({ skinName, yourRank, communityRank }) =>
-        `${yourRank}. ${skinName} (Community ${communityRank === null ? 'unranked' : '#' + communityRank})`,
+      (skin) => `${skin.yourRank}. ${skin.skinName} (Community ${communityRankLabel(skin)})`,
     ),
-    ...(leader ? [`Community #1: ${leader.skinName} · ${comparison}`] : []),
+    ...(leader ? [`Community ${communityRankLabel(leader)}: ${leader.skinName} · ${comparison}`] : []),
     `Vote yours: ${takeBattleUrl(state)}`,
   ].join('\n')
 }

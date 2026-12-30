@@ -5,6 +5,7 @@ import { faArrowRight, faCheck, faCopy, faShareNodes } from '@fortawesome/free-s
 import { toast } from '~/components/Toaster'
 import {
   buildTakeShareText,
+  communityRankLabel,
   takeBattleUrl,
   type CommunityTakeSkin,
   type PersonalTakeSkin,
@@ -58,8 +59,8 @@ function Podium({
           const exact = personal && skin.rankDiff === 0
           return (
             <li key={skin.skinId} className="flex min-h-16 items-center gap-2 py-2 sm:gap-3">
-              <span className="ab-cut-sm w-8 shrink-0 bg-(--ab-base) py-1 text-center text-sm font-extrabold text-(--ab-gold) tabular-nums">
-                #{personal ? skin.yourRank : skin.communityRank}
+              <span className="ab-cut-sm w-10 shrink-0 bg-(--ab-base) py-1 text-center text-sm font-extrabold text-(--ab-gold) tabular-nums">
+                {personal ? `#${skin.yourRank}` : communityRankLabel(skin)}
               </span>
               <img
                 width={64}
@@ -77,10 +78,8 @@ function Podium({
                     className={`mt-1 block w-fit border-l-2 pl-1.5 text-xs font-semibold ${exact ? 'text-(--ab-live)' : 'text-(--ab-gold)'}`}
                   >
                     {exact
-                      ? 'Exact match'
-                      : skin.communityRank === null
-                        ? 'Community unranked'
-                        : `Community #${skin.communityRank}`}
+                      ? skin.communityTied ? `Exact match (tied #${skin.communityRank})` : 'Exact match'
+                      : `Community ${communityRankLabel(skin)}`}
                   </span>
                 )}
               </div>
@@ -115,7 +114,8 @@ export function PersonalTakeCard({ state, onKeepVoting, compact }: PersonalTakeC
   const exactLock = state.exactMatches === size
   let badge = `${top3Overlap}/${size} match with community`
   if (exactLock) badge = `${size}/${size} Consensus Lock`
-  else if (state.poolSize < 3) badge = 'Flipped #1'
+  else if (state.poolSize === 2) badge = 'Flipped #1'
+  else if (state.poolSize === 3) badge = `${state.exactMatches}/3 Exact Order`
   else if (top3Overlap === size) badge = `${size}/${size} Same Top ${size}`
 
   async function copyForReddit() {
@@ -182,8 +182,7 @@ export function PersonalTakeCard({ state, onKeepVoting, compact }: PersonalTakeC
         {hotTake && (
           <p className="mt-3 border-l-2 border-(--ab-gold) bg-(--ab-base) px-3 py-2 text-sm leading-relaxed text-gold1 [overflow-wrap:anywhere]">
             <strong className="text-(--ab-gold)">Biggest disagreement:</strong> You put{' '}
-            {hotTake.skinName} #{hotTake.yourRank}. The community has it #
-            {hotTake.communityRank}.
+            {hotTake.skinName} #{hotTake.yourRank}. The community has it {communityRankLabel(hotTake)}.
           </p>
         )}
 
