@@ -74,7 +74,7 @@ export const Route = createRootRoute({
       { rel: 'preconnect', href: 'https://raw.communitydragon.org' },
       {
         rel: 'stylesheet',
-        href: 'https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700;800&family=Marcellus&display=swap',
+        href: 'https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap',
       },
       { rel: 'stylesheet', href: globalCss },
     ],
@@ -127,15 +127,7 @@ function RootDocument({
       </head>
       {/* Column flex so the footer sits at the viewport bottom even on short
           pages (account, games) instead of floating mid-screen. */}
-      <body className="antialiased flex min-h-screen flex-col">
-        {/* Viewport-anchored page gradient. A fixed element composites on the
-            GPU, unlike background-attachment: fixed on <html>, which forces a
-            full gradient repaint on every scroll frame (the html bg-gradientTop
-            only shows during overscroll rubber-banding). */}
-        <div
-          aria-hidden
-          className="fixed inset-0 -z-10 bg-linear-220 from-gradientTop via-blue7 to-gradientBottom"
-        />
+      <body className="flex min-h-screen flex-col bg-(--ab-base) antialiased">
         {children}
         <Scripts />
       </body>

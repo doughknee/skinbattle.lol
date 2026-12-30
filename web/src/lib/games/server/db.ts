@@ -52,6 +52,10 @@ CREATE INDEX IF NOT EXISTS idx_game_events_user ON game_events (user_id, game, p
 -- by matchup, so index the pair key straight out of the JSON payload.
 CREATE INDEX IF NOT EXISTS idx_game_events_battle_pair
   ON game_events (game, type, json_extract(payload, '$.pairKey'));
+CREATE INDEX IF NOT EXISTS idx_game_events_battle_winner
+  ON game_events (game, type, json_extract(payload, '$.winnerId'));
+CREATE INDEX IF NOT EXISTS idx_game_events_battle_loser
+  ON game_events (game, type, json_extract(payload, '$.loserId'));
 -- Puzzle guess consensus ("N others also guessed this skin today") counts
 -- guess_submitted rows by the guessed skin for a given game + day.
 CREATE INDEX IF NOT EXISTS idx_game_events_guess

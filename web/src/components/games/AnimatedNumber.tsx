@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
 
 // Client-only Motion+ AnimateNumber.
 //
@@ -46,6 +46,22 @@ export function AnimatedNumber({
     }
   }, [])
 
-  const number = Comp ? <Comp format={format}>{value}</Comp> : plain(value, format)
-  return className ? <span className={className}>{number}</span> : <>{number}</>
+  // Motion+ labels an inner generic span. Its public props only reach
+  // the outer span, so remove the generated label after each number change.
+  const visual = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    visual.current?.querySelectorAll('[aria-label]').forEach((node) => {
+      node.removeAttribute('aria-label')
+    })
+  }, [Comp, format, value])
+
+  const text = plain(value, format)
+  return (
+    <span className={className}>
+      <span className="sr-only">{text}</span>
+      <span ref={visual} aria-hidden="true">
+        {Comp ? <Comp format={format}>{value}</Comp> : text}
+      </span>
+    </span>
+  )
 }

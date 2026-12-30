@@ -9,6 +9,7 @@
 
 import type { DatabaseSync } from 'node:sqlite'
 import type { HomeSlide, HomeState } from '../types'
+import type { HomeArenaState, HomeShowdown } from '../homeArenaFn'
 import { getDb } from './db'
 import {
   allCatalogSkins,
@@ -123,5 +124,120 @@ export async function homeState(): Promise<HomeState> {
       drought.rows.length > 0
         ? { top: drought.rows.slice(0, DROUGHT_ROWS), stats: drought.stats }
         : null,
+  }
+}
+
+// The price comparison travels with the public showdown, including an
+// explicit fallback for wardrobes with no price or ranking evidence.
+declare module '../homeArenaFn' {
+  interface HomeShowdown {
+    cost: number | null
+    isUpset: boolean
+  }
+}
+
+// Match the ranking slices' order, including catalog order on exact ties.
+// Keep the unrounded rating until after selecting the leader and the ranks.
+export async function homeArenaState(): Promise<HomeArenaState> {
+  const db = getDb()
+  await ensureCatalog(db)
+  const catalog = allCatalogSkins(db)
+  const byId = new Map(catalog.map((skin) => [skin.id, skin]))
+  const ratings = db
+    .prepare(
+      `SELECT r.skin_id, r.rating, r.battles ${RATED_IN_CATALOG}
+       ORDER BY r.rating DESC, c.champion_id, c.num`,
+    )
+    .all() as unknown as { skin_id: string; rating: number; battles: number }[]
+
+  const rated = ratings.map((row) => ({
+    skin: byId.get(row.skin_id)!,
+    rating: Math.round(row.rating),
+    battles: row.battles,
+  }))
+
+  function feature(skin: CatalogSkin, rating: number | null) {
+    return {
+      skinId: skin.id,
+      slug: skinSlug(skin.name, skin.id),
+      championId: skin.championId,
+      championSlug: skin.championId.toLowerCase(),
+      championName: skin.championName,
+      splashUrl: skin.splashUrl,
+      rating,
+    }
+  }
+
+  const showdowns: HomeShowdown[] = []
+  for (const championId of ['Akali', 'Ezreal', 'Irelia']) {
+    const wardrobe = catalog.filter((s) => s.championId === championId)
+    const standings = rated
+      .filter((r) => r.skin.championId === championId)
+      .map((r) => ({ ...r, cost: factsFor(r.skin.id)?.cost ?? null }))
+
+    // Count actual price reversals within this wardrobe. A budget skin
+    // beats dearer rivals, or a premium skin trails cheaper ones. A tied
+    // Elo display or an unknown price is never evidence of an upset.
+    let pick = standings[0]
+    let mostReversals = 0
+    for (const entry of standings) {
+      const { cost, rating } = entry
+      if (cost === null || (cost > 750 && cost < 1820)) continue
+      const reversals = standings.filter((other) =>
+        other.cost !== null && (cost <= 750
+          ? other.cost > cost && other.rating < rating
+          : other.cost < cost && other.rating > rating),
+      ).length
+      if (reversals > mostReversals) {
+        pick = entry
+        mostReversals = reversals
+      }
+    }
+    const skin = pick?.skin ?? wardrobe[0]
+    if (!skin) continue
+    showdowns.push({
+      ...feature(skin, pick?.rating ?? null),
+      skinName: skin.name,
+      cost: factsFor(skin.id)?.cost ?? null,
+      isUpset: mostReversals > 0,
+      rank: pick ? standings.indexOf(pick) + 1 : null,
+      totalSkins: wardrobe.length,
+    })
+  }
+
+  const leader = rated[0]
+  const spotlight = leader?.skin ?? pickSlides(db, puzzleDay())[0] ?? catalog[0]
+  function art(name: string, index: number) {
+    return (
+      catalog.find((s) => s.name === name)?.splashUrl ||
+      rated[index]?.skin.splashUrl ||
+      leader?.skin.splashUrl ||
+      catalog[index]?.splashUrl ||
+      catalog[0]?.splashUrl ||
+      ''
+    )
+  }
+
+  return {
+    showdowns,
+    spotlight: spotlight
+      ? {
+          ...feature(spotlight, leader?.rating ?? null),
+          name: spotlight.name,
+          battles: leader?.battles ?? 0,
+        }
+      : null,
+    arcadeArt: {
+      splashdle: art('Spirit Blossom Ahri', 0),
+      tierDrop: art('K/DA ALL OUT Akali', 1),
+      chromaVision: art('Stargazer Vex', 2),
+      pricePoint: art('Battle Academia Ezreal', 3),
+    },
+    community: {
+      battles: communityBattleCount(db),
+      rated: ratedCount(db),
+      catalog: catalogSkinTotal(db),
+      champions: championCount(db),
+    },
   }
 }

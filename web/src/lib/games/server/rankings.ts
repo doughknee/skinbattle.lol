@@ -122,9 +122,36 @@ function resolveSlice(db: DatabaseSync, slice: string): Slice | null {
 
 // ─── state ──────────────────────────────────────────────────────────────────
 
+// Constant JSON paths match the winner and loser expression indexes. Count
+// each side separately so only the requested skins' appearances are visited.
+function headToHeadCounts(db: DatabaseSync, skinIds: string[]) {
+  const counts = new Map<string, number>()
+  if (!skinIds.length) return counts
+  const ids = JSON.stringify(skinIds)
+  const results = db.prepare(
+    `SELECT json_extract(payload, '$.winnerId') AS skin_id, COUNT(*) AS appearances
+       FROM game_events
+      WHERE game = 'quick-battle' AND type = 'battle_voted'
+        AND json_extract(payload, '$.winnerId') IN (SELECT value FROM json_each(?))
+      GROUP BY skin_id
+      UNION ALL
+     SELECT json_extract(payload, '$.loserId') AS skin_id, COUNT(*) AS appearances
+       FROM game_events
+      WHERE game = 'quick-battle' AND type = 'battle_voted'
+        AND json_extract(payload, '$.loserId') IN (SELECT value FROM json_each(?))
+      GROUP BY skin_id`,
+  ).all(ids, ids)
+  for (const result of results) {
+    const id = String(result.skin_id)
+    counts.set(id, (counts.get(id) ?? 0) + Number(result.appearances))
+  }
+  return counts
+}
+
 export async function rankingsState(
   slice: string,
   offset = 0,
+  { includeH2h = true, limit = ROW_CAP }: { includeH2h?: boolean; limit?: number } = {},
 ): Promise<RankingsState | null> {
   const db = getDb()
   await ensureCatalog(db)
@@ -135,13 +162,14 @@ export async function rankingsState(
     (
       db
         .prepare(
-          'SELECT skin_id, rating, uncertainty, battles FROM skin_ratings WHERE battles > 0',
+          'SELECT skin_id, rating, uncertainty, battles, wins FROM skin_ratings WHERE battles > 0',
         )
         .all() as unknown as {
         skin_id: string
         rating: number
         uncertainty: number
         battles: number
+        wins: number
       }[]
     ).map((r) => [r.skin_id, r]),
   )
@@ -159,12 +187,22 @@ export async function rankingsState(
   // Clamp the page start: negative or fractional input degrades to page
   // one, past-the-end yields an empty page (the client stops asking).
   const start = Math.min(Math.max(0, Math.trunc(offset)), rated.length)
-  const rows: RankingRow[] = rated.slice(start, start + ROW_CAP).map((x, i) => ({
+  const pageSize = Number.isFinite(limit)
+    ? Math.min(ROW_CAP, Math.max(1, Math.trunc(limit)))
+    : ROW_CAP
+  const page = rated.slice(start, start + pageSize)
+  const h2h = includeH2h === false
+    ? null
+    : headToHeadCounts(db, page.map((x) => x.skin.id))
+  const rows: RankingRow[] = page.map((x, i) => ({
     rank: start + i + 1,
     skinId: x.skin.id,
     slug: skinSlug(x.skin.name, x.skin.id),
     name: x.skin.name,
     championName: x.skin.championName,
+    championId: x.skin.championId,
+    wins: x.r.wins,
+    ...(h2h && { h2hBattles: h2h.get(x.skin.id) ?? 0 }),
     splashUrl: x.skin.splashUrl,
     rating: Math.round(x.r.rating),
     uncertainty: Math.round(x.r.uncertainty),

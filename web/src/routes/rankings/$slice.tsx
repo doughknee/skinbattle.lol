@@ -1,24 +1,24 @@
 import { createFileRoute, Link, notFound } from '@tanstack/react-router'
-import { fallbackToRaw, skinThumb } from '~/lib/img'
+import {
+  RankingHeading,
+  VisualLeaderboardRows,
+  VisualPodium,
+} from '~/components/PodiumCard'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { usePostHog } from 'posthog-js/react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
   faChevronDown,
-  faCrown,
   faFlaskVial,
   faHourglassHalf,
   faLayerGroup,
   faMagnifyingGlass,
-  faRankingStar,
-  faShuffle,
 } from '@fortawesome/free-solid-svg-icons'
-import EmptyState from '~/components/EmptyState'
 import ErrorState from '~/components/ErrorState'
 import JsonLd from '~/components/JsonLd'
 import ShareRanking from '~/components/ShareRanking'
-import Verdict from '~/components/Verdict'
-import { btnChip, btnPrimarySm, btnSecondarySm } from '~/lib/ui'
+import { RankingSummary } from '~/components/Verdict'
+import { btnChip, btnSecondarySm } from '~/lib/ui'
 import { fetchRankings, fetchRankingsIndex, fetchRoadmap } from '~/lib/games/serverFns'
 import { canonicalLink, ogMeta } from '~/lib/games/ogMeta'
 import { breadcrumbJsonLd, itemListJsonLd } from '~/lib/games/jsonLd'
@@ -102,169 +102,7 @@ export const Route = createFileRoute('/rankings/$slice')({
 
 // ─── the ranking ────────────────────────────────────────────────────────────
 
-// Pinned to a lookup rather than toLocaleDateString: this string is built on
-// the server and again on the client during hydration, so an ambient locale or
-// timezone would make the two disagree. Pure string math over the ISO date
-// cannot drift.
-const MONTHS = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-]
-
-const releaseLabel = (iso: string | null): string | null => {
-  const m = iso ? /^(\d{4})-(\d{2})/.exec(iso) : null
-  const month = m ? MONTHS[Number(m[2]) - 1] : undefined
-  return m && month ? `${month} ${m[1]}` : null
-}
-
 const n = (v: number): string => v.toLocaleString('en-US')
-
-// A real <table>, because a ranking with evidence columns is tabular data and
-// nothing else. It is entirely server-rendered - no JS runs to produce a row -
-// so a crawler, a reader with scripts off, and an answer engine all read the
-// same ordered list the browser paints. That is the whole point of the page.
-//
-// Responsive by dropping SECONDARY columns only. Rank, skin and rating are in
-// every viewport: a phone that hides the ranking is not showing the ranking.
-// Champion moves under the skin name below sm rather than disappearing.
-function RankingTable({
-  rows,
-  caption,
-}: {
-  rows: RankingRow[]
-  caption: string
-}) {
-  const th = 'py-2 font-normal'
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm">
-        <caption className="sr-only">{caption}</caption>
-        <thead className="text-xs uppercase tracking-widest text-grey1">
-          <tr className="border-b border-icon/25">
-            <th scope="col" className={`${th} w-10 pr-2 text-right`}>
-              #
-            </th>
-            <th scope="col" className={`${th} pl-3`}>
-              Skin
-            </th>
-            <th scope="col" className={`${th} hidden pl-3 sm:table-cell`}>
-              Champion
-            </th>
-            <th scope="col" className={`${th} pl-3 text-right`}>
-              Rating
-            </th>
-            <th
-              scope="col"
-              className={`${th} hidden pl-3 text-right sm:table-cell`}
-            >
-              Battles
-            </th>
-            <th
-              scope="col"
-              className={`${th} hidden pl-3 text-right md:table-cell`}
-            >
-              RP
-            </th>
-            <th
-              scope="col"
-              className={`${th} hidden pl-3 text-right md:table-cell`}
-            >
-              Released
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => {
-            const first = row.rank === 1
-            const released = releaseLabel(row.release)
-            return (
-              <tr
-                key={row.skinId}
-                className="group border-b border-icon/10 transition duration-150 hover:bg-hextech-black/50"
-              >
-                <th
-                  scope="row"
-                  className={`py-2 pr-2 text-right font-serif font-bold tabular-nums ${
-                    first ? 'text-gold2' : 'text-grey1'
-                  }`}
-                >
-                  {first && (
-                    <FontAwesomeIcon
-                      icon={faCrown}
-                      className="mr-1 h-3 align-baseline"
-                      aria-label="Top rated"
-                    />
-                  )}
-                  {row.rank}
-                </th>
-                <td className="py-2 pl-3">
-                  <Link
-                    to="/skins/$slug"
-                    params={{ slug: row.slug }}
-                    className="flex items-center gap-3"
-                  >
-                    <img
-                      src={skinThumb(row.splashUrl, 192)}
-                      data-raw={row.splashUrl}
-                      onError={fallbackToRaw}
-                      alt=""
-                      loading={row.rank <= 10 ? 'eager' : 'lazy'}
-                      decoding="async"
-                      className="aspect-video w-14 shrink-0 object-cover object-[50%_20%] outline outline-icon/15 -outline-offset-1 transition duration-150 group-hover:outline-gold2/60 sm:w-20"
-                    />
-                    <span className="min-w-0">
-                      <span
-                        className={`block font-serif font-bold [overflow-wrap:anywhere] transition duration-150 group-hover:text-gold2 ${
-                          first ? 'text-gold2' : 'text-gold1'
-                        }`}
-                      >
-                        {row.name}
-                      </span>
-                      {/* Champion is its own column from sm up; below that it
-                          rides under the name so it is never simply gone. */}
-                      <span className="block truncate text-xs text-grey1 sm:hidden">
-                        {row.championName}
-                      </span>
-                    </span>
-                  </Link>
-                </td>
-                <td className="hidden truncate py-2 pl-3 text-grey1 sm:table-cell">
-                  {row.championName}
-                </td>
-                <td className="py-2 pl-3 text-right whitespace-nowrap">
-                  <span className="font-serif font-bold text-gold1">
-                    {n(row.rating)}
-                  </span>
-                  {/* The band travels with the rating, always. It is the one
-                      number that says how much the placing is worth. */}
-                  <span className="text-xs text-grey1">
-                    {' '}
-                    ±{n(row.uncertainty)}
-                  </span>
-                </td>
-                <td className="hidden py-2 pl-3 text-right tabular-nums text-grey1 sm:table-cell">
-                  {n(row.battles)}
-                </td>
-                <td className="hidden py-2 pl-3 text-right tabular-nums text-grey1 md:table-cell">
-                  {row.cost === null ? '—' : n(row.cost)}
-                </td>
-                <td className="hidden py-2 pl-3 text-right whitespace-nowrap text-grey1 md:table-cell">
-                  {released ? (
-                    <time dateTime={row.release ?? undefined}>{released}</time>
-                  ) : (
-                    '—'
-                  )}
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-    </div>
-  )
-}
-
-// ─── what the ranking rests on ──────────────────────────────────────────────
 
 // ISO day, not a rendered clock: the freshness a reader cares about is when the
 // ratings were last rebuilt, which is a property of the data. Printing "today"
@@ -293,7 +131,7 @@ function Stat({ label, children }: { label: string; children: ReactNode }) {
 // page can never quietly merge them: a skin joins the ranking only once someone
 // has battled it, so "every skin" and "the ranking" are not the same set. The
 // battle count covers head-to-head picks, while ratings also use Tier Drop.
-function DataSummary({
+function DatasetDetails({
   state,
   battlesCast,
 }: {
@@ -303,17 +141,8 @@ function DataSummary({
   const rebuilt = isoDay(state.refitAt)
   const waiting = Math.max(0, state.totalCount - state.ratedCount)
   return (
-    <section
-      aria-labelledby="dataset-heading"
-      className="animate-fade-up mt-6 bg-hextech-black/30 p-5 outline outline-icon/20 -outline-offset-1"
-    >
-      <h2
-        id="dataset-heading"
-        className="text-sm font-semibold uppercase tracking-[0.25em] text-gold2"
-      >
-        What this rests on
-      </h2>
-      <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-5">
+    <>
+      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-5">
         <Stat label="Skins catalogued">{n(state.totalCount)}</Stat>
         <Stat label="Skins ranked">{n(state.ratedCount)}</Stat>
         {/* Sitewide, so it is only shown where the slice is the whole site.
@@ -329,33 +158,12 @@ function DataSummary({
           </Stat>
         )}
       </dl>
-      <p className="mt-4 max-w-2xl text-sm text-grey1">
-        {battlesCast !== null && 'The battle total counts head-to-head picks. '}
-        A skin enters the ranking after its first head-to-head pick or
-        placement on a Tier Drop board
-        {waiting > 0 ? (
-          <>
-            , so {n(waiting)} of the {n(state.totalCount)} here are still
-            waiting for a first vote.
-          </>
-        ) : (
-          <>
-            , and all {n(state.totalCount)} here have cleared that bar.
-          </>
-        )}{' '}
-        {/* /methodology directly: /rankings/elo 301s here (DONI-83), and an
-            internal link through a redirect wastes the hop. */}
-        {/* No font-semibold: globals.css routes bold body text into Cinzel,
-            the display face, which mid-sentence reads as a different voice.
-            Colour and the underline are enough for an inline link. */}
-        <Link
-          to="/methodology"
-          className="text-gold2 underline underline-offset-2 transition duration-150 hover:text-gold1"
-        >
-          How the ratings are computed
-        </Link>
+      <p>
+        {battlesCast !== null && 'The battle total counts head-to-head picks only. '}
+        Head-to-head picks and Tier Drop placements both contribute to ratings.
+        {waiting > 0 && ` Still waiting for a first vote on ${n(waiting)} ${waiting === 1 ? 'skin' : 'skins'}.`}
       </p>
-    </section>
+    </>
   )
 }
 
@@ -377,7 +185,7 @@ function PickChip({
       params={{ slice: link.slice }}
       onClick={onPick}
       aria-current={active ? 'page' : undefined}
-      className={`flex h-8 items-center gap-1.5 px-2.5 text-xs font-bold outline -outline-offset-1 transition duration-150 ${
+      className={`flex min-h-8 max-w-full items-center gap-1.5 px-2.5 text-xs font-bold outline -outline-offset-1 transition duration-150 ${
         active
           ? 'bg-gold5/40 text-gold1 outline-gold2'
           : 'bg-hextech-black/40 text-gold1 outline-icon/25 hover:bg-gold5/25 hover:outline-gold2/70'
@@ -466,13 +274,13 @@ function SliceBar({
 
   return (
     <div ref={ref} className="relative">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-center gap-2">
         <Link
           to="/rankings/$slice"
           params={{ slice: 'all' }}
           onClick={close}
           aria-current={current === 'all' ? 'page' : undefined}
-          className={`flex h-10 items-center px-3.5 text-sm font-bold outline -outline-offset-1 transition duration-150 ${
+          className={`flex min-h-11 items-center px-3 text-sm font-bold outline -outline-offset-1 transition duration-150 ${
             current === 'all'
               ? 'bg-gold5/40 text-gold1 outline-gold2'
               : 'bg-hextech-black/40 text-gold1 outline-icon/30 hover:bg-gold5/25 hover:outline-gold2/70'
@@ -492,7 +300,7 @@ function SliceBar({
                 setOpenKey(isOpen ? null : g.key)
               }}
               aria-expanded={isOpen}
-              className={`flex h-10 cursor-pointer items-center gap-2 px-3.5 text-sm font-bold outline -outline-offset-1 transition duration-150 ${
+              className={`flex min-h-11 max-w-full cursor-pointer items-center gap-2 px-3 text-sm font-bold outline -outline-offset-1 transition duration-150 ${
                 isActive
                   ? 'bg-gold5/40 text-gold1 outline-gold2'
                   : isOpen
@@ -527,6 +335,7 @@ function SliceBar({
               />
               <input
                 autoFocus
+                aria-label={`Find a ${open.name.toLowerCase()}`}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={`Find a ${open.name.toLowerCase()}…`}
@@ -654,7 +463,7 @@ function RankingSlicePage() {
   // The ask follows the verdict (settle.ts): a champion slice asks for help
   // settling that champion by name; the catalog-wide list asks for help
   // shaping the rankings; every other slice asks for help with this one.
-  const champion = /^champion-(.+)$/.exec(state.slice)?.[1] ?? null
+  const champion = /^champion-(.+)$/.exec(state.slice)?.[1]?.toLowerCase() ?? null
   const championName = champion
     ? (state.rows[0]?.championName ??
       index.champions.find((l) => l.slice === state.slice)?.label ??
@@ -716,10 +525,6 @@ function RankingSlicePage() {
   const rows =
     extra.slice === state.slice ? [...state.rows, ...extra.rows] : state.rows
   const remaining = state.ratedCount - rows.length
-  const topSkins = state.rows.slice(0, 3).map((row) => ({
-    ...row,
-    splashUrl: skinThumb(row.splashUrl, 640),
-  }))
   const battles = state.rows[0]?.battles
   const voterCount = state.leaderVoters.members + state.leaderVoters.guests
   const summaryStats = battles
@@ -757,7 +562,7 @@ function RankingSlicePage() {
   const fullyLoaded =
     remaining <= 0 && extra.slice === state.slice && extra.rows.length > 0
 
-  // Crawlers see the SSR set (state.rows), in the order the table paints it,
+  // Crawlers see the SSR set (state.rows), in leaderboard order,
   // so ItemList positions ARE the visible positions - nothing re-sorts on the
   // client. Capped at 50 so the markup stays lean: this is a summary of the
   // ranking, not a serialisation of the catalog.
@@ -783,7 +588,7 @@ function RankingSlicePage() {
   ]
 
   return (
-    <div className="container mx-auto max-w-5xl px-6 pt-24 pb-16">
+    <div className="mx-auto max-w-[1360px] overflow-x-clip px-4 pt-[calc(var(--ab-nav-height)+24px)] pb-16 md:px-8">
       <JsonLd
         data={[
           breadcrumbJsonLd(trail),
@@ -792,7 +597,7 @@ function RankingSlicePage() {
             : []),
         ]}
       />
-      <header className="animate-fade-up mb-4">
+      <header className="mb-4">
         <nav aria-label="Breadcrumb" className="mb-2 text-sm font-semibold">
           <ol className="flex flex-wrap items-center gap-2 text-grey1">
             {trail.map((crumb, i) => {
@@ -811,7 +616,7 @@ function RankingSlicePage() {
                   ) : (
                     <Link
                       to={crumb.path}
-                      className="transition duration-150 hover:text-gold1"
+                      className="inline-flex min-h-6 items-center transition duration-150 hover:text-gold1"
                     >
                       {crumb.name}
                     </Link>
@@ -821,35 +626,30 @@ function RankingSlicePage() {
             })}
           </ol>
         </nav>
-        <h1 className="font-serif text-3xl font-bold text-gold1 md:text-5xl">
-          {state.title}
-        </h1>
-        <p className="mt-2 hidden text-grey1 sm:block">{state.subtitle}</p>
+        <RankingHeading>{state.title}</RankingHeading>
       </header>
 
-      {/* The answer, before the evidence. Which branch this renders is
-          answerBlock's call, never the page's: a #1 across the whole catalog
-          has far more near neighbours to separate itself from than a #1 inside
-          one champion's wardrobe, so provisional is the expected reading here
-          for a long while yet, and it is reported as a measurement. */}
-      <Verdict
+      <div className="relative z-30 mb-4 md:mb-6">
+        <SliceBar index={index} current={state.slice} />
+      </div>
+
+      <VisualPodium
+        rows={rows}
+        confidence={state.answer.confidence}
+        champion={champion ?? undefined}
+        ctaLabel={ask.label}
+        onVote={() => ctaClick('battle')}
+      />
+      <RankingSummary
         answer={state.answer}
         rated={state.ratedCount}
         total={state.totalCount}
         summaryStats={summaryStats}
-        topSkins={topSkins}
-        ask={
+        label="Verdict & dataset details"
+        details={
           <>
-            <Link
-              to="/battle"
-              search={champion ? { champion } : {}}
-              onClick={() => ctaClick('battle')}
-              className={btnPrimarySm}
-            >
-              <FontAwesomeIcon icon={faShuffle} className="h-4" />
-              {ask.label}
-            </Link>
-            <p className="hidden w-full text-sm text-gold1 sm:block">{ask.hint}</p>
+            <DatasetDetails state={state} battlesCast={battlesCast} />
+            <p>{ask.hint}</p>
           </>
         }
       >
@@ -858,10 +658,10 @@ function RankingSlicePage() {
             to="/battle/tier-drop"
             search={{ set: tierBoard }}
             onClick={() => ctaClick('tier-drop')}
-            className={btnSecondarySm}
+            className="inline-flex min-h-11 items-center gap-2 font-bold text-(--ab-gold) hover:text-white"
           >
             <FontAwesomeIcon icon={faLayerGroup} className="h-4" />
-            Rank this set in one pass
+            Rank in Tier Drop
           </Link>
         )}
         <ShareRanking
@@ -874,46 +674,16 @@ function RankingSlicePage() {
           pageType="ranking-slice"
           championSlug={champion}
         />
-        {/* Where the next battle would count most. Kept off the catalog-wide
-            slice, whose ask is the whole catalog anyway. */}
-        {state.slice !== 'all' && (
-          <Link
-            to="/settle"
-            className="text-sm font-bold text-gold2 underline underline-offset-4 transition duration-150 hover:text-gold1"
-          >
-            <FontAwesomeIcon icon={faFlaskVial} className="mr-1.5 h-3.5" />
-            Rankings that need you
-          </Link>
-        )}
-      </Verdict>
+      </RankingSummary>
 
-      <DataSummary state={state} battlesCast={battlesCast} />
-
-      {/* relative z-20: the entrance animations below create their own
-          stacking contexts while running, and the slice tray must paint
-          above them even mid-animation. */}
-      <div className="animate-fade-up relative z-20 mb-6 mt-10">
-        <SliceBar index={index} current={state.slice} />
-      </div>
-
-      {rows.length > 0 ? (
+      {rows.length > 0 && (
         <>
-          <p className="animate-fade-up mb-3 text-sm text-grey1">
-            {rows.length < state.ratedCount ? (
-              <>
-                Top {n(rows.length)} of {n(state.ratedCount)} ranked skins.
-              </>
-            ) : (
-              <>
-                All {n(state.ratedCount)} ranked{' '}
-                {state.ratedCount === 1 ? 'skin' : 'skins'}, best first.
-              </>
-            )}
+          <p className="mb-3 text-sm text-(--ab-dim)" aria-live="polite">
+            {rows.length < state.ratedCount
+              ? `Top ${n(rows.length)} of ${n(state.ratedCount)} ranked skins`
+              : `${n(state.ratedCount)} ranked ${state.ratedCount === 1 ? 'skin' : 'skins'}`}
           </p>
-
-          <div className="animate-fade-up">
-            <RankingTable rows={rows} caption={`${state.title}, best first`} />
-          </div>
+          <VisualLeaderboardRows rows={rows} showChampion={!champion} />
 
           {remaining > 0 && (
             <div className="mt-6 flex justify-center">
@@ -936,16 +706,18 @@ function RankingSlicePage() {
             </p>
           )}
         </>
-      ) : (
-        <EmptyState
-          icon={faRankingStar}
-          title="No verdicts yet"
-          message={`None of the ${n(state.totalCount)} skins in this slice have fought a battle. Be the first to weigh in.`}
-          cta={{ to: '/battle', label: 'Start battling' }}
-        />
       )}
 
       <div className="mt-10 flex flex-wrap items-center gap-3">
+        {state.slice !== 'all' && (
+          <Link
+            to="/settle"
+            className="py-3 text-sm font-bold text-(--ab-gold) underline underline-offset-4 transition-colors hover:text-white"
+          >
+            <FontAwesomeIcon icon={faFlaskVial} className="mr-1.5 h-3.5" />
+            Rankings that need you
+          </Link>
+        )}
         <Link to="/rankings/drought" className={btnSecondarySm}>
           <FontAwesomeIcon icon={faHourglassHalf} className="h-4" />
           Drought Index

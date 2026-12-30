@@ -1,40 +1,33 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { canonicalLink, ogMeta } from '~/lib/games/ogMeta'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import {
-  faArrowRight,
-  faHourglassHalf,
-  faScaleUnbalanced,
-} from '@fortawesome/free-solid-svg-icons'
+import { faArrowRight, faClock, faCrown } from '@fortawesome/free-solid-svg-icons'
+import DiagonalDuelArena, {
+  type DiagonalDuelArenaProps,
+} from '~/components/games/DiagonalDuelArena'
 import { HomeSkeleton } from '~/components/Skeletons'
-import { fetchHome } from '~/lib/games/serverFns'
-import { SITE_SECTIONS } from '~/lib/siteMap'
+import { guestRestoreToken } from '~/lib/games/client'
+import { msToNextReset } from '~/lib/games/dailyTz'
 import {
-  btnPrimary,
-  btnPrimarySm,
-  btnSecondary,
-  btnSecondarySm,
-} from '~/lib/ui'
-import type { HomeSlide, HomeState } from '~/lib/games/types'
-
-// A guaranteed-valid base splash used if the games catalog has nothing yet.
-const FALLBACK_SPLASH =
-  'https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Jhin_0.jpg'
+  fetchHomeArena,
+  type HomeArenaState,
+  type HomeShowdown,
+} from '~/lib/games/homeArenaFn'
+import { canonicalLink, ogMeta } from '~/lib/games/ogMeta'
+import { fetchDailyHub, fetchQuickBattle } from '~/lib/games/serverFns'
+import type { DailyHubState } from '~/lib/games/types'
+import { fallbackToRaw, skinThumb } from '~/lib/img'
+import { btnGoldChamferSm } from '~/lib/ui'
 
 export const Route = createFileRoute('/')({
   loader: async () => {
-    // One source for every counter on this page: the games catalog, through
-    // the helpers in server/catalog.ts and server/ratings.ts. The Go API used
-    // to supply "Skins to rank" from a payload that counts base looks and
-    // syncs on its own clock - 2,116 on the hero against the 1,941 every other
-    // page printed. Degrades to an empty hero rather than a broken page.
-    const home: HomeState | null = await fetchHome().catch(() => null)
-    return {
-      slides: home?.slides ?? [],
-      community: home?.community ?? null,
-      drought: home?.drought ?? null,
-    }
+    const restoreToken = guestRestoreToken()
+    const [home, qb, hub] = await Promise.all([
+      fetchHomeArena().catch(() => null),
+      fetchQuickBattle({ data: { restoreToken } }).catch(() => null),
+      fetchDailyHub({ data: { restoreToken } }).catch(() => null),
+    ])
+    return { home, qb, hub }
   },
   head: () => ({
     meta: [
@@ -57,508 +50,448 @@ export const Route = createFileRoute('/')({
   component: HomePage,
 })
 
-// The Battle door's daily challenges, straight from the site map so the
-// home page never drifts from what's actually live.
-const battlePages =
-  SITE_SECTIONS.find((s) => s.to === '/battle')?.children ?? []
-const dailyGames = battlePages.filter((p) => p.group === 'Puzzles')
+const heading =
+  'font-serif text-2xl lg:text-3xl font-extrabold uppercase leading-tight tracking-tight text-white'
+const sectionHead = 'mb-4 flex min-h-[36px] items-center'
+const zoom =
+  'object-cover object-[center_38%] motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-105 motion-safe:group-focus-visible:scale-105'
 
-function formatCount(n: number): string {
-  return n.toLocaleString('en-US')
-}
-
-function formatMonth(iso: string): string {
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
+function Swords() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="size-[1.25em] shrink-0 text-(--ab-gold)"
+    >
+      <path d="M3 3l4 1 12 12-3 3L4 7zM14 21l7-7m-3 4 4 4M14 7l3-3 4-1-1 4-3 3M4 15l5 5m-7 2 6-6" />
+    </svg>
+  )
 }
 
 function HomePage() {
-  const { slides, community, drought } = Route.useLoaderData()
+  const { home, qb, hub } = Route.useLoaderData()
+  const arena = useRef<HTMLElement>(null)
+  const [activePair, setActivePair] = useState(qb?.pair)
+  const [selectedPool, setSelectedPool] = useState<string | null>(null)
+  const [pinnedSkinId, setPinnedSkinId] = useState<string | null>(null)
+  const confirmedPool = useRef(qb?.scope?.slug ?? null)
+  const [poolRequestKey, setPoolRequestKey] = useState(0)
+  const [picks, setPicks] = useState(0)
+  const [battles, setBattles] = useState(home?.community.battles)
+  const showdowns = home?.showdowns ?? []
+  const upsets = showdowns.filter((s) => s.isUpset)
+
+  function restorePool() {
+    const previous = showdowns.find((s) => s.championSlug === confirmedPool.current)
+    setSelectedPool(confirmedPool.current)
+    setPinnedSkinId(previous?.skinId ?? null)
+  }
+
+  const handleVote: NonNullable<DiagonalDuelArenaProps['onVoteComplete']> = ({
+    result,
+  }) => {
+    setPicks((n) => Math.min(5, n + 1))
+    setBattles(result.stats.community)
+  }
+
+  function challenge(s: HomeShowdown | null, scroll = false) {
+    setSelectedPool(s?.championSlug ?? null)
+    setPinnedSkinId(s?.skinId ?? null)
+    setPoolRequestKey((k) => k + 1)
+    if (scroll) {
+      arena.current?.scrollIntoView({
+        block: 'start',
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'instant'
+          : 'smooth',
+      })
+    }
+  }
 
   return (
-    <>
-      <Hero slides={slides} community={community} />
-      <BattleTeaser community={community} />
-      <DailyChallenges />
-      <div className="container mx-auto grid grid-cols-1 gap-6 px-6 py-12 lg:grid-cols-2">
-        <DroughtHook drought={drought} />
-        <MirrorPitch />
-      </div>
-      <FinalCta />
-    </>
-  )
-}
-
-/* ── Hero: full-bleed daily slideshow ──────────────────────────────────── */
-
-function Hero({
-  slides,
-  community,
-}: {
-  slides: HomeSlide[]
-  community: HomeState['community'] | null
-}) {
-  const [index, setIndex] = useState(0)
-  const [paused, setPaused] = useState(false)
-  const count = slides.length
-
-  useEffect(() => {
-    if (paused || count < 2) return
-    const t = setInterval(() => setIndex((i) => (i + 1) % count), 7000)
-    return () => clearInterval(t)
-    // `index` in deps restarts the timer after a manual jump, so a click
-    // always buys a full interval of reading time.
-  }, [paused, count, index])
-
-  const current = slides[index] ?? null
-
-  return (
-    <section className="relative min-h-[100dvh] w-full overflow-hidden pb-40">
-      {/* Backdrop bleeds 10rem past the first viewport (the section's pb-40)
-          and the mask dissolves it into the page gradient across that bleed,
-          so the fade into the next section only appears once you scroll. */}
-      <div className="pointer-events-none absolute inset-0 mask-b-from-[calc(100%-10rem)]">
-        {/* Splash backdrop, crossfading (sits behind the blurred navbar) */}
-        {count === 0 ? (
-          <img
-            src={FALLBACK_SPLASH}
-            alt="Jhin splash art"
-            className="absolute inset-0 h-full w-full object-cover object-top"
-          />
-        ) : (
-          slides.map((s, i) => (
-            <img
-              key={s.skinId}
-              src={s.splashUrl}
-              alt={i === index ? `${s.name} splash art` : ''}
-              aria-hidden={i !== index}
-              fetchPriority={i === 0 ? 'high' : undefined}
-              className={`absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-1000 ${
-                i === index ? 'opacity-100' : 'opacity-0'
-              }`}
-            />
-          ))
+    <div className="overflow-x-clip bg-(--ab-base) font-sans font-semibold text-white tabular-nums">
+      <div className="mx-auto w-[calc(100%-2*clamp(16px,4vw,68px))] max-w-[1480px] pt-[calc(var(--ab-nav-height)+clamp(18px,3svh,36px))] pb-16">
+        <div className="grid grid-cols-1 gap-[26px] min-[761px]:grid-cols-[64fr_36fr] min-[761px]:gap-[clamp(18px,2.2vw,40px)]">
+          <section
+            ref={arena}
+            className="relative isolate min-w-0 scroll-mt-[calc(var(--ab-nav-height)+18px)]"
+          >
+            {activePair && (
+              <div
+                aria-hidden
+                className="pointer-events-none absolute -inset-x-[4%] top-[5%] -bottom-[4%] -z-10 flex opacity-[0.34] blur-[36px] saturate-150"
+              >
+                {[activePair.a, activePair.b].map((skin) => (
+                  <img
+                    key={skin.skinId}
+                    className="h-full w-1/2"
+                    src={skinThumb(skin.splashUrl, 320)}
+                    data-raw={skin.splashUrl}
+                    onError={fallbackToRaw}
+                    alt=""
+                  />
+                ))}
+              </div>
+            )}
+            <div className={`${sectionHead} gap-3.5`}>
+              <h1 className={heading}>Skin Duel</h1>
+              {qb && (
+                <span className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.13em] text-[#8efaf0]">
+                  <span className="ab-live-dot" aria-hidden />
+                  Live
+                </span>
+              )}
+            </div>
+            <div className="ab-hub-frame">
+              {qb ? (
+                <>
+                  <DiagonalDuelArena
+                    variant="embedded"
+                    initialPair={qb.pair}
+                    initialNext={qb.next}
+                    initialStats={qb.stats}
+                    initialScope={qb.scope}
+                    initialGuestToken={qb.guestToken}
+                    poolChampion={selectedPool}
+                    pinnedSkinId={pinnedSkinId}
+                    poolRequestKey={poolRequestKey}
+                    onPairChange={setActivePair}
+                    onStatsChange={(_, scope) => {
+                      confirmedPool.current = scope?.slug ?? null
+                    }}
+                    onPoolError={restorePool}
+                    onVoteComplete={handleVote}
+                  />
+                  <ShowdownDock
+                    showdowns={showdowns}
+                    selected={selectedPool}
+                    challenge={challenge}
+                  />
+                </>
+              ) : (
+                <div className="ab-cut row-span-2 grid place-content-center justify-items-center gap-4 bg-[#080f1c]">
+                  <p>Couldn’t load this matchup.</p>
+                  <Link to="/battle" className={btnGoldChamferSm}>
+                    Open Battle
+                  </Link>
+                </div>
+              )}
+            </div>
+          </section>
+          <DailyArcade art={home?.arcadeArt} hub={hub} />
+        </div>
+        {qb && <TasteStrip picks={picks} />}
+        {qb && upsets.length > 0 && (
+          <section className="mt-6 min-[761px]:mt-9">
+            <h2 className={`${heading} mb-5`}>Biggest Upsets Right Now</h2>
+            <div className="grid grid-cols-1 gap-4 min-[761px]:grid-cols-3">
+              {upsets.map((s) => (
+                <button
+                  key={s.skinId}
+                  type="button"
+                  aria-label={`Challenge ${s.skinName}, ranked #${s.rank}`}
+                  onClick={() => challenge(s, true)}
+                  className="ab-cut group relative isolate flex min-h-[118px] min-w-0 cursor-pointer items-center justify-between gap-2 overflow-hidden bg-[#080f1c] p-4 text-left text-lg text-shadow-hero transition-shadow hover:shadow-[inset_0_0_0_1px_var(--ab-gold)] focus-visible:shadow-[inset_0_0_0_3px_white] min-[761px]:min-h-[148px] min-[981px]:p-6"
+                >
+                  <img
+                    src={skinThumb(s.splashUrl, 640)}
+                    data-raw={s.splashUrl}
+                    onError={fallbackToRaw}
+                    alt=""
+                    loading="lazy"
+                    className={`${zoom} absolute inset-0 -z-20 size-full`}
+                  />
+                  <span className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,#040712fa,#040712aa_46%,transparent_90%)]" />
+                  <span>
+                    {s.skinName}
+                    <b className="block text-2xl font-extrabold text-(--ab-gold)">
+                      {s.cost !== null && (
+                        <span className="whitespace-nowrap">
+                          {s.cost.toLocaleString('en-US')} RP ·{' '}
+                        </span>
+                      )}
+                      {rankLabel(s)}
+                    </b>
+                  </span>
+                  <Swords />
+                </button>
+              ))}
+            </div>
+          </section>
         )}
-        {/* Legibility + blend overlays */}
-        <div className="absolute inset-0 bg-gradient-to-r from-hextech-black/95 via-hextech-black/65 to-transparent" />
-        <div className="absolute inset-0 bg-gradient-to-t from-gradientTop via-transparent to-hextech-black/40" />
-      </div>
-
-      <div className="container relative z-10 mx-auto flex min-h-[100dvh] flex-col px-6 pt-28 pb-8">
-        <div className="my-auto max-w-2xl">
-          <p className="animate-fade-up text-shadow-hero mb-3 text-balance text-xs font-semibold uppercase tracking-widest text-gold2 sm:text-sm">
-            League of Legends community skin rankings
-          </p>
-          <h1
-            className="animate-fade-up text-shadow-hero font-serif text-5xl font-bold leading-[1.05] text-gold1 md:text-6xl"
-            style={{ animationDelay: '100ms' }}
-          >
-            Settle the skin debate.
-          </h1>
-          <p
-            className="animate-fade-up text-shadow-hero mt-4 max-w-xl text-base text-gold1 md:text-lg"
-            style={{ animationDelay: '200ms' }}
-          >
-            Pick a winner head-to-head or rank a Tier Drop board. Watch your
-            picks move the community rankings.
-          </p>
-
-          <div
-            className="animate-fade-up mt-6 flex flex-col gap-3 sm:flex-row md:mt-8"
-            style={{ animationDelay: '300ms' }}
-          >
-            <Link to="/battle" className={`group ${btnPrimary}`}>
-              Battle Now
-              <FontAwesomeIcon
-                icon={faArrowRight}
-                className="h-4 transition-transform duration-150 group-hover:translate-x-1"
-              />
-            </Link>
+        {home?.spotlight && <Spotlight skin={home.spotlight} />}
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 border-t border-(--ab-line) pt-4 text-sm text-(--ab-dim) min-[761px]:justify-between">
+          {home && (
+            <p className="text-center leading-relaxed">
+              <b className="text-white">
+                {home.community.champions.toLocaleString('en-US')}
+              </b>{' '}
+              champions ·{' '}
+              <b className="text-white">
+                {home.community.catalog.toLocaleString('en-US')}
+              </b>{' '}
+              skins ·{' '}
+              <b className="text-white">
+                {(battles ?? home.community.battles).toLocaleString('en-US')}
+              </b>{' '}
+              battles cast
+            </p>
+          )}
+          <div className="flex items-center gap-6 text-(--ab-gold)">
             <Link
               to="/rankings/$slice"
               params={{ slice: 'all' }}
-              className={btnSecondary}
+              className="inline-flex min-h-11 items-center hover:underline"
             >
-              See the Rankings
+              Rankings
+            </Link>
+            <Link
+              to="/champions"
+              className="inline-flex min-h-11 items-center hover:underline"
+            >
+              Champions
             </Link>
           </div>
-
-          {/* Stat strip */}
-          <div
-            className="animate-fade-up mt-8 grid grid-cols-3 gap-2 sm:flex sm:gap-12"
-            style={{ animationDelay: '400ms' }}
-          >
-            {community && community.champions > 0 && (
-              <Stat value={formatCount(community.champions)} label="Champions" />
-            )}
-            {community && community.catalog > 0 && (
-              <Stat value={formatCount(community.catalog)} label="Skins to rank" />
-            )}
-            {community && community.battles > 0 && (
-              <Stat
-                value={formatCount(community.battles)}
-                label="Battles cast"
-              />
-            )}
-          </div>
         </div>
-
-        {current && (
-          // In flow below the headline; floats over the splash's bottom-right
-          // corner on xl, where there's room beside the headline column, so
-          // the whole hero fits one viewport.
-          <div
-            className="animate-fade-up mt-10 w-full max-w-md lg:self-end xl:absolute xl:right-6 xl:bottom-8 xl:mt-0"
-            style={{ animationDelay: '500ms' }}
-            onMouseEnter={() => setPaused(true)}
-            onMouseLeave={() => setPaused(false)}
-            onFocusCapture={() => setPaused(true)}
-            onBlurCapture={() => setPaused(false)}
-          >
-            <SlidePlate
-              slide={current}
-              index={index}
-              count={count}
-              onJump={setIndex}
-            />
-          </div>
-        )}
       </div>
-    </section>
-  )
-}
-
-// The featured skin's info, with a path into the loop: read the dossier or
-// jump straight into a battle.
-function SlidePlate({
-  slide,
-  index,
-  count,
-  onJump,
-}: {
-  slide: HomeSlide
-  index: number
-  count: number
-  onJump: (i: number) => void
-}) {
-  return (
-    <div className="border-t-2 border-t-gold5 bg-hextech-black/70 p-5 outline outline-icon/30 -outline-offset-1 backdrop-blur-md">
-      <div className="mb-1 flex items-baseline justify-between gap-3">
-        <p className="text-xs font-semibold uppercase tracking-widest text-gold2/80">
-          Today's showcase
-        </p>
-        <span className="text-xs tabular-nums text-grey1">
-          {index + 1} / {count}
-        </span>
-      </div>
-
-      <Link
-        to="/skins/$slug"
-        params={{ slug: slide.slug }}
-        className="font-serif text-2xl font-bold text-gold1 transition duration-150 hover:text-gold2"
-      >
-        {slide.name}
-      </Link>
-      <p className="mt-1 text-sm text-grey1">
-        {slide.championName}
-        {slide.cost != null && <> · {formatCount(slide.cost)} RP</>}
-        {slide.rank != null ? (
-          <> · Elo rank #{formatCount(slide.rank)}</>
-        ) : (
-          <> · Unranked, no battles yet</>
-        )}
-      </p>
-
-      <div className="mt-4 flex flex-col gap-2 text-sm min-[390px]:flex-row">
-        <Link
-          to="/skins/$slug"
-          params={{ slug: slide.slug }}
-          className={`shrink-0 ${btnSecondarySm}`}
-        >
-          View skin
-        </Link>
-        <Link
-          to="/battle"
-          search={{ champion: slide.championId.toLowerCase() }}
-          className={`group min-w-0 flex-1 text-center max-sm:px-2 ${btnPrimarySm}`}
-        >
-          Battle {slide.championName}
-          <FontAwesomeIcon
-            icon={faArrowRight}
-            className="h-4 transition-transform duration-150 group-hover:translate-x-1"
-          />
-        </Link>
-      </div>
-
-      {count > 1 && (
-        <div className="mt-4 flex items-center gap-2">
-          {Array.from({ length: count }, (_, i) => (
-            <button
-              key={i}
-              onClick={() => onJump(i)}
-              aria-label={`Show slide ${i + 1}`}
-              aria-current={i === index}
-              className="group inline-flex min-h-6 min-w-8 cursor-pointer items-center justify-center"
-            >
-              {/* The active dot widens by scaling an inner pill on the
-                  compositor (transform) rather than animating width — switching
-                  slides never relayouts the row. Fixed-width slots keep the
-                  rhythm steady so the active pill grows in place. We set the
-                  `transform` property directly instead of Tailwind's scale-x-*
-                  (which drives the `scale` property via a custom prop that
-                  doesn't interpolate reliably under transition). */}
-              <span
-                className={`h-1.5 w-8 transition-[transform,background-color] duration-300 ${
-                  i === index
-                    ? '[transform:scaleX(1)] bg-gold2'
-                    : '[transform:scaleX(0.5)] bg-icon/40 group-hover:bg-icon'
-                }`}
-              />
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   )
 }
 
-/* ── Battle teaser ─────────────────────────────────────────────────────── */
-
-function BattleTeaser({ community }: { community: HomeState['community'] | null }) {
-  return (
-    <section className="container mx-auto px-6 py-24 text-center">
-      <p className="mb-3 text-sm font-semibold uppercase tracking-[0.3em] text-gold2">
-        The main event
-      </p>
-      <h2 className="font-serif text-2xl font-bold text-gold2 md:text-4xl">
-        Two skins enter. You decide.
-      </h2>
-      <p className="mx-auto mt-4 max-w-2xl text-lg text-grey1">
-        Head-to-head battles feed an Elo rating for every skin. No setup, no
-        account needed. Your first pick already moves the rankings.
-      </p>
-
-      {community && community.battles > 0 && (
-        <div className="mt-10 grid grid-cols-3 gap-2 sm:flex sm:justify-center sm:gap-12">
-          <Stat
-            value={formatCount(community.battles)}
-            label="Battles cast"
-            center
-          />
-          <Stat
-            value={formatCount(community.rated)}
-            label="Skins ranked"
-            center
-          />
-          <Stat
-            value={formatCount(community.catalog)}
-            label="Skins to rank"
-            center
-          />
-        </div>
-      )}
-
-      <div className="mt-10">
-        <Link to="/battle" className={`group ${btnPrimary}`}>
-          Settle it yourself
-          <FontAwesomeIcon
-            icon={faArrowRight}
-            className="h-4 transition-transform duration-150 group-hover:translate-x-1"
-          />
-        </Link>
-      </div>
-    </section>
-  )
+function rankLabel(s: HomeShowdown) {
+  return s.rank === null ? 'Unrated' : `#${s.rank}${s.isUpset ? '?!' : ''}`
 }
 
-/* ── Daily challenges ──────────────────────────────────────────────────── */
-
-function DailyChallenges() {
+function ShowdownDock({
+  showdowns,
+  selected,
+  challenge,
+}: {
+  showdowns: HomeShowdown[]
+  selected: string | null
+  challenge: (skin: HomeShowdown | null) => void
+}) {
   return (
-    <section className="container mx-auto px-6 py-12">
-      <div className="mb-10 flex items-end justify-between gap-4">
-        <div>
-          <h2 className="font-serif text-2xl font-bold text-gold2 md:text-4xl">
-            Today's Challenges
-          </h2>
-          <p className="mt-2 text-lg text-grey1">
-            Three dailies, the same puzzles for everyone. Fresh at midnight US
-            Central.
-          </p>
-        </div>
-        <Link
-          to="/battle/leaderboards"
-          className="hidden whitespace-nowrap items-center gap-2 font-serif font-bold text-grey1 transition duration-150 hover:text-gold1 sm:inline-flex"
+    <div
+      role="group"
+      aria-label="Showdown pool"
+      className="ab-cut-bottom grid grid-cols-4 border-t border-(--ab-line) bg-[#080f1c]"
+    >
+      {[null, ...showdowns].map((s) => (
+        <button
+          key={s?.championId ?? 'all'}
+          type="button"
+          aria-pressed={selected === (s?.championSlug ?? null)}
+          aria-label={s?.rank ? `${s.championName}, ranked #${s.rank}` : undefined}
+          onClick={() => challenge(s)}
+          className="flex min-h-14 min-w-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap text-xs text-[#e3e7f1] transition-colors first:flex-col hover:bg-linear-to-b hover:from-transparent hover:to-[#d4af3723] hover:text-(--ab-gold) hover:shadow-[inset_0_-3px_var(--ab-gold)] aria-pressed:bg-linear-to-b aria-pressed:from-transparent aria-pressed:to-[#d4af3723] aria-pressed:text-(--ab-gold) aria-pressed:shadow-[inset_0_-3px_var(--ab-gold)] min-[761px]:min-h-[58px] min-[761px]:first:flex-row min-[981px]:min-h-[68px] min-[981px]:gap-2 lg:text-sm"
         >
-          Leaderboards
-          <FontAwesomeIcon icon={faArrowRight} className="h-4" />
-        </Link>
-      </div>
-      <div className="stagger grid grid-cols-1 gap-6 sm:grid-cols-3">
-        {dailyGames.map((g) => (
-          <Link
-            key={g.to}
-            to={g.to}
-            className="group bg-hextech-black/30 p-8 outline outline-icon/20 -outline-offset-2 transition duration-150 hover:outline-icon"
-          >
-            <FontAwesomeIcon icon={g.icon} className="mb-4 h-9 w-9 text-gold2" />
-            <h3 className="mb-2 font-serif text-lg font-bold text-gold1 transition duration-150 group-hover:text-gold2">
-              {g.label}
-            </h3>
-            <p className="text-grey1">{g.blurb}</p>
-            <p className="mt-4 text-sm font-bold text-gold2/80">
-              Play today's puzzle
-              <FontAwesomeIcon
-                icon={faArrowRight}
-                className="ml-2 h-3 transition-transform duration-150 group-hover:translate-x-1"
-              />
-            </p>
-          </Link>
-        ))}
-      </div>
-    </section>
-  )
-}
-
-/* ── Drought hook + Mirror pitch ───────────────────────────────────────── */
-
-function DroughtHook({ drought }: { drought: HomeState['drought'] | null }) {
-  if (!drought || drought.top.length === 0) return null
-  const lead = drought.top[0]
-  return (
-    <section className="relative flex flex-col overflow-hidden border-t-2 border-t-gold5 bg-hextech-black/40 outline outline-icon/20 -outline-offset-1">
-      <img
-        src={lead.lastSkinSplashUrl}
-        alt=""
-        aria-hidden
-        loading="lazy"
-        className="absolute inset-0 h-full w-full object-cover object-top opacity-25"
-      />
-      <div className="absolute inset-0 bg-gradient-to-t from-hextech-black/95 via-hextech-black/70 to-hextech-black/40" />
-      <div className="relative flex flex-1 flex-col p-8">
-        <p className="mb-3 text-sm font-semibold uppercase tracking-[0.3em] text-gold2">
-          <FontAwesomeIcon icon={faHourglassHalf} className="mr-2 h-3.5" />
-          The Drought Index
-        </p>
-        <h3 className="font-serif text-2xl font-bold text-gold1">
-          {lead.championName} has waited {formatCount(lead.days)} days for a
-          new skin.
-        </h3>
-        <p className="mt-3 text-grey1">
-          Last one: {lead.lastSkinName}, {formatMonth(lead.lastSkinDate)}.
-          {drought.stats.overTwoYears > 1 && (
+          {s ? (
             <>
-              {' '}
-              {formatCount(drought.stats.overTwoYears)} champions have waited
-              two years or more.
+              <img
+                alt=""
+                src={skinThumb(s.splashUrl, 96)}
+                data-raw={s.splashUrl}
+                onError={fallbackToRaw}
+                className="ab-cut-sm hidden size-[34px] object-cover min-[1161px]:block"
+              />
+              <span>
+                {s.championName}{' '}
+                <b className="block leading-tight text-(--ab-gold) min-[761px]:inline">
+                  {rankLabel(s)}
+                </b>
+              </span>
+            </>
+          ) : (
+            <>
+              <Swords />
+              All Skins
             </>
           )}
-        </p>
-        <ul className="mt-5 space-y-2 text-sm text-grey1">
-          {drought.top.slice(1).map((row) => (
-            <li key={row.championId} className="flex justify-between gap-4">
-              <span className="font-bold text-gold1/90">
-                #{row.rank} {row.championName}
-              </span>
-              <span className="tabular-nums">{formatCount(row.days)} days</span>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-auto pt-8">
-          <Link to="/rankings/drought" className={`group ${btnSecondarySm}`}>
-            See every champion's wait
-            <FontAwesomeIcon
-              icon={faArrowRight}
-              className="h-4 transition-transform duration-150 group-hover:translate-x-1"
-            />
-          </Link>
-        </div>
-      </div>
-    </section>
+        </button>
+      ))}
+    </div>
   )
 }
 
-function MirrorPitch() {
+const arcade = [
+  {
+    key: 'splashdle',
+    id: 'splashdle',
+    name: 'Splashdle',
+    blurb: 'Name the splash',
+    to: '/battle/splashdle',
+  },
+  {
+    key: 'tierDrop',
+    id: null,
+    name: 'Tier Drop',
+    blurb: "Rank a champion's skins",
+    to: '/battle/tier-drop',
+  },
+  {
+    key: 'chromaVision',
+    id: 'chroma-vision',
+    name: 'Chroma Vision',
+    blurb: 'Match the colors',
+    to: '/battle/chroma-vision',
+  },
+  {
+    key: 'pricePoint',
+    id: 'price-check',
+    name: 'Price Point',
+    blurb: 'Guess the RP cost',
+    to: '/battle/price-point',
+  },
+] as const
+
+function ResetClock() {
+  const [time, setTime] = useState('--:--:--')
+  useEffect(() => {
+    function tick() {
+      const seconds = Math.ceil(msToNextReset(Date.now()) / 1000)
+      setTime(
+        [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+          .map((n) => String(n).padStart(2, '0'))
+          .join(':'),
+      )
+    }
+    tick()
+    const interval = window.setInterval(tick, 1000)
+    return () => window.clearInterval(interval)
+  }, [])
   return (
-    <section className="flex flex-col border-t-2 border-t-gold5 bg-hextech-black/40 p-8 outline outline-icon/20 -outline-offset-1">
-      <p className="mb-3 text-sm font-semibold uppercase tracking-[0.3em] text-gold2">
-        <FontAwesomeIcon icon={faScaleUnbalanced} className="mr-2 h-3.5" />
-        The Mirror
-      </p>
-      <h3 className="font-serif text-2xl font-bold text-gold1">
-        Every battle builds your tier list.
-      </h3>
-      <p className="mt-3 text-grey1">
-        Your picks quietly train a personal S to D ranking of your taste. The
-        Mirror holds it up against the community: your hottest takes, the
-        skin lines you over-index on, the champions you've fully judged.
-      </p>
-      <p className="mt-3 text-grey1">
-        No forms, no setup. Just battle, then look in the Mirror.
-      </p>
-      <div className="mt-auto pt-8">
-        <Link to="/profile" className={`group ${btnSecondarySm}`}>
-          See your reflection
-          <FontAwesomeIcon
-            icon={faArrowRight}
-            className="h-4 transition-transform duration-150 group-hover:translate-x-1"
-          />
-        </Link>
-      </div>
-    </section>
+    <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-(--ab-dim) min-[761px]:max-[1161px]:flex-col min-[761px]:max-[1161px]:items-end min-[761px]:max-[1161px]:gap-0">
+      <FontAwesomeIcon icon={faClock} className="hidden min-[1161px]:inline" />
+      Resets in{' '}
+      <time className="inline-block w-[4.8em] text-right text-[#6eeadd] tabular-nums">
+        {time}
+      </time>
+    </span>
   )
 }
 
-/* ── Final CTA ─────────────────────────────────────────────────────────── */
-
-function FinalCta() {
-  return (
-    <section className="container mx-auto px-6 pb-32 pt-12">
-      <div className="relative overflow-hidden border-t-2 border-t-gold5 bg-hextech-black/40 px-8 py-16 text-center outline outline-icon/20 -outline-offset-2">
-        <h2 className="mb-4 font-serif text-2xl font-bold text-gold2 md:text-4xl">
-          The debate ends here.
-        </h2>
-        <p className="mx-auto mb-8 max-w-2xl text-lg text-grey1">
-          Every pick sharpens the list. Jump in, the next matchup is already
-          waiting.
-        </p>
-        <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
-          <Link to="/battle" className={`group ${btnPrimary}`}>
-            Battle Now
-            <FontAwesomeIcon
-              icon={faArrowRight}
-              className="h-4 transition-transform duration-150 group-hover:translate-x-1"
-            />
-          </Link>
-          <Link to="/champions" className={btnSecondary}>
-            Browse the catalog
-          </Link>
-        </div>
-      </div>
-    </section>
-  )
-}
-
-function Stat({
-  value,
-  label,
-  center = false,
+function DailyArcade({
+  art,
+  hub,
 }: {
-  value: string
-  label: string
-  center?: boolean
+  art?: HomeArenaState['arcadeArt']
+  hub: DailyHubState | null
 }) {
   return (
-    <div className={center ? 'text-center' : undefined}>
-      <div className="text-shadow-hero font-serif text-2xl font-bold text-gold1">
-        {value}
+    <section className="min-w-0">
+      <div className={`${sectionHead} justify-between gap-1 lg:gap-2`}>
+        <h2 className={`${heading} min-[761px]:max-[981px]:tracking-[-0.04em]`}>Daily Arcade</h2>
+        <ResetClock />
       </div>
-      <div className="text-xs uppercase text-grey1 sm:text-sm sm:tracking-widest">
-        {label}
+      <div className="grid grid-cols-1 grid-rows-[repeat(4,92px)] gap-2 min-[761px]:h-[var(--ab-frame-height)] min-[761px]:grid-rows-4 min-[761px]:gap-3">
+        {arcade.map((game) => {
+          const status = hub?.games.find((g) => g.id === game.id)?.status
+          const url = art?.[game.key]
+          return (
+            <Link
+              key={game.key}
+              to={game.to}
+              className="ab-cut group relative isolate flex min-w-0 items-center justify-between gap-2 overflow-hidden bg-[linear-gradient(110deg,#223046,#091423_80%)] pr-[5%] pl-[44%] text-left shadow-[inset_0_0_0_1px_rgba(197,211,225,0.15)] transition-shadow hover:shadow-[inset_0_0_0_1px_#0ac8b9,inset_0_0_28px_rgba(10,200,185,0.11)] focus-visible:shadow-[inset_0_0_0_3px_white] min-[761px]:pl-[36%] min-[981px]:pl-[38%] min-[1161px]:pl-[43%]"
+            >
+              {url && (
+                <img
+                  src={skinThumb(url, 640)}
+                  data-raw={url}
+                  onError={fallbackToRaw}
+                  alt=""
+                  className={`${zoom} absolute inset-y-0 left-0 -z-10 h-full w-[53%] [mask-image:linear-gradient(90deg,black_55%,transparent)] min-[761px]:max-[1161px]:w-[45%]`}
+                />
+              )}
+              <span className="min-w-0 text-shadow-hero">
+                <b className="block text-base lg:text-lg leading-tight font-extrabold">
+                  {game.name}
+                </b>
+                <span className="mt-1 block text-xs text-[#d3d9e4] lg:text-sm">
+                  {game.blurb}
+                </span>
+              </span>
+              <FontAwesomeIcon
+                icon={faArrowRight}
+                className="shrink-0 text-(--ab-live) motion-safe:transition-transform motion-safe:group-hover:translate-x-1 min-[761px]:max-[981px]:hidden"
+              />
+              {(status === 'won' || status === 'lost') && (
+                <span className="absolute bottom-2 left-2 rounded-full bg-[#050a12eb] px-2 py-1 text-xs font-bold text-[#8efaf0]">
+                  {status === 'won' ? 'Solved' : 'Played'}
+                </span>
+              )}
+            </Link>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+function TasteStrip({ picks }: { picks: number }) {
+  return (
+    <div className="mx-auto mt-[26px] flex flex-col items-center justify-center gap-2.5 text-sm text-[#fff3cd] min-[761px]:flex-row min-[761px]:gap-6">
+      <span
+        aria-live="polite"
+        className="inline-flex min-h-11 w-[240px] items-center justify-center"
+      >
+        {picks < 5 ? (
+          `Pick ${picks + 1} of 5 to reveal your taste`
+        ) : (
+          <Link
+            to="/profile"
+            className="inline-flex min-h-11 items-center font-bold text-(--ab-gold) hover:underline"
+          >
+            View your taste →
+          </Link>
+        )}
+      </span>
+      <div className="flex w-[min(320px,84%)] gap-1.5" aria-hidden>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <i
+            key={i}
+            className={`h-[5px] flex-1 -skew-x-[24deg] transition-colors ${i < picks ? 'bg-(--ab-gold) shadow-[0_0_12px_#f3bf50]' : 'bg-[#d2d5ef38]'}`}
+          />
+        ))}
       </div>
     </div>
+  )
+}
+
+function Spotlight({ skin }: { skin: NonNullable<HomeArenaState['spotlight']> }) {
+  return (
+    <Link
+      to="/battle"
+      search={{ champion: skin.championSlug, skin: Number(skin.skinId) }}
+      className="ab-cut group relative isolate mt-6 flex min-h-[210px] flex-col items-start justify-center gap-1.5 overflow-hidden bg-[#080f1c] p-5 text-shadow-hero focus-visible:shadow-[inset_0_0_0_3px_white] min-[761px]:min-h-[230px] min-[761px]:px-[5%] min-[761px]:py-[3%]"
+    >
+      <img
+        alt=""
+        loading="lazy"
+        src={skinThumb(skin.splashUrl, 640)}
+        data-raw={skin.splashUrl}
+        onError={fallbackToRaw}
+        className={`${zoom} absolute inset-y-0 right-0 -z-20 h-full w-4/5`}
+      />
+      <span className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,#040712fa,#040712b0_40%,transparent_85%)]" />
+      <span className="flex items-center gap-2 text-sm text-(--ab-gold)">
+        <FontAwesomeIcon icon={faCrown} />{' '}
+        {skin.rating === null ? 'Skin Spotlight' : 'Top-Rated Spotlight'}
+      </span>
+      <strong className="font-serif text-2xl lg:text-4xl leading-tight font-extrabold">
+        {skin.name}
+      </strong>
+      {skin.rating !== null && <b>{skin.rating.toLocaleString('en-US')} Elo</b>}
+      <span
+        className={`${btnGoldChamferSm} mt-2.5 text-shadow-none group-hover:bg-[#ffe79e]`}
+      >
+        Challenge <FontAwesomeIcon icon={faArrowRight} />
+      </span>
+    </Link>
   )
 }

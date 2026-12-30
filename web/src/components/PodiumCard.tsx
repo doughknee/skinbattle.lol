@@ -1,86 +1,221 @@
 import { Link } from '@tanstack/react-router'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faCrown } from '@fortawesome/free-solid-svg-icons'
+import { faCrown, faShuffle } from '@fortawesome/free-solid-svg-icons'
+import type { ReactNode } from 'react'
+import type { AnswerConfidence } from '~/lib/games/answer'
 import type { RankingRow } from '~/lib/games/types'
+import { fallbackToRaw, skinThumb } from '~/lib/img'
+import { LeaderBadge } from './Verdict'
 
 const n = (v: number): string => v.toLocaleString('en-US')
 
-// Top 3 of a narrow ranking slice: full splash-art cards. #1 takes the whole
-// row at a cinematic crop; #2 and #3 share the next one. Splashes keep their
-// subjects in the upper middle, so wide crops anchor near the top.
-//
-// Recovered from the pre-table layout (e9bdc78^). The rating carries its
-// uncertainty band, as it does in the table below: the old battle-count
-// "confidence hint" is not restored because it said "solid" off battles alone,
-// which is exactly the reading the voter-aware verdict now refuses to make.
-export default function PodiumCard({ row }: { row: RankingRow }) {
-  const first = row.rank === 1
+export function RankingHeading({ children }: { children: ReactNode }) {
   return (
-    <Link
-      to="/skins/$slug"
-      params={{ slug: row.slug }}
-      className={`card-sheen-host group relative block overflow-hidden bg-hextech-black/60 transition duration-200 hover:shadow-glow ${
-        first ? 'sm:col-span-2' : ''
-      }`}
-    >
-      <img
-        src={row.splashUrl}
-        alt={row.name}
-        loading={first ? 'eager' : 'lazy'}
-        decoding="async"
-        className={`w-full object-cover object-[50%_25%] transition duration-300 ease-out group-hover:scale-[1.03] group-hover:brightness-110 group-hover:saturate-[1.06] ${
-          first
-            ? 'aspect-[16/10] sm:aspect-[21/9]'
-            : 'aspect-[16/10] sm:aspect-video'
-        }`}
-      />
-      <div className="absolute inset-0 bg-gradient-to-t from-hextech-black/95 via-hextech-black/25 to-transparent" />
-      {/* The light rake: over the splash + gradient, under the badge/title/frame. */}
-      <span aria-hidden className="card-sheen" />
-      <span
-        className={`absolute left-3 top-3 flex items-center gap-1.5 px-2.5 py-1 font-serif text-sm font-bold outline -outline-offset-1 ${
-          first
-            ? 'bg-gold5/80 text-gold1 outline-gold2'
-            : 'bg-hextech-black/75 text-gold1 outline-icon/40'
-        }`}
-      >
-        {first && <FontAwesomeIcon icon={faCrown} className="h-3.5" />}#
-        {row.rank}
-      </span>
-      <div className="absolute inset-x-0 bottom-0 p-4">
-        <p
-          className={`text-shadow-hero truncate font-serif font-bold text-gold1 transition duration-150 group-hover:text-gold2 ${
-            first ? 'text-2xl md:text-4xl' : 'text-xl md:text-2xl'
-          }`}
-        >
-          {row.name}
-        </p>
-        <div className="mt-0.5 flex items-end justify-between gap-4">
-          <p className="text-shadow-hero min-w-0 truncate text-sm text-grey1">
-            {row.championName}
-            {row.cost !== null && <> · {n(row.cost)} RP</>}
-          </p>
-          <p
-            className={`text-shadow-hero shrink-0 whitespace-nowrap font-serif font-bold text-gold1 ${
-              first ? 'text-3xl md:text-4xl' : 'text-2xl'
-            }`}
-          >
-            {n(row.rating)}
-            <span className="ml-1 font-sans text-xs font-normal text-grey1">
-              ±{n(row.uncertainty)}
-            </span>
-          </p>
-        </div>
-      </div>
-      {/* Frame on its own overlay above the splash, so the hover zoom can't
-          paint over it. #1 keeps its standing gold edge; all of them ignite
-          to full gold. */}
-      <span
-        aria-hidden
-        className={`pointer-events-none absolute inset-0 z-10 outline -outline-offset-1 transition duration-200 group-hover:outline-gold2 ${
-          first ? 'outline-gold2/60' : 'outline-icon/25'
-        }`}
-      />
-    </Link>
+    <h1 className="flex items-center justify-center gap-2 text-center font-serif text-lg leading-tight font-extrabold tracking-[0.12em] text-balance text-(--ab-gold) uppercase before:h-px before:flex-1 before:bg-linear-to-l before:from-(--ab-line) before:to-transparent after:h-px after:flex-1 after:bg-linear-to-r after:from-(--ab-line) after:to-transparent md:gap-4 md:text-2xl">
+      <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
+    </h1>
   )
 }
+
+type PodiumProps = {
+  rows: RankingRow[]
+  confidence: AnswerConfidence
+  ctaLabel: string
+  champion?: string
+  onVote: () => void
+  emptySplash?: string | null
+}
+
+export function VisualPodium({
+  rows,
+  confidence,
+  ctaLabel,
+  champion,
+  onVote,
+  emptySplash,
+}: PodiumProps) {
+  const vote = (
+    <Link
+      to="/battle"
+      search={champion ? { champion: champion.toLowerCase() } : {}}
+      onClick={onVote}
+      className="ab-btn-gold relative z-20 mt-3 min-h-11 max-w-full px-3 py-2 text-center text-xs leading-tight lg:mt-4 lg:min-h-[54px] lg:px-7 lg:text-sm"
+    >
+      <FontAwesomeIcon icon={faShuffle} className="shrink-0" />
+      {ctaLabel}
+    </Link>
+  )
+
+  if (!rows.length) {
+    return (
+      <div className="ab-cut relative isolate flex min-h-60 flex-col items-center justify-center border border-(--ab-line) bg-[#0b1626] p-4">
+        {emptySplash && (
+          <img
+            src={emptySplash}
+            alt=""
+            className="absolute inset-0 -z-10 size-full object-cover object-[50%_24%] opacity-45"
+          />
+        )}
+        <LeaderBadge confidence={confidence} />
+        {vote}
+      </div>
+    )
+  }
+
+  // Rank order stays intact for readers and stacked layouts. Only a complete
+  // podium moves silver to the left of gold on wide screens.
+  const layout = rows.length >= 3
+    ? 'grid-cols-2 min-[761px]:grid-cols-[1fr_1.24fr_1fr] min-[761px]:[&>:nth-child(2)]:-order-1'
+    : rows.length === 2
+      ? 'grid-cols-1 min-[761px]:grid-cols-[1.24fr_1fr]'
+      : 'mx-auto max-w-3xl grid-cols-1'
+
+  return (
+    <div className={`relative isolate grid items-end gap-2 min-[761px]:gap-2.5 before:pointer-events-none before:absolute before:-inset-x-[5%] before:-inset-y-12 before:-z-10 before:bg-[radial-gradient(ellipse_at_center,#c897473b,transparent_70%)] ${layout}`}>
+      {rows.slice(0, 3).map((row) => (
+        <PodiumCard key={row.skinId} row={row} confidence={confidence}>
+          {row.rank === 1 && vote}
+        </PodiumCard>
+      ))}
+    </div>
+  )
+}
+
+export default function PodiumCard({
+  row,
+  confidence,
+  children,
+}: {
+  row: RankingRow
+  confidence?: AnswerConfidence
+  children?: ReactNode
+}) {
+  const first = row.rank === 1
+  const frame = first
+    ? 'col-span-full h-[clamp(260px,55vw,310px)] border-2 border-[#f0d27a] shadow-[0_0_50px_rgba(228,172,52,0.14)] min-[761px]:col-span-1 min-[761px]:h-[clamp(360px,34vw,540px)]'
+    : `h-[clamp(175px,37vw,210px)] border min-[761px]:h-[clamp(290px,28vw,460px)] ${row.rank === 2 ? 'border-[rgba(192,208,225,0.46)]' : 'border-[#9b6545]'}`
+
+  return (
+    <div className={`ab-cut group relative isolate flex min-w-0 flex-col items-center justify-end overflow-hidden bg-[#0b1626] px-[4%] pb-4 text-center text-white transition-colors hover:border-(--ab-gold) min-[761px]:pb-[8%] ${frame}`}>
+      <img
+        src={skinThumb(row.splashUrl, 960)}
+        data-raw={row.splashUrl}
+        onError={fallbackToRaw}
+        alt=""
+        fetchPriority={first ? 'high' : 'auto'}
+        className="absolute inset-0 -z-20 size-full object-cover object-[50%_28%] saturate-[1.12] motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-105"
+      />
+      <div
+        className={`absolute inset-0 -z-10 ${first
+          ? 'bg-[linear-gradient(transparent_24%,rgba(7,10,18,0.94)_92%)]'
+          : 'bg-[linear-gradient(0deg,#040913,#050812b0_29%,transparent_68%)]'}`}
+      />
+      <div className="absolute inset-x-2.5 top-2.5 flex items-start justify-between gap-2 lg:inset-x-3.5 lg:top-3.5">
+        <span className={`flex shrink-0 items-center gap-1.5 bg-[#050a12]/80 px-2.5 py-1 font-serif text-lg font-extrabold tabular-nums ${first ? 'text-(--ab-gold)' : ''}`}>
+          {first && <FontAwesomeIcon icon={faCrown} />}
+          #{row.rank}
+        </span>
+        {first && confidence && <LeaderBadge confidence={confidence} />}
+      </div>
+      {/* Stretch the title's hit area over the art. The vote link sits above it. */}
+      <Link
+        to="/skins/$slug"
+        params={{ slug: row.slug }}
+        className={`text-shadow-hero inline-flex min-h-6 items-center max-w-full font-serif leading-[1.1] font-extrabold text-balance [overflow-wrap:anywhere] after:absolute after:inset-0 after:z-10 hover:text-(--ab-gold) focus-visible:after:inset-ring-2 focus-visible:after:inset-ring-white lg:text-2xl ${first ? 'text-2xl' : 'text-sm min-[761px]:text-lg'}`}
+      >
+        {row.name}
+      </Link>
+      <span className="text-shadow-hero mt-1 text-sm font-bold text-(--ab-gold) tabular-nums md:text-base">
+        {n(row.rating)} Elo
+      </span>
+      {children}
+    </div>
+  )
+}
+
+export function VisualLeaderboardRows({
+  rows,
+  showChampion = false,
+}: {
+  rows: RankingRow[]
+  showChampion?: boolean
+}) {
+  if (!rows.length) return null
+  const ratings = rows.map((row) => row.rating)
+  const min = Math.min(...ratings)
+  const range = Math.max(...ratings) - min
+
+  return (
+    <ol aria-label="Leaderboard" className="text-white tabular-nums">
+      {rows.map((row) => {
+        const fill = range ? 10 + (90 * (row.rating - min)) / range : 100
+        const wins = row.wins ?? 0
+        const h2h = row.h2hBattles ?? 0
+        return (
+          <li
+            key={row.skinId}
+            className="group relative grid grid-cols-[minmax(30px,max-content)_24%_minmax(0,1fr)_72px] grid-rows-[auto_auto_auto] items-center gap-x-2 gap-y-1 border-t border-white/12 py-3 text-[11px] font-semibold transition-colors hover:bg-white/[0.03] min-[761px]:grid-cols-[52px_16%_minmax(0,1fr)_18%_14%_12%] min-[761px]:grid-rows-1 min-[761px]:gap-x-[2%] min-[761px]:py-4 min-[761px]:text-sm"
+          >
+            <span className="row-span-3 font-serif text-sm font-extrabold text-(--ab-gold) min-[761px]:row-span-1 min-[761px]:text-lg">
+              #{row.rank}
+            </span>
+            <img
+              src={skinThumb(row.splashUrl, 320)}
+              data-raw={row.splashUrl}
+              onError={fallbackToRaw}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              className="ab-cut row-span-3 aspect-video w-full object-cover object-[50%_24%] min-[761px]:row-span-1"
+            />
+            <div className="min-w-0 [overflow-wrap:anywhere]">
+              <Link
+                to="/skins/$slug"
+                params={{ slug: row.slug }}
+                className="inline-flex min-h-6 items-center font-serif text-sm leading-tight font-bold transition-colors after:absolute after:inset-0 hover:text-(--ab-gold) min-[761px]:text-lg"
+              >
+                {row.name}
+              </Link>
+              {showChampion && (
+                <span className="mt-1 block text-(--ab-dim)">{row.championName}</span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-x-1 gap-y-1 min-[761px]:block">
+              <b>{n(row.rating)} Elo</b>{' '}
+              <span className="text-(--ab-dim) min-[761px]:text-xs">±{n(row.uncertainty)}</span>
+              <span aria-hidden className="block h-[3px] min-w-6 flex-1 bg-white/12 min-[761px]:mt-2 min-[761px]:h-[5px]">
+                <span
+                  className="block h-full bg-[linear-gradient(90deg,#d4af37,#f0d27a)]"
+                  style={{ width: `${fill}%` }}
+                />
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-1 min-[761px]:block">
+              {h2h > 0 ? (
+                <>
+                  <b>{Math.round((100 * wins) / h2h)}% wins</b>
+                  <small className="block text-[11px] text-(--ab-dim) min-[761px]:mt-1 min-[761px]:text-xs">
+                    {n(wins)} / {n(h2h)} h2h
+                  </small>
+                </>
+              ) : (
+                <span>{n(row.battles)} {row.battles === 1 ? 'battle' : 'battles'}</span>
+              )}
+            </div>
+            <Link
+              to="/battle"
+              search={{ champion: row.championId?.toLowerCase(), skin: Number(row.skinId) }}
+              aria-label={`Challenge ${row.name}`}
+              className="ab-cut relative z-10 col-start-4 row-span-3 row-start-1 flex min-h-11 flex-col items-center justify-center gap-1 bg-[rgba(212,175,55,0.12)] py-2 font-bold text-(--ab-gold) transition-colors group-hover:bg-[#f0d27a] group-hover:text-[#050a12] focus-visible:bg-[#f0d27a] focus-visible:text-[#050a12] min-[761px]:col-start-auto min-[761px]:row-span-1 min-[761px]:row-start-auto min-[761px]:max-[1100px]:text-xs min-[1100px]:flex-row min-[1100px]:gap-2"
+            >
+              <FontAwesomeIcon icon={faShuffle} className="size-4" />
+              <span>Challenge</span>
+            </Link>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+export { VisualLeaderboardRows as LeaderboardVisualRows }

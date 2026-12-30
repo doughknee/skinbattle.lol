@@ -5,10 +5,7 @@
      Overriding --font-serif upgrades every existing `font-serif` heading. */
   --font-serif: 'Cinzel', ui-serif, Georgia, 'Times New Roman', serif;
 
-  /* Brand body face (pairs with Cinzel per the brand guidelines). Overriding
-     --font-sans makes it the default for everything that isn't `font-serif`.
-     Marcellus ships only weight 400; bold UI text renders synthetically. */
-  --font-sans: 'Marcellus', ui-serif, Georgia, 'Times New Roman', serif;
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
 
   --color-subText: #9f9b8d;
   --color-titleText: #978351;
@@ -762,20 +759,394 @@ html {
   outline-offset: 2px !important;
 }
 
-/* Marcellus (--font-sans) ships only weight 400, so `font-bold` /
-   `font-semibold` on body/UI text renders as muddy synthetic bold. Carry that
-   emphasis in Cinzel instead — the brand's display face, which has real
-   500–800 weights (and is already what the buttons use). The rule across the
-   UI is then simply: Marcellus is always regular; anything bolder is Cinzel.
-   Headings and buttons already opt in via `font-serif`, so :not() leaves them
-   untouched; this only upgrades the elements that were faux-bolding. */
-:where(.font-bold, .font-semibold):not(.font-serif, .font-sans) {
-  font-family: var(--font-serif);
-}
-
 /* Legibility for text laid over splash art. */
 .text-shadow-hero {
   text-shadow:
     0 2px 24px rgba(1, 10, 19, 0.85),
     0 1px 3px rgba(1, 10, 19, 0.9);
+}
+
+/* A+B · Arena Hub */
+:root {
+  --ab-base: #050a12;
+  --ab-gold: #f0d27a;
+  --ab-accent: #d4af37;
+  --ab-line: rgba(228, 198, 122, 0.26);
+  --ab-dim: #b5bfd1;
+  --ab-live: #0ac8b9;
+  --ab-cut: polygon(0 12px, 12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+  --ab-cut-sm: polygon(0 6px, 6px 0, 100% 0, 100% 100%, 0 100%);
+  --ab-nav-height: 60px;
+  --ab-hud-height: 78px;
+  --ab-frame-height: clamp(446px, 61svh, 742px);
+}
+
+@media (min-width: 48rem) {
+  :root { --ab-nav-height: 68px; }
+}
+
+/* MobileNav renders its link groups in a portal outside the nav element. */
+[role="dialog"][aria-label="Menu"] :is(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.ab-cut { clip-path: var(--ab-cut); }
+.ab-cut-top { clip-path: polygon(0 12px, 12px 0, 100% 0, 100% 100%, 0 100%); }
+.ab-cut-bottom { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%); }
+.ab-cut-sm { clip-path: var(--ab-cut-sm); }
+
+.ab-hub-frame {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-width: 0;
+  height: var(--frame-height, var(--ab-frame-height));
+  background: linear-gradient(135deg, var(--ab-gold), #5f5134 40%, #bda35c);
+  clip-path: var(--ab-cut);
+  padding: 1px;
+}
+
+.ab-btn-gold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: var(--ab-gold);
+  color: var(--ab-base);
+  clip-path: var(--ab-cut);
+  font-family: var(--font-sans);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 180ms, transform 240ms;
+}
+
+.ab-btn-gold:hover:not(:disabled) {
+  background: #ffe79e;
+  transform: translateY(-2px);
+}
+
+.ab-btn-gold:disabled { opacity: 0.4; cursor: not-allowed; }
+.ab-btn-gold:focus-visible {
+  outline-color: var(--ab-base) !important;
+  outline-offset: -4px !important;
+}
+
+.ab-live-dot {
+  display: inline-block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ab-live);
+  box-shadow: 0 0 10px #0ac8b9aa;
+  animation: ab-live-pulse 2.8s ease-in-out infinite;
+}
+
+@keyframes ab-live-pulse {
+  50% { box-shadow: 0 0 0 5px #0ac8b91f, 0 0 14px var(--ab-live); }
+}
+
+/* The embedded duel fills the first grid row, leaving the dock to the parent.
+   Cinema assumes the route reserves the fixed navbar's space above it. */
+.ab-duel {
+  display: flex;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(180deg, #bd802b, #fff3ad, #e5b04d);
+  font: 600 15px/1.45 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.ab-cinema {
+  height: calc(100dvh - var(--ab-nav-height) - var(--ab-hud-height));
+}
+
+.ab-fighter {
+  position: relative;
+  flex: none;
+  width: 53%;
+  min-width: 0;
+  min-height: 0;
+  isolation: isolate;
+  overflow: hidden;
+  background: #101931;
+  color: white;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: opacity 180ms;
+}
+
+.ab-fighter > * { pointer-events: none; }
+.ab-fighter:focus-visible {
+  outline: 3px solid white !important;
+  outline-offset: -4px !important;
+}
+
+.ab-side0 { clip-path: polygon(0 0, 100% 0, 88.68% 100%, 0 100%); }
+.ab-side1 {
+  margin-left: calc(-6% + 1px);
+  clip-path: polygon(11.32% 0, 100% 0, 100% 100%, 0 100%);
+}
+
+.ab-picture,
+.ab-picture::after,
+.ab-art,
+.ab-brackets {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.ab-picture {
+  isolation: isolate;
+  overflow: hidden;
+  z-index: -1;
+  animation: ab-deal 320ms ease-out;
+}
+
+.ab-side1 .ab-picture { box-shadow: inset 12px 0 38px #ffcc4422; }
+.ab-picture::after {
+  content: '';
+  background: linear-gradient(0deg, #040811eb, rgba(4, 7, 17, 0.58) 21%, transparent 53%);
+}
+
+.ab-art {
+  z-index: -2;
+  object-fit: cover;
+  object-position: center 38%;
+  filter: saturate(1.16);
+  transition: transform 600ms cubic-bezier(0.21, 0.72, 0.27, 1), filter 320ms;
+}
+
+.ab-brackets {
+  border: 2px solid transparent;
+  transition: border-color 220ms, box-shadow 220ms;
+}
+
+.ab-fighter:is(:hover, :focus-visible, .ab-won) .ab-brackets {
+  border-color: var(--ab-gold);
+  box-shadow: inset 0 0 44px #fbb84b44;
+}
+
+.ab-fighter:is(:hover, :focus-visible) .ab-art { transform: scale(1.055); }
+.ab-fighter-label {
+  position: absolute;
+  bottom: 8%;
+  width: 84%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-shadow: 0 3px 16px #000, 0 1px 4px #000;
+}
+
+.ab-side0 .ab-fighter-label { left: 3%; }
+.ab-side1 .ab-fighter-label { left: 13%; }
+.ab-fighter strong {
+  max-width: 100%;
+  font: 800 clamp(26px, 3.5vw, 60px)/1.1 var(--font-serif);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  letter-spacing: -0.025em;
+  text-transform: uppercase;
+}
+
+.ab-champ {
+  color: var(--ab-gold);
+  text-transform: uppercase;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.32em;
+  padding-left: 0.32em;
+  margin-bottom: 7px;
+}
+
+.ab-pick {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 18px;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--ab-gold);
+  transition: color 200ms, transform 200ms;
+}
+
+.ab-kbd {
+  font: inherit;
+  letter-spacing: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid currentColor;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+}
+
+.ab-fighter:hover .ab-pick { color: white; transform: translateY(-3px); }
+.ab-fighter:hover .ab-kbd { background: var(--ab-gold); color: black; text-shadow: none; }
+.ab-seam {
+  position: absolute;
+  inset: 0 auto 0 47%;
+  width: 6%;
+  pointer-events: none;
+  background: linear-gradient(0deg, #c5922d, #fffbe1 50%, #e6ae47);
+  box-shadow: 0 0 24px #fdab3e;
+  clip-path: polygon(96% 0, 100% 0, 4% 100%, 0 100%);
+}
+
+.ab-versus {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  font: 800 clamp(26px, 3vw, 50px)/1 var(--font-serif);
+  letter-spacing: -0.1em;
+  color: #ffdf80;
+  text-shadow: 0 0 22px #ffbf42a6;
+  width: 2.05em;
+  aspect-ratio: 1;
+}
+
+.ab-versus::before,
+.ab-versus::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: rotate(45deg);
+  background: linear-gradient(135deg, #352917, #070c16 40% 60%, #45331b);
+  border: 2px solid var(--ab-gold);
+  box-shadow: 0 0 24px #ffc85888, 0 0 80px #e9801d66;
+  z-index: -1;
+}
+
+.ab-versus::after {
+  inset: -7px;
+  border: 1px solid #f6cd72aa;
+  background: transparent;
+  box-shadow: none;
+}
+
+.ab-versus b { padding-right: 0.1em; font-weight: inherit; }
+.ab-delta {
+  position: absolute;
+  left: 50%;
+  top: 43%;
+  transform: translate(-50%, -50%);
+  padding: 12px 22px;
+  white-space: nowrap;
+  border: 1px solid currentColor;
+  font: 800 clamp(16px, 2vw, 30px) var(--font-sans);
+  color: #100e0a;
+  background: var(--ab-gold);
+  box-shadow: 0 8px 32px #0009;
+  animation: ab-pop 260ms ease-out;
+}
+
+.ab-decided .ab-pick, .ab-decided .ab-versus { opacity: 0; }
+.ab-duel[aria-busy="true"] .ab-fighter { cursor: default; }
+.ab-duel[aria-busy="true"]:not(.ab-decided) .ab-fighter { opacity: 0.82; }
+.ab-won .ab-picture { animation: ab-flash 550ms ease-out; }
+.ab-lost .ab-picture { filter: grayscale(0.8) brightness(0.6); }
+@keyframes ab-pop { from { opacity: 0; transform: translate(-50%, -28%) scale(0.82); } }
+@keyframes ab-flash { 20% { filter: brightness(1.65) saturate(1.4); } }
+@keyframes ab-deal { from { opacity: 0.4; } }
+
+.ab-embedded .ab-fighter strong { font-size: 36px; }
+.ab-embedded .ab-versus, .ab-embedded .ab-delta { font-size: 24px; }
+.ab-embedded .ab-champ, .ab-embedded .ab-pick { font-size: 12px; }
+
+@media (max-width: 980px) {
+  .ab-embedded .ab-fighter strong { font-size: 24px; }
+}
+
+@media (min-width: 761px) and (max-width: 980px) {
+  :root { --ab-frame-height: clamp(418px, 51svh, 540px); }
+  .ab-embedded .ab-pick { letter-spacing: 0.06em; }
+}
+
+@media (max-width: 760px) {
+  :root {
+    --ab-frame-height: clamp(438px, 62svh, 658px);
+    --ab-hud-height: 98px;
+  }
+
+  .ab-duel { flex-direction: column; }
+  .ab-fighter { width: 100%; height: calc(50% + 13px); }
+  .ab-side0 { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 26px), 0 100%); }
+  .ab-side1 {
+    margin: -26px 0 0;
+    clip-path: polygon(0 26px, 100% 0, 100% 100%, 0 100%);
+  }
+
+  .ab-seam {
+    width: 100%;
+    height: 28px;
+    left: 0;
+    top: calc(50% - 14px);
+    background: linear-gradient(90deg, #b68227, #fff1b5, #cca242);
+    clip-path: polygon(0 26px, 100% 0, 100% 2px, 0 100%);
+  }
+
+  .ab-side0 .ab-fighter-label {
+    left: 5%;
+    bottom: clamp(42px, 6svh, 64px);
+    width: 90%;
+    align-items: start;
+    text-align: left;
+  }
+
+  .ab-side1 .ab-fighter-label {
+    right: 5%;
+    left: auto;
+    width: 90%;
+    align-items: end;
+    text-align: right;
+  }
+
+  .ab-picture::after {
+    background: linear-gradient(0deg, #050a12ed, rgba(5, 10, 18, 0.5) 25%, transparent 60%);
+  }
+
+  .ab-champ { letter-spacing: 0.17em; font-size: 11px; margin-bottom: 4px; }
+  .ab-pick { font-size: 10px; margin-top: 8px; }
+  .ab-kbd { display: none; }
+  .ab-versus { font-size: 20px; }
+  .ab-versus::after { inset: -4px; }
+  .ab-delta { top: 34%; }
+  .ab-cinema .ab-fighter strong { font-size: clamp(20px, 5.9vw, 32px); }
+  .ab-embedded .ab-versus, .ab-embedded .ab-delta { font-size: 18px; }
+}
+
+@media (max-width: 760px) and (max-height: 670px) {
+  .ab-duel .ab-pick { display: none; }
+  .ab-duel .ab-side0 .ab-fighter-label { bottom: 40px; }
+  .ab-cinema .ab-fighter strong { font-size: 18px; }
+  .ab-duel .ab-delta { top: 25%; padding: 6px 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ab-live-dot, .ab-btn-gold, .ab-duel *, .ab-duel *::before, .ab-duel *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .ab-btn-gold:hover:not(:disabled),
+  .ab-fighter:is(:hover, :focus-visible) .ab-art,
+  .ab-fighter:hover .ab-pick { transform: none; }
 }

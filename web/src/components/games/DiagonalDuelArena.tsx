@@ -1,0 +1,481 @@
+import {
+  forwardRef,
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
+import { toast } from '~/components/Toaster'
+import { initAudio, playPick, playWhoosh, playWin, setMuted } from '~/lib/games/battleSound'
+import { guestRestoreToken, rememberGuestToken } from '~/lib/games/client'
+import { fetchQuickBattle, submitBattleUndo, submitBattleVote } from '~/lib/games/serverFns'
+import { bumpSessionBattles } from '~/lib/games/settle'
+import type {
+  BattlePair,
+  BattleScope,
+  BattleSkin,
+  BattleStats,
+  BattleUndoResult,
+  BattleVoteResult,
+} from '~/lib/games/types'
+
+export interface DiagonalDuelArenaProps {
+  variant: 'embedded' | 'cinema'
+  initialPair: BattlePair
+  initialNext: BattlePair | null
+  initialStats: BattleStats
+  initialScope?: BattleScope | null
+  initialGuestToken?: string
+  poolChampion?: string | null
+  pinnedSkinId?: string | null
+  poolRequestKey?: number
+  soundEnabled?: boolean
+  onVoteComplete?: (payload: {
+    result: BattleVoteResult
+    winner: BattleSkin
+    loser: BattleSkin
+    agreedWithConsensus: boolean | null
+    streak: number
+  }) => void
+  onUndoComplete?: (result: BattleUndoResult) => void
+  onPoolError?: () => void
+  onPairChange?: (pair: BattlePair) => void
+  onCanUndoChange?: (canUndo: boolean) => void
+  onStatsChange?: (stats: BattleStats, scope: BattleScope | null) => void
+}
+
+export interface DiagonalDuelHandle {
+  shuffle: () => void
+  undo: () => Promise<void>
+  isBusy: () => boolean
+}
+
+type Side = 0 | 1
+type Phase = 'idle' | 'dealing' | 'voting' | 'undoing'
+type Pool = { champion?: string; skin?: string }
+const HOLD_MS = 680
+
+function shortTitle(skin: BattleSkin) {
+  const suffix = ` ${skin.championName}`
+  return skin.name.toLowerCase().endsWith(suffix.toLowerCase())
+    ? skin.name.slice(0, -suffix.length).trim() || skin.name
+    : skin.name
+}
+
+function warm(pair: BattlePair) {
+  for (const skin of [pair.a, pair.b]) {
+    const image = new Image()
+    image.fetchPriority = 'low'
+    image.src = skin.splashUrl
+  }
+}
+
+export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelArenaProps>(
+  function DiagonalDuelArena(props, ref) {
+    const {
+      variant,
+      initialPair,
+      initialNext,
+      initialStats,
+      initialScope = null,
+      initialGuestToken,
+      poolChampion,
+      pinnedSkinId,
+      poolRequestKey,
+      soundEnabled,
+    } = props
+    const [view, setView] = useState({
+      pair: initialPair,
+      next: initialNext,
+      stats: initialStats,
+      scope: initialScope,
+    })
+    const { pair, stats, scope } = view
+    const arenaRoot = useRef<HTMLDivElement>(null)
+    const champion = scope?.slug ?? poolChampion ?? undefined
+    const [decision, setDecision] = useState<{ side: Side; delta: number | null } | null>(
+      null,
+    )
+    // Undo returns global stats only. Keep the pre-vote wardrobe snapshot
+    // so a vote that settled a champion is reversible in the HUD too.
+    const [beforeVote, setBeforeVote] = useState<{
+      scope: BattleScope | null
+      scopeBattles?: number
+      pairSkinIds: [string, string]
+    } | null>(null)
+    const [phase, setPhase] = useState<Phase>('idle')
+    const canUndo = beforeVote !== null && phase === 'idle'
+    const lock = useRef<Phase>('idle')
+    const sequence = useRef(0)
+    const queuedPool = useRef<Pool | null>(null)
+    const recent = useRef<string[]>([])
+    const streak = useRef(0)
+    const recoveries = useRef(0)
+    const [announcement, setAnnouncement] = useState('')
+    const callbacks = useRef(props)
+    useLayoutEffect(() => {
+      callbacks.current = props
+    })
+
+    useEffect(() => {
+      if (initialGuestToken) rememberGuestToken(initialGuestToken)
+    }, [initialGuestToken])
+
+    useEffect(() => {
+      if (soundEnabled !== undefined) {
+        setMuted(!soundEnabled)
+      } else {
+        try {
+          const preference = localStorage.getItem('sb_battle_muted')
+          if (preference !== null) setMuted(preference === '1')
+        } catch {
+          // Leave the in-memory setting intact when storage is restricted.
+        }
+      }
+    }, [soundEnabled])
+
+    useEffect(() => {
+      if (initialNext) warm(initialNext)
+    }, [initialNext])
+
+    useEffect(() => {
+      callbacks.current.onPairChange?.(pair)
+    }, [pair])
+    useEffect(() => {
+      callbacks.current.onStatsChange?.(stats, scope)
+    }, [stats, scope])
+    useEffect(() => {
+      callbacks.current.onCanUndoChange?.(canUndo)
+    }, [canUndo])
+
+    // Lock synchronously so a key and a click in one frame can't both vote.
+    function enter(next: Phase) {
+      lock.current = next
+      setPhase(next)
+    }
+
+    useLayoutEffect(
+      () => () => {
+        sequence.current++
+      },
+      [],
+    )
+
+    const previousPool = useRef({ poolChampion, pinnedSkinId, poolRequestKey })
+    const confirmedPool = useRef(previousPool.current)
+
+    async function deal(pool: Pool, switching = false) {
+      const request = ++sequence.current
+      enter('dealing')
+      try {
+        const data = await fetchQuickBattle({
+          data: { restoreToken: guestRestoreToken(), ...pool },
+        })
+        if (request !== sequence.current) return
+        rememberGuestToken(data.guestToken)
+        if (switching) {
+          if (pool.champion && data.scope?.slug !== pool.champion) {
+            throw new Error('The requested pool is unavailable.')
+          }
+          confirmedPool.current = previousPool.current
+          recent.current = []
+          setBeforeVote(null)
+        }
+        warm(data.next)
+        setView({ pair: data.pair, next: data.next, stats: data.stats, scope: data.scope })
+        playWhoosh()
+      } catch {
+        if (request !== sequence.current) return
+        if (switching) {
+          // Consume the failed request key so the parent's rollback doesn't
+          // trigger an extra deal or replace the pair still on screen.
+          previousPool.current = {
+            ...confirmedPool.current,
+            poolRequestKey: previousPool.current.poolRequestKey,
+          }
+          callbacks.current.onPoolError?.()
+        }
+        toast("Couldn't load a new matchup. Try again.", 'error')
+      } finally {
+        if (request === sequence.current) enter('idle')
+      }
+    }
+
+    // Reads can supersede one another. Let a write settle first, so even a
+    // first-time guest's new token and stats reach the next pool request.
+    const switchPool = useEffectEvent(() => {
+      const prev = previousPool.current
+      if (
+        prev.poolChampion === poolChampion &&
+        prev.pinnedSkinId === pinnedSkinId &&
+        prev.poolRequestKey === poolRequestKey
+      )
+        return
+      previousPool.current = { poolChampion, pinnedSkinId, poolRequestKey }
+      const pool = { champion: poolChampion ?? undefined, skin: pinnedSkinId ?? undefined }
+      recoveries.current = 0
+      if (lock.current === 'voting' || lock.current === 'undoing') queuedPool.current = pool
+      else void deal(pool, true)
+    })
+    useEffect(() => {
+      switchPool()
+    }, [poolChampion, pinnedSkinId, poolRequestKey])
+
+    function finishWrite(resync = false) {
+      setDecision(null)
+      const pool = queuedPool.current
+      queuedPool.current = null
+      if (pool) void deal(pool, true)
+      else if (resync) void deal({ champion })
+      else enter('idle')
+    }
+
+    async function vote(side: Side) {
+      if (lock.current !== 'idle') return
+      const request = ++sequence.current
+      enter('voting')
+      recoveries.current = 0
+      const started = performance.now()
+      const [winner, loser] = side === 0 ? [pair.a, pair.b] : [pair.b, pair.a]
+      setDecision({ side, delta: null })
+      initAudio()
+      playPick()
+
+      // The next pair is already signed. Exclude it too when asking the
+      // matchmaker for the one that will follow it.
+      const seen = [...recent.current, pair.a.skinId, pair.b.skinId]
+      if (view.next) seen.push(view.next.a.skinId, view.next.b.skinId)
+      let result: BattleVoteResult
+      try {
+        result = await submitBattleVote({
+          data: {
+            restoreToken: guestRestoreToken(),
+            pairToken: pair.token,
+            winnerId: winner.skinId,
+            mode: 'shuffle',
+            champion,
+            recent: seen.slice(-16),
+          },
+        })
+      } catch (error) {
+        if (request !== sequence.current) return
+        const message = error instanceof Error ? error.message : ''
+        const limited = /slow down|limit/i.test(message)
+        toast(
+          limited ? message : "Couldn't confirm that pick. Try again.",
+          limited ? 'info' : 'error',
+        )
+        finishWrite(!limited)
+        return
+      }
+      if (request !== sequence.current) return
+
+      rememberGuestToken(result.guestToken)
+      bumpSessionBattles()
+      playWin()
+      streak.current++
+      recent.current = [...recent.current, pair.a.skinId, pair.b.skinId].slice(-16)
+      const { delta, agreementPct } = result.feedback
+      setDecision({ side, delta })
+      setAnnouncement(
+        delta > 0 ? `${winner.name} wins, plus ${delta} Elo.` : `${winner.name} wins.`,
+      )
+      warm(result.nextPair)
+      const remaining = HOLD_MS - (performance.now() - started)
+      // Even a slow response gets a paint with the confirmed delta.
+      await new Promise((resolve) => setTimeout(resolve, Math.max(16, remaining)))
+      if (request !== sequence.current) return
+
+      setView({
+        pair: view.next ?? result.nextPair,
+        next: view.next ? result.nextPair : null,
+        stats: result.stats,
+        scope: result.scope,
+      })
+      setBeforeVote({
+        scope,
+        scopeBattles: stats.scopeBattles,
+        pairSkinIds: [pair.a.skinId, pair.b.skinId],
+      })
+      if (!queuedPool.current) playWhoosh()
+      finishWrite()
+      callbacks.current.onVoteComplete?.({
+        result,
+        winner,
+        loser,
+        agreedWithConsensus:
+          agreementPct == null || agreementPct === 50 ? null : agreementPct > 50,
+        streak: streak.current,
+      })
+    }
+
+    async function undo() {
+      if (!beforeVote || lock.current !== 'idle') return
+      const request = ++sequence.current
+      enter('undoing')
+      let result: BattleUndoResult | null
+      try {
+        result = await submitBattleUndo({ data: { restoreToken: guestRestoreToken() } })
+      } catch {
+        if (request !== sequence.current) return
+        toast("Couldn't undo that pick. Try again.", 'error')
+        finishWrite()
+        return
+      }
+      if (request !== sequence.current) return
+      setBeforeVote(null)
+      if (result) {
+        // The server undoes the account's latest pick across tabs, and may
+        // deal its two sides in reverse order. Only restore a matching snapshot.
+        const [a, b] = beforeVote.pairSkinIds
+        const { a: left, b: right } = result.pair
+        const samePair =
+          (a === left.skinId && b === right.skinId) ||
+          (a === right.skinId && b === left.skinId)
+        if (!samePair) {
+          toast('Undid a pick from another tab. Refreshing this matchup.', 'info')
+          finishWrite(true)
+          return
+        }
+        streak.current = Math.max(0, streak.current - 1)
+        recent.current = recent.current.slice(0, -2)
+        const restoredStats =
+          beforeVote.scopeBattles === undefined
+            ? result.stats
+            : { ...result.stats, scopeBattles: beforeVote.scopeBattles }
+        setView({
+          pair: result.pair,
+          next: pair,
+          stats: restoredStats,
+          scope: beforeVote.scope,
+        })
+        setAnnouncement('Pick undone.')
+      } else {
+        toast('Nothing to undo.', 'info')
+      }
+      finishWrite()
+      if (result) callbacks.current.onUndoComplete?.(result)
+    }
+
+    useImperativeHandle(ref, () => ({
+      shuffle() {
+        if (lock.current !== 'idle') return
+        initAudio()
+        recoveries.current = 0
+        void deal({ champion })
+      },
+      undo,
+      isBusy: () => lock.current !== 'idle',
+    }))
+
+    const onKey = useEffectEvent((event: KeyboardEvent) => {
+      if (
+        event.repeat ||
+        (variant === 'embedded' &&
+          (event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
+          !arenaRoot.current?.contains(document.activeElement)) ||
+        event.altKey ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.defaultPrevented
+      )
+        return
+      const side =
+        event.key === '1' || event.key === 'ArrowLeft'
+          ? 0
+          : event.key === '2' || event.key === 'ArrowRight'
+            ? 1
+            : null
+      const editable = 'input, textarea, select, [contenteditable]'
+      if (
+        side === null ||
+        document.activeElement?.closest(editable) ||
+        (event.target instanceof Element && event.target.closest(editable)) ||
+        document.querySelector('[role="dialog"], dialog[open]')
+      )
+        return
+      event.preventDefault()
+      void vote(side)
+    })
+    useEffect(() => {
+      window.addEventListener('keydown', onKey)
+      return () => window.removeEventListener('keydown', onKey)
+    }, [])
+
+    function brokenSplash() {
+      if (lock.current !== 'idle') return
+      // Stop an unavailable CDN from triggering an endless stream of deals.
+      if (++recoveries.current > 3) {
+        toast('Splash art unavailable. Try refreshing.', 'error')
+        return
+      }
+      void deal({ champion })
+    }
+
+    return (
+      <div
+        ref={arenaRoot}
+        role="group"
+        aria-label="Skin duel"
+        aria-busy={phase !== 'idle'}
+        className={`ab-duel ${variant === 'embedded' ? 'ab-embedded ab-cut-top h-full' : 'ab-cinema'}${decision ? ' ab-decided' : ''}`}
+      >
+        {([0, 1] as const).map((side) => {
+          const skin = side === 0 ? pair.a : pair.b
+          const won = decision?.side === side
+          return (
+            <button
+              key={side}
+              type="button"
+              className={`ab-fighter ab-side${side}${decision ? (won ? ' ab-won' : ' ab-lost') : ''}`}
+              aria-label={`Pick ${skin.name}`}
+              aria-keyshortcuts={side === 0 ? '1 ArrowLeft' : '2 ArrowRight'}
+              aria-disabled={phase !== 'idle'}
+              onClick={() => void vote(side)}
+            >
+              <span key={pair.token} className="ab-picture">
+                <img
+                  className="ab-art"
+                  src={skin.splashUrl}
+                  alt=""
+                  loading="eager"
+                  fetchPriority="high"
+                  draggable={false}
+                  onError={brokenSplash}
+                />
+              </span>
+              <span className="ab-brackets" />
+              <span className="ab-fighter-label">
+                <span className="ab-champ">{skin.championName}</span>
+                <strong>{shortTitle(skin)}</strong>
+                <span className="ab-pick">
+                  <kbd className="ab-kbd">{side + 1}</kbd>Pick this skin
+                </span>
+              </span>
+              {decision && won && (
+                <span className="ab-delta">
+                  {decision.delta === null
+                    ? '…'
+                    : decision.delta > 0
+                      ? `+${decision.delta} Elo`
+                      : 'Winner'}
+                </span>
+              )}
+            </button>
+          )
+        })}
+        <span className="sr-only" role="status">
+          {announcement}
+        </span>
+        <div className="ab-seam" aria-hidden />
+        <span className="ab-versus" aria-hidden>
+          <b>VS</b>
+        </span>
+      </div>
+    )
+  },
+)
+
+export default DiagonalDuelArena

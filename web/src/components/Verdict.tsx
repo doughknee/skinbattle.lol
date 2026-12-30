@@ -168,3 +168,56 @@ export default function Verdict({
     </section>
   )
 }
+
+export function LeaderBadge({ confidence }: { confidence: AnswerConfidence }) {
+  return (
+    <span className="bg-[#050a12]/90 px-2 py-2 text-center text-[11px] leading-tight font-extrabold text-[#ffe6a0] uppercase lg:px-3 lg:tracking-[0.07em]">
+      {TONE[confidence].label}
+    </span>
+  )
+}
+
+// Keep the evidence server-rendered, with the full explanation one tap away.
+export function RankingSummary({
+  answer,
+  summaryStats,
+  rated,
+  total,
+  label,
+  details,
+  children,
+}: {
+  answer: AnswerBlock
+  summaryStats?: string
+  rated: number
+  total: number
+  label: string
+  details?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 py-3 text-center text-sm text-(--ab-dim) [&>button]:min-h-11 [&>button]:gap-2 [&>button]:px-3 [&>button]:py-2 [&>button]:font-sans [&>button]:text-(--ab-gold)">
+      <p className="tabular-nums">
+        {summaryStats && `${summaryStats} · `}
+        {rated.toLocaleString('en-US')} of {total.toLocaleString('en-US')} rated
+      </p>
+      {children}
+      <details className="min-w-0 open:basis-full">
+        <summary className="mx-auto w-fit cursor-pointer py-3 font-bold text-(--ab-gold) transition-colors hover:text-white">
+          {label}
+        </summary>
+        <div className="mx-auto max-w-3xl space-y-3 border-y border-(--ab-line) py-4 text-left leading-relaxed">
+          <p className="font-bold text-white">{answer.answer}</p>
+          <p>{answer.basis}</p>
+          {details}
+          <Link
+            to="/methodology"
+            className="inline-block py-1 font-bold text-(--ab-gold) underline underline-offset-4 hover:text-white"
+          >
+            Read full methodology →
+          </Link>
+        </div>
+      </details>
+    </div>
+  )
+}

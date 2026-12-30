@@ -464,6 +464,9 @@ export interface RankingRow {
   slug: string
   name: string
   championName: string
+  championId?: string
+  wins?: number
+  h2hBattles?: number
   splashUrl: string
   rating: number
   uncertainty: number

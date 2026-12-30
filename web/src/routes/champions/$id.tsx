@@ -2,15 +2,18 @@ import { createFileRoute, Link, notFound, redirect } from '@tanstack/react-route
 import { useEffect, useMemo, useState } from 'react'
 import { usePostHog } from 'posthog-js/react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faLayerGroup, faShuffle } from '@fortawesome/free-solid-svg-icons'
+import { faLayerGroup } from '@fortawesome/free-solid-svg-icons'
 import { api, type ApiError } from '~/lib/api'
 import { fetchChampionWardrobe, fetchRankings } from '~/lib/games/serverFns'
-import SkinCard from '~/components/SkinCard'
-import Dropdown from '~/components/Dropdown'
+import {
+  RankingHeading,
+  VisualLeaderboardRows,
+  VisualPodium,
+} from '~/components/PodiumCard'
 import ErrorState from '~/components/ErrorState'
 import JsonLd from '~/components/JsonLd'
 import ShareRanking from '~/components/ShareRanking'
-import Verdict from '~/components/Verdict'
+import { RankingSummary } from '~/components/Verdict'
 import { ChampionDetailSkeleton } from '~/components/Skeletons'
 import { fallbackToRaw, skinThumb } from '~/lib/img'
 import { championDisplayName } from '~/lib/skinName'
@@ -20,10 +23,9 @@ import { answerBlock, type AnswerVoters } from '~/lib/games/answer'
 import {
   rankingStateOf,
   readSessionBattles,
-  settleCta,
   unfurlAsk,
 } from '~/lib/games/settle'
-import { btnPrimarySm, btnSecondarySm } from '~/lib/ui'
+import { btnGoldChamfer } from '~/lib/ui'
 import type { RankingRow } from '~/lib/games/types'
 
 // The champion page is the site's widest answer surface: 173 of them, one per
@@ -197,15 +199,11 @@ function ChampionPage() {
   const { champion, wardrobe, rows, voterCount, answer, name, splash } =
     Route.useLoaderData()
   const posthog = usePostHog()
-  const [loreExpanded, setLoreExpanded] = useState(false)
+  const [view, setView] = useState('Leaderboard')
   const [sortBy, setSortBy] = useState('release')
 
-  // The ask follows the verdict: "help settle" while it is provisional, an
-  // invitation to argue once it is settled. Same words the /settle hub and the
-  // ranking slice use (settle.ts), so the site makes one kind of ask.
   const slug = champion.id.toLowerCase()
   const rankingState = rankingStateOf(answer.confidence)
-  const cta = settleCta(rankingState, name)
 
   // The loop's landing event: which ranking, in what state, and whether this
   // visit has already battled (so "ranking viewed after a battle" is a filter,
@@ -258,10 +256,6 @@ function ChampionPage() {
     return skins
   }, [wardrobe, sortBy, ranked])
 
-  const topSkins = rows.slice(0, 3).map((row) => ({
-    ...row,
-    splashUrl: skinThumb(row.splashUrl, 640),
-  }))
   const battles = rows[0]?.battles
   const summaryStats = battles
     ? `${battles.toLocaleString('en-US')} ${battles === 1 ? 'battle' : 'battles'} for #1` +
@@ -271,7 +265,7 @@ function ChampionPage() {
   const unrated = wardrobe.length - rows.length
 
   return (
-    <>
+    <div className="mx-auto max-w-[1360px] overflow-x-clip px-4 pt-[calc(var(--ab-nav-height)+24px)] pb-16 md:px-8">
       {/* The ranked list and this markup are built from the same `rows` array
           in the same order, so ItemList positions are the visible positions -
           nothing re-sorts on the client. */}
@@ -296,257 +290,185 @@ function ChampionPage() {
         ]}
       />
 
-      {/* ── Champion hero ────────────────────────────────────── */}
-      <section className="relative w-full overflow-hidden">
-        {/* The splash is masked to transparent at the bottom so it dissolves
-            into the viewport-fixed page gradient - the same gradient the next
-            section sits on - for a true crossfade, not a hard seam. */}
-        {splash && (
-          <img
-            src={splash}
-            alt={`${name} splash art`}
-            className="absolute inset-0 h-full w-full object-cover object-[50%_24%] [mask-image:linear-gradient(to_bottom,#000_42%,transparent_94%)] [-webkit-mask-image:linear-gradient(to_bottom,#000_42%,transparent_94%)]"
-          />
-        )}
-        {/* Left wash for title legibility, faded out at the bottom with the art. */}
-        <div className="absolute inset-0 bg-gradient-to-r from-hextech-black/95 via-hextech-black/65 to-hextech-black/30 [mask-image:linear-gradient(to_bottom,#000_42%,transparent_94%)] [-webkit-mask-image:linear-gradient(to_bottom,#000_42%,transparent_94%)]" />
-
-        <div className="animate-fade-up container mx-auto max-w-5xl px-6 relative z-10 flex min-h-56 flex-col justify-end pt-24 pb-4 md:min-h-72 md:pb-6">
-          <nav aria-label="Breadcrumb" className="mb-3 text-sm font-semibold">
-            <ol className="text-shadow-hero flex flex-wrap items-center gap-2 text-gold1">
-              <li>
-                <Link
-                  to="/"
-                  className="transition duration-150 hover:text-gold1"
-                >
-                  Home
-                </Link>
-              </li>
-              <li aria-hidden className="text-grey1">
-                /
-              </li>
-              <li>
-                <Link
-                  to="/champions"
-                  className="transition duration-150 hover:text-gold1"
-                >
-                  Champions
-                </Link>
-              </li>
-              <li aria-hidden className="text-grey1">
-                /
-              </li>
-              <li aria-current="page" className="text-gold2">
-                {name}
-              </li>
-            </ol>
-          </nav>
-          {/* "Best <name> Skins" is the question the page exists to answer;
-              the verdict below is the answer, and it says provisional when
-              the data says provisional. */}
-          <h1 className="text-shadow-hero font-serif text-3xl md:text-5xl font-bold text-gold1">
-            Best {name} Skins
-          </h1>
-          <p className="text-shadow-hero mt-2 text-base md:text-lg italic text-gold2">
-            {wardrobe.length} {wardrobe.length === 1 ? 'skin' : 'skins'} · {champion.title}
-          </p>
-        </div>
-      </section>
-
-      {/* ── The answer ───────────────────────────────────────── */}
-      <div className="container mx-auto max-w-5xl px-6">
-        <Verdict
-          answer={answer}
-          rated={rows.length}
-          total={wardrobe.length}
-          summaryStats={summaryStats}
-          topSkins={topSkins}
-          ask={
-            <>
-              {/* Scoped battle: every pair is dealt from this wardrobe, so each
-                  pick is evidence for THIS ranking rather than for two skins the
-                  visitor did not come for. */}
-              <Link
-                to="/battle"
-                search={{ champion: slug }}
-                onClick={() => ctaClick('battle')}
-                className={btnPrimarySm}
-              >
-                <FontAwesomeIcon icon={faShuffle} className="h-4" />
-                {cta.label}
-              </Link>
-              {/* The supporting line for the ask, in the verdict's own state:
-                  provisional says what a battle here does, settled says the
-                  ranking is open to argument. Never a count of votes to go. */}
-              <p className="hidden w-full text-sm text-gold1 sm:block">{cta.hint}</p>
-            </>
-          }
-        >
-          {wardrobe.length >= MIN_TIER_BOARD && (
-            <Link
-              to="/battle/tier-drop"
-              search={{ set: `champion:${champion.id}` }}
-              onClick={() => ctaClick('tier-drop')}
-              className={btnSecondarySm}
-            >
-              <FontAwesomeIcon icon={faLayerGroup} className="h-4" />
-              Rank all {wardrobe.length} in one pass
-            </Link>
+      <header className="mb-4 md:mb-6">
+        <RankingHeading>
+          Best {name} Skins{' '}
+          {rows.length >= 3 && (
+            <span className="whitespace-nowrap">
+              <span className="text-white/50">·</span> Top 3
+            </span>
           )}
-          <ShareRanking
-            title={name}
-            champion
-            top={rows.map((r) => r.name)}
-            state={rankingState}
-            battles={rows[0]?.battles ?? 0}
-            path={championPath}
-            pageType="champion"
-            championSlug={slug}
-          />
-          <Link
-            to="/methodology"
-            className="text-sm font-bold text-gold2 underline underline-offset-4 transition duration-150 hover:text-gold1"
+        </RankingHeading>
+      </header>
+
+      <VisualPodium
+        rows={rows}
+        confidence={answer.confidence}
+        champion={slug}
+        ctaLabel={`Vote ${name} skins`}
+        onVote={() => ctaClick('battle')}
+        emptySplash={splash}
+      />
+      <RankingSummary
+        answer={answer}
+        rated={rows.length}
+        total={wardrobe.length}
+        summaryStats={summaryStats}
+        label="How ratings work"
+      >
+        <ShareRanking
+          title={name}
+          champion
+          top={rows.map((r) => r.name)}
+          state={rankingState}
+          battles={battles ?? 0}
+          path={championPath}
+          pageType="champion"
+          championSlug={slug}
+        />
+      </RankingSummary>
+
+      <div
+        role="group"
+        aria-label={`${name} ranking views`}
+        className="mb-4 flex justify-center gap-1 border-b border-(--ab-line) md:mb-6 md:gap-2.5"
+      >
+        {['Leaderboard', 'All Skins', 'Tier Drop'].map((label) => (
+          <button
+            key={label}
+            type="button"
+            aria-pressed={view === label}
+            onClick={() => setView(label)}
+            className="min-h-12 flex-1 cursor-pointer py-2 text-sm font-bold text-white transition-colors hover:text-(--ab-gold) aria-pressed:bg-linear-to-b aria-pressed:from-transparent aria-pressed:to-[#d4af371a] aria-pressed:text-(--ab-gold) aria-pressed:shadow-[inset_0_-3px_var(--ab-gold)] md:min-h-[62px] md:flex-none md:px-[4%] md:text-base"
           >
-            How {name}'s ratings are computed
-          </Link>
-        </Verdict>
+            {label}
+          </button>
+        ))}
       </div>
 
-      {/* ── The ranking ──────────────────────────────────────── */}
-      {rows.length > 0 && (
-        <section className="container mx-auto max-w-5xl px-6 pt-14">
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h2 className="mb-1 font-serif text-3xl md:text-4xl font-bold text-gold2">
-                {name} skins, ranked
-              </h2>
-              <p className="text-grey1">
-                Every {name} skin with battle data, best first.
-                {unrated > 0 && (
-                  <>
-                    {' '}
-                    {unrated} {unrated === 1 ? 'more is' : 'more are'} still
-                    waiting for a first battle.
-                  </>
-                )}
+      {view === 'Leaderboard' && (
+        <section aria-label={`${name} skin rankings`}>
+          <VisualLeaderboardRows rows={rows} />
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-(--ab-dim)">
+            {unrated > 0 && (
+              <p>
+                {unrated} {unrated === 1 ? 'skin is' : 'skins are'} waiting for a first vote.{' '}
+                <button
+                  type="button"
+                  onClick={() => setView('All Skins')}
+                  className="cursor-pointer font-bold text-(--ab-gold) hover:text-white"
+                >
+                  See all skins
+                </button>
               </p>
-            </div>
+            )}
             <Link
               to="/rankings/$slice"
-              params={{ slice: `champion-${champion.id.toLowerCase()}` }}
-              className="text-sm font-bold text-gold2 transition duration-150 hover:text-gold1"
+              params={{ slice: `champion-${slug}` }}
+              className="ml-auto py-3 font-bold text-(--ab-gold) transition-colors hover:text-white"
             >
-              Full ranking view →
+              Full ranking →
             </Link>
           </div>
+        </section>
+      )}
 
-          <ol className="stagger flex flex-col gap-1">
-            {rows.map((row) => (
-              <li key={row.skinId}>
+      {view === 'All Skins' && (
+        <section aria-label={`All ${name} skins`}>
+          <div role="group" aria-label="Sort skins" className="mb-4 flex justify-center gap-2">
+            {skinSortOptions.map(({ value, label }) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={sortBy === value}
+                onClick={() => setSortBy(value)}
+                className="min-h-11 cursor-pointer border border-(--ab-line) px-3 text-sm font-bold text-white transition-colors hover:border-(--ab-gold) aria-pressed:border-(--ab-gold) aria-pressed:bg-[#d4af371a] aria-pressed:text-(--ab-gold)"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 min-[761px]:grid-cols-3 min-[761px]:gap-4 min-[1011px]:grid-cols-4 min-[1011px]:gap-5">
+            {sortedSkins.map((skin) => {
+              const row = ranked.get(skin.id)
+              return (
                 <Link
+                  key={skin.id}
                   to="/skins/$slug"
-                  params={{ slug: row.slug }}
-                  className="flex items-center gap-2 bg-hextech-black/30 px-2 py-3 sm:gap-3 sm:px-4 outline outline-icon/20 -outline-offset-1 transition duration-150 hover:bg-hextech-black/60 hover:outline-gold2"
+                  params={{ slug: skin.slug }}
+                  className="ab-cut group relative flex min-w-0 flex-col border-b-2 border-[#735c34] bg-[#0b1626] text-white transition-colors hover:border-(--ab-gold) hover:text-(--ab-gold) focus-visible:inset-ring-2 focus-visible:inset-ring-white"
                 >
-                  <span
-                    className={`w-6 shrink-0 font-serif text-lg sm:w-8 font-bold tabular-nums ${
-                      row.rank === 1 ? 'text-gold2' : 'text-grey1'
-                    }`}
-                  >
-                    {row.rank}
-                  </span>
-                  <img
-                    src={skinThumb(row.splashUrl, 192)}
-                    data-raw={row.splashUrl}
-                    onError={fallbackToRaw}
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                    className="h-9 w-16 shrink-0 rounded-xs object-cover object-[50%_20%]"
-                  />
-                  <span className="min-w-0 flex-1 font-serif text-sm font-bold text-gold1 [overflow-wrap:anywhere] sm:text-base">
-                    {row.name}
-                  </span>
-                  <span className="shrink-0 text-xs tabular-nums text-grey1 sm:text-sm">
-                    {row.rating.toLocaleString('en-US')}
-                    <span className="text-grey1"> ±{row.uncertainty}</span>
-                    <span className="hidden sm:inline">
-                      {' '}
-                      · {row.battles}{' '}
-                      {row.battles === 1 ? 'battle' : 'battles'}
+                  <div className="aspect-video overflow-hidden">
+                    <img
+                      src={skinThumb(skin.splashUrl, 640)}
+                      data-raw={skin.splashUrl}
+                      onError={fallbackToRaw}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      className="size-full object-cover object-[50%_24%] motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105"
+                    />
+                  </div>
+                  {row && (
+                    <span className="absolute top-2 left-2 bg-[#050a12]/90 px-2 py-1 font-serif text-sm font-bold text-(--ab-gold)">
+                      #{row.rank}
                     </span>
+                  )}
+                  <strong className="p-2 font-serif text-sm leading-tight [overflow-wrap:anywhere] md:p-4 md:text-lg">
+                    {skin.name}
+                  </strong>
+                  <span className="mt-auto px-2 pb-3 text-sm font-bold text-(--ab-gold) tabular-nums md:px-4 md:pb-4">
+                    {row ? `${row.rating.toLocaleString('en-US')} Elo` : 'Unrated'}
                   </span>
                 </Link>
-              </li>
-            ))}
-          </ol>
+              )
+            })}
+          </div>
         </section>
       )}
 
-      {/* ── The wardrobe ─────────────────────────────────────── */}
-      <section className="container mx-auto max-w-5xl px-6 py-16">
-        <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h2 className="font-serif text-3xl md:text-4xl font-bold text-gold2 mb-2">
-              The wardrobe
-              <span className="ml-3 text-lg font-normal text-grey1">
-                {wardrobe.length}
-              </span>
-            </h2>
-            <p className="text-grey1">
-              Every {name} skin in splash art. Tap any one for its dossier.
-            </p>
-          </div>
-          <div className="w-44">
-            <Dropdown
-              options={skinSortOptions}
-              onSelect={setSortBy}
-              label={
-                skinSortOptions.find((o) => o.value === sortBy)?.label ??
-                'Sort By'
-              }
-              selectedValue={sortBy}
-            />
-          </div>
-        </div>
-        <div className="stagger grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {sortedSkins.map((skin) => (
-            <SkinCard
-              key={skin.id}
-              skin={skin}
-              championId={champion.id}
-              rank={ranked.get(skin.id)?.rank}
-              rankContext="in this wardrobe by battle rating"
-            />
-          ))}
-        </div>
-      </section>
-
-      {/* ── Champion context ─────────────────────────────────── */}
-      {/* Riot's lore is the one piece of copy on this page that also lives on
-          every other League site, so it sits below the data rather than above
-          it - the unique material leads. */}
-      {champion.lore && (
-        <section className="container mx-auto max-w-5xl px-6 pb-20">
-          <h2 className="mb-3 font-serif text-2xl font-bold text-gold2">
-            About {name}
-          </h2>
-          <div className="max-w-2xl">
-            <p className={`text-grey1 ${loreExpanded ? '' : 'line-clamp-4'}`}>
-              {champion.lore}
-            </p>
-            {champion.lore.length > 280 && (
-              <button
-                onClick={() => setLoreExpanded((e) => !e)}
-                aria-expanded={loreExpanded}
-                className="mt-2 cursor-pointer text-sm font-bold uppercase tracking-widest text-gold2 hover:text-gold1 transition duration-150"
+      {view === 'Tier Drop' && (
+        <section aria-label="Tier Drop" className="ab-cut bg-[#0b1626] p-4 text-center md:p-6">
+          {wardrobe.length >= MIN_TIER_BOARD ? (
+            <>
+              <div className="mb-6 flex gap-1">
+                {wardrobe.slice(0, 8).map((skin) => (
+                  <img
+                    key={skin.id}
+                    src={skinThumb(skin.splashUrl, 320)}
+                    data-raw={skin.splashUrl}
+                    onError={fallbackToRaw}
+                    alt=""
+                    className="ab-cut-sm h-32 min-w-0 flex-1 object-cover object-[50%_28%] md:h-52"
+                  />
+                ))}
+              </div>
+              <Link
+                to="/battle/tier-drop"
+                search={{ set: `champion:${champion.id}` }}
+                onClick={() => ctaClick('tier-drop')}
+                className={`${btnGoldChamfer} max-w-full py-3`}
               >
-                {loreExpanded ? 'Show less' : 'Read more'}
-              </button>
-            )}
-          </div>
+                <FontAwesomeIcon icon={faLayerGroup} className="shrink-0" />
+                Rank all {wardrobe.length} {name} skins in Tier Drop
+              </Link>
+            </>
+          ) : (
+            <p className="text-(--ab-dim)">
+              Tier Drop needs at least four skins. {name} has {wardrobe.length} so far.
+            </p>
+          )}
         </section>
       )}
-    </>
+
+      {champion.lore && (
+        <details className="mt-10 border-t border-(--ab-line) text-(--ab-dim)">
+          <summary className="cursor-pointer py-4 font-serif text-lg font-bold text-(--ab-gold) hover:text-white">
+            About {name} · {champion.title}
+          </summary>
+          <p className="max-w-3xl leading-relaxed">{champion.lore}</p>
+        </details>
+      )}
+    </div>
   )
 }

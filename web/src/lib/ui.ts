@@ -26,3 +26,7 @@ export const btnChip = `${btnBase} ${neutralTone} h-10 px-5 text-sm`
 
 // Destructive action (delete account).
 export const btnDanger = `${btnBase} bg-danger-surface/30 px-6 py-3 text-danger outline-danger-border/40 hover:bg-danger-surface/60 hover:outline-danger-border`
+
+// Arena Hub calls to action.
+export const btnGoldChamfer = 'ab-btn-gold min-h-[54px] px-7 text-sm'
+export const btnGoldChamferSm = 'ab-btn-gold min-h-11 px-5 text-sm'

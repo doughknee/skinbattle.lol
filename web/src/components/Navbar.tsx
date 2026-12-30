@@ -15,8 +15,7 @@ import { CHAMPIONS, SITE_SECTIONS, type SiteSection } from '~/lib/siteMap'
 // Primary nav renders from the site-map registry (~/lib/siteMap). Sections
 // with children get a hover/focus dropdown on desktop; on mobile the panel is
 // hidden and tapping the section lands on its hub page, which lists the same
-// children. Home lives on the logo; profile behind the account button. The
-// `accent` section (Battle - the brand verb) renders highlighted.
+// children. Home lives on the logo and profile behind the account button.
 
 // Desktop gives both catalog views a direct link. Mobile keeps the
 // registry's grouped catalog and its By Champion shortcut.
@@ -25,15 +24,6 @@ const desktopSections = SITE_SECTIONS.flatMap((section) =>
     ? [CHAMPIONS, { ...section, children: undefined }]
     : [section],
 )
-
-const itemShade =
-  'bg-linear-to-b from-40% from-transparent via-60% via-gold2/10 to-99% to-gold2/20'
-const itemHover =
-  'hover:bg-linear-to-b hover:from-40% hover:from-transparent hover:via-60% hover:via-gold2/10 hover:to-99% hover:to-gold2/40'
-// Same gradient, but driven by the whole .group - the trigger stays lit while
-// the pointer (or keyboard focus) is anywhere inside its dropdown.
-const groupShade =
-  'group-hover:bg-linear-to-b group-hover:from-40% group-hover:from-transparent group-hover:via-60% group-hover:via-gold2/10 group-hover:to-99% group-hover:to-gold2/40 group-focus-within:bg-linear-to-b group-focus-within:from-40% group-focus-within:from-transparent group-focus-within:via-60% group-focus-within:via-gold2/10 group-focus-within:to-99% group-focus-within:to-gold2/40'
 
 function sectionIsActive(section: SiteSection, pathname: string): boolean {
   if (section.to === '/') return pathname === '/'
@@ -65,39 +55,16 @@ function NavItem({ section }: { section: SiteSection }) {
       aria-current={active ? 'page' : undefined}
       title={section.label}
       onClick={hasMenu ? dismissMenu : undefined}
-      className={`relative flex h-full shrink-0 items-center gap-1 whitespace-nowrap px-2 transition duration-350 lg:gap-2 lg:px-3.5 ${
-        hasMenu ? groupShade : itemHover
-      } ${active ? itemShade : ''} ${
-        // Battle's three states: idle = embers only (faint glow on hover),
-        // active = the full ember bed + gold tint.
-        section.accent ? (active ? 'bg-gold5/15 battle-accent' : 'battle-idle') : ''
+      className={`flex h-full shrink-0 items-center gap-1.5 whitespace-nowrap px-1.5 font-sans text-sm font-bold transition-colors hover:text-[#f0d27a] group-hover:text-[#f0d27a] group-focus-within:text-[#f0d27a] lg:gap-2 lg:px-3.5 ${
+        active ? 'text-[#f0d27a] shadow-[inset_0_-2px_#f0d27a]' : 'text-[#d2d8e4]'
       }`}
     >
-      {section.accent && (
-        <span className="battle-embers" aria-hidden>
-          <i />
-          <i />
-          <i />
-          <i />
-          <i />
-          <i />
-        </span>
-      )}
-      <FontAwesomeIcon
-        icon={section.icon}
-        className={`relative z-10 h-4 lg:h-5 ${active ? 'text-gold1' : 'text-icon'}`}
-      />
-      <span
-        className={`relative z-10 font-serif text-xs font-bold lg:text-sm ${
-          active ? 'text-gold1' : 'text-grey1'
-        }`}
-      >
-        {section.label}
-      </span>
+      <FontAwesomeIcon icon={section.icon} className="text-[#f0d27a]" />
+      {section.label}
       {hasMenu && (
         <FontAwesomeIcon
           icon={faChevronDown}
-          className="relative z-10 hidden h-2.5 text-icon transition duration-200 group-hover:rotate-180 group-hover:text-gold2 md:inline"
+          className="text-[10px] text-[#f0d27a] transition-transform group-hover:rotate-180"
         />
       )}
     </Link>
@@ -135,7 +102,7 @@ function NavItem({ section }: { section: SiteSection }) {
                 <FontAwesomeIcon icon={hero.icon} className="h-4.5 text-gold1" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block font-serif text-base font-bold text-gold1">
+                <span className="block text-sm font-bold text-gold1">
                   {hero.label}
                 </span>
                 <span className="block text-xs text-grey1">{hero.blurb}</span>
@@ -163,7 +130,7 @@ function NavItem({ section }: { section: SiteSection }) {
                   <FontAwesomeIcon icon={c.icon} className="h-3.5 text-gold2" />
                 </span>
                 <span className="min-w-0">
-                  <span className="block font-serif text-sm font-bold text-gold1">
+                  <span className="block text-sm font-bold text-gold1">
                     {c.label}
                   </span>
                   <span className="block text-xs text-grey1">{c.blurb}</span>
@@ -179,8 +146,8 @@ function NavItem({ section }: { section: SiteSection }) {
 
 export default function NavBar() {
   return (
-    <nav className="fixed top-0 left-0 z-50 w-full border-b border-b-icon/30 border-t-2 border-t-gold5 bg-hextech-black/40 backdrop-blur-2xl">
-      <div className="flex h-16 items-center gap-1 px-2 sm:px-4 md:h-[68px] lg:gap-2 lg:px-6">
+    <nav className="fixed top-0 left-0 z-50 h-[60px] w-full border-b border-[rgba(228,198,122,0.26)] bg-[#050a12]/95 backdrop-blur-md md:h-[68px]">
+      <div className="flex h-full items-center gap-1 px-2 sm:px-4 lg:gap-2 lg:px-6">
         {/* Crown + wordmark */}
         <Link
           to="/"
@@ -188,7 +155,7 @@ export default function NavBar() {
           className="flex min-h-[44px] min-w-[44px] shrink-0 items-center gap-1 whitespace-nowrap lg:gap-2 lg:pr-4"
         >
           <CrownMark className="h-7 w-7 sm:h-8 sm:w-8" />
-          <Wordmark className="text-sm max-[360px]:text-xs sm:text-base md:text-lg" />
+          <Wordmark className="text-sm max-[360px]:text-xs sm:text-base lg:text-lg" />
         </Link>
 
         {/* Primary nav - Home lives on the logo. Desktop only; phones get the
@@ -206,9 +173,9 @@ export default function NavBar() {
             type="button"
             aria-label="Search pages, champions, and skins (Ctrl+K)"
             title="Search (Ctrl+K)"
-            className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center gap-2 bg-hextech-black/40 xl:px-3 text-sm font-bold text-grey1 outline outline-icon/30 -outline-offset-1 hover:text-gold1 hover:outline-icon transition duration-150"
+            className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center gap-2 text-sm font-bold text-[#d2d8e4] outline outline-icon/30 -outline-offset-1 transition-colors hover:text-[#f0d27a] hover:outline-icon xl:px-3"
           >
-            <FontAwesomeIcon icon={faMagnifyingGlass} className="h-4 text-gold2" />
+            <FontAwesomeIcon icon={faMagnifyingGlass} className="text-[#f0d27a]" />
             <span className="hidden xl:inline">Search</span>
             <kbd className="hidden px-1.5 py-0.5 font-sans text-xs font-normal text-grey1 outline outline-icon/30 xl:inline">
               Ctrl K
