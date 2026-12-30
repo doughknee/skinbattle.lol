@@ -17,9 +17,30 @@ import {
   rememberGuestToken,
 } from '~/lib/games/client'
 
+const PENDING_ATTACHMENT_KEY = 'sb:pending-attachment'
+
+function captureAttachment(payload: { outcome: string }) {
+  whenPostHogReady((ph) => ph?.capture('guest_account_attached', payload))
+}
+
 export default function GuestAttachment() {
   const { isAuthenticated, getApiToken } = useAuth()
   const inFlight = useRef(false)
+
+  // A reload clears PostHog's in-memory queue. Drain before the session guard.
+  useEffect(() => {
+    try {
+      const pending = sessionStorage.getItem(PENDING_ATTACHMENT_KEY)
+      if (pending === null) return
+      sessionStorage.removeItem(PENDING_ATTACHMENT_KEY)
+      const payload = JSON.parse(pending)
+      if (payload?.outcome === 'merged' || payload?.outcome === 'switched') {
+        captureAttachment(payload)
+      }
+    } catch {
+      /* storage unavailable or invalid payload */
+    }
+  }, [])
 
   useEffect(() => {
     if (!isAuthenticated || inFlight.current) return
@@ -62,20 +83,26 @@ export default function GuestAttachment() {
           guestToken: string
         }
         rememberGuestToken(result.guestToken)
-        whenPostHogReady((posthog) => {
-          posthog?.capture('guest_account_attached', { outcome: result.outcome })
-        })
+        const payload = { outcome: result.outcome }
         try {
           sessionStorage.setItem(ATTACH_SESSION_KEY, marker)
         } catch {
           /* fine */
         }
         if (result.outcome === 'merged' || result.outcome === 'switched') {
+          try {
+            sessionStorage.setItem(PENDING_ATTACHMENT_KEY, JSON.stringify(payload))
+          } catch {
+            // Best effort when session storage is disabled.
+            captureAttachment(payload)
+          }
           // The device's games identity just changed - 'merged' folded guest
           // progress into the account, 'switched' pointed the device at a
           // different account's record. Loaders cached under the old
           // identity are stale either way; a soft reload re-reads.
           window.location.reload()
+        } else {
+          captureAttachment(payload)
         }
       } catch {
         // Network blip - the next session retries.

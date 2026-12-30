@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faXmark } from '@fortawesome/free-solid-svg-icons'
 import type { LightboxItem } from './Lightbox'
@@ -9,6 +10,22 @@ export default function LightboxHost({
   item: LightboxItem
   onClose: () => void
 }) {
+  const closeRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    const previous = document.activeElement
+    closeRef.current?.focus()
+    const trapTab = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return
+      e.preventDefault()
+      closeRef.current?.focus()
+    }
+    document.addEventListener('keydown', trapTab)
+    return () => {
+      document.removeEventListener('keydown', trapTab)
+      if (previous instanceof HTMLElement) previous.focus({ preventScroll: true })
+    }
+  }, [])
+
   return (
     <div
       role="dialog"
@@ -20,6 +37,7 @@ export default function LightboxHost({
       }}
     >
       <button
+        ref={closeRef}
         onClick={onClose}
         aria-label="Close"
         title="Close (Esc)"

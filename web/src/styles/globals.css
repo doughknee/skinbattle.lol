@@ -1409,6 +1409,8 @@ html {
 @media (prefers-reduced-motion: no-preference) {
   .ab-ticker[data-moving="true"]:not(:has(:focus-visible)) {
     overflow: clip;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
   }
 
   .ab-ticker[data-moving="true"]:not(:has(:focus-visible)) .ab-ticker-track {

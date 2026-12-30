@@ -220,7 +220,7 @@ export default function NavBar() {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 top-0 z-50 h-[var(--ab-nav-height)] border-b border-(--ab-line) bg-[#050a12]/97 font-sans md:bg-[#050a12]/95 md:backdrop-blur-md"
+      className="fixed inset-x-0 top-0 z-50 h-[var(--ab-nav-height)] border-b border-(--ab-line) bg-[#050a12] font-sans md:bg-[#050a12]/95 md:backdrop-blur-md"
     >
       <div className="flex h-full items-center gap-1 px-2 sm:px-3 lg:gap-2 lg:px-5 xl:px-6">
         <Link

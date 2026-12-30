@@ -88,14 +88,18 @@ export default function CommandPaletteHost({
 }) {
   const [query, setQuery] = useState('')
   const [entries, setEntries] = useState<Entry[]>([])
+  const [catalogStatus, setCatalogStatus] = useState<
+    'idle' | 'loading' | 'ready' | 'error'
+  >('idle')
   const [activeIndex, setActiveIndex] = useState(0)
+  const dialogRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const navigate = useNavigate()
 
   // Build the searchable champion/skin index on first open.
   useEffect(() => {
-    if (!open || entries.length > 0) return
+    if (catalogStatus !== 'loading') return
     let cancelled = false
     Promise.all([loadCatalog(), loadSkinLines()])
       .then(([champions, skinLines]) => {
@@ -131,21 +135,44 @@ export default function CommandPaletteHost({
           }
         }
         setEntries(built)
+        setCatalogStatus('ready')
       })
       .catch(() => {
-        /* pages still work if the catalog fails to load */
+        if (!cancelled) setCatalogStatus('error')
       })
     return () => {
       cancelled = true
     }
-  }, [open, entries.length])
+  }, [catalogStatus])
 
   useEffect(() => {
-    if (open) {
-      setQuery('')
-      setActiveIndex(0)
-      // Focus after the panel renders.
-      requestAnimationFrame(() => inputRef.current?.focus())
+    if (!open) return
+    setCatalogStatus((status) => (status === 'idle' ? 'loading' : status))
+    setQuery('')
+    setActiveIndex(0)
+    const previous = document.activeElement
+    inputRef.current?.focus()
+    const trapTab = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return
+      const controls = dialogRef.current?.querySelectorAll<HTMLElement>(
+        'input, button',
+      )
+      if (!controls?.length) return
+      const first = controls[0]
+      const last = controls[controls.length - 1]
+      if (
+        !dialogRef.current?.contains(document.activeElement) ||
+        document.activeElement === (e.shiftKey ? first : last)
+      ) {
+        e.preventDefault()
+        const target = e.shiftKey ? last : first
+        target.focus()
+      }
+    }
+    document.addEventListener('keydown', trapTab)
+    return () => {
+      document.removeEventListener('keydown', trapTab)
+      if (previous instanceof HTMLElement) previous.focus({ preventScroll: true })
     }
   }, [open])
 
@@ -189,6 +216,10 @@ export default function CommandPaletteHost({
     setActiveIndex(0)
   }, [query])
 
+  useEffect(() => {
+    setActiveIndex((i) => Math.max(0, Math.min(i, results.length - 1)))
+  }, [results.length])
+
   const select = useCallback(
     (entry: Entry) => {
       setOpen(false)
@@ -205,12 +236,11 @@ export default function CommandPaletteHost({
   )
 
   const onInputKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'ArrowDown') {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
-      setActiveIndex((i) => Math.min(i + 1, results.length - 1))
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault()
-      setActiveIndex((i) => Math.max(i - 1, 0))
+      if (!results.length) return
+      const step = e.key === 'ArrowDown' ? 1 : -1
+      setActiveIndex((i) => Math.max(0, Math.min(i + step, results.length - 1)))
     } else if (e.key === 'Enter') {
       e.preventDefault()
       if (results[activeIndex]) select(results[activeIndex])
@@ -228,7 +258,7 @@ export default function CommandPaletteHost({
 
   if (!open) return null
 
-  const loadingCatalog = entries.length === 0
+  const loadingCatalog = catalogStatus === 'idle' || catalogStatus === 'loading'
 
   return (
     <div
@@ -238,6 +268,7 @@ export default function CommandPaletteHost({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="Search pages, champions, and skins"
@@ -280,7 +311,7 @@ export default function CommandPaletteHost({
                 </li>
               ) : (
                 <li className="px-4 py-6 text-center text-sm text-grey1">
-                  Nothing matches “{query}”.
+                  {catalogStatus === 'error' ? 'No page' : 'Nothing'} matches “{query}”.
                 </li>
               )
             ) : (
@@ -332,6 +363,24 @@ export default function CommandPaletteHost({
               </li>
             )}
           </ul>
+          {catalogStatus === 'error' && (
+            <div
+              role="status"
+              className="flex items-center justify-between gap-3 border-t border-icon/20 px-4 py-2 text-sm text-grey1"
+            >
+              Couldn’t load champions and skins.
+              <button
+                type="button"
+                className="cursor-pointer py-2 font-semibold text-gold2 hover:text-gold1"
+                onClick={() => {
+                  inputRef.current?.focus()
+                  setCatalogStatus('loading')
+                }}
+              >
+                Retry
+              </button>
+            </div>
+          )}
         </div>
         <p className="mt-2 text-center text-xs text-grey1/80">
           ↑↓ to navigate · Enter to open · Esc to close

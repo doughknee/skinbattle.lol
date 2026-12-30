@@ -143,23 +143,29 @@ declare module '../homeArenaFn' {
 // and still reflect insertion order after an undo deletes a vote.
 export function recentCommunityPicks(db = getDb()): RecentCommunityPick[] {
   const limit = 12
-  const rows = db
-    .prepare(
-      `WITH recent AS (
-         SELECT id, payload, created_at FROM game_events NOT INDEXED
-         WHERE game = 'quick-battle' AND type = 'battle_voted'
-         ORDER BY id DESC LIMIT 300
-       )
-       SELECT w.id AS winnerId, w.name AS winnerName,
-              w.splash_url AS winnerSplashUrl, l.name AS loserName,
-              w.champion_id AS championId, w.champion_name AS championName,
-              e.created_at AS createdAt
-       FROM recent AS e
-       JOIN catalog_skins AS w ON w.id = json_extract(e.payload, '$.winnerId')
-       JOIN catalog_skins AS l ON l.id = json_extract(e.payload, '$.loserId')
-       ORDER BY e.id DESC`,
-    )
-    .all() as unknown as (Omit<RecentCommunityPick, 'championSlug'> & { winnerId: string })[]
+  type VoteRow = Omit<RecentCommunityPick, 'championSlug'> & { winnerId: string }
+  let rows: VoteRow[]
+  try {
+    rows = db
+      .prepare(
+        `WITH recent AS (
+           SELECT id, payload, created_at FROM game_events NOT INDEXED
+           WHERE game = 'quick-battle' AND type = 'battle_voted' AND json_valid(payload)
+           ORDER BY id DESC LIMIT 300
+         )
+         SELECT w.id AS winnerId, w.name AS winnerName,
+                w.splash_url AS winnerSplashUrl, l.name AS loserName,
+                w.champion_id AS championId, w.champion_name AS championName,
+                e.created_at AS createdAt
+         FROM recent AS e
+         JOIN catalog_skins AS w ON w.id = json_extract(e.payload, '$.winnerId')
+         JOIN catalog_skins AS l ON l.id = json_extract(e.payload, '$.loserId')
+         ORDER BY e.id DESC`,
+      )
+      .all() as unknown as VoteRow[]
+  } catch {
+    return []
+  }
 
   // Keep newest-first order within each group. Repeats only fill the tail
   // when the window contains fewer than 12 different winning skins.

@@ -15,6 +15,7 @@ export function useCommandPalette() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        if (document.querySelector('dialog:modal')) return
         e.preventDefault()
         setOpen((o) => !o)
       } else if (e.key === 'Escape') {

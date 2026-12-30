@@ -36,7 +36,7 @@ export default function MobileBottomBar() {
   return (
     <nav
       aria-label="Quick navigation"
-      className="fixed inset-x-0 bottom-0 z-50 bg-[#050a12]/97 pb-[env(safe-area-inset-bottom)] font-sans md:hidden"
+      className="fixed inset-x-0 bottom-0 z-50 bg-[#050a12] pb-[env(safe-area-inset-bottom)] font-sans md:hidden"
     >
       <div className="grid h-16 grid-cols-5 border-t border-[rgba(228,198,122,0.22)]">
         {tabs.map((tab) => {
