@@ -8,7 +8,7 @@ import {
   faShareNodes,
   faShuffle,
 } from '@fortawesome/free-solid-svg-icons'
-import { usePostHog } from 'posthog-js/react'
+import { usePostHog } from '~/lib/posthog'
 import { Link } from '@tanstack/react-router'
 import ErrorState from '~/components/ErrorState'
 import { toast } from '~/components/Toaster'

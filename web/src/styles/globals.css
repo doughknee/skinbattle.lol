@@ -487,6 +487,9 @@
   overflow: hidden;
   pointer-events: none;
 }
+@media (max-width: 767px) {
+  .battle-embers { display: none; }
+}
 .battle-embers i {
   position: absolute;
   bottom: -3px;
@@ -793,7 +796,12 @@ html {
 .ab-aura {
   pointer-events: none;
   opacity: 0.35;
-  filter: blur(64px) saturate(1.5);
+  filter: blur(22px) saturate(1.4);
+  transform: translateZ(0);
+}
+
+@media (min-width: 48rem) {
+  .ab-aura { filter: blur(42px) saturate(1.45); }
 }
 
 .ab-card-art {
@@ -1189,9 +1197,9 @@ html {
 
 .ab-versus::after {
   inset: -7px;
-  border: 1px solid #f6cd72aa;
+  border: 1px solid #ffe49e;
   background: transparent;
-  box-shadow: none;
+  box-shadow: 0 0 26px #ffca6066;
 }
 
 .ab-versus b { padding-right: 0.1em; font-weight: inherit; }
@@ -1279,7 +1287,8 @@ html {
   to { transform: translate(-50%, -50%) scale(2.35); opacity: 0; }
 }
 @keyframes ab-breathe {
-  50% { box-shadow: 0 0 26px #ffca6066; border-color: #ffe49e; }
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
 }
 @keyframes ab-glint {
   0%, 35% { transform: translateY(-75%); }

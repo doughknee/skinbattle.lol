@@ -4,17 +4,17 @@ import {
   HeadContent,
   Scripts,
 } from '@tanstack/react-router'
-import type { ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import '~/lib/fontawesome'
 import globalCss from '~/styles/globals.css?url'
 import ClientProviders from '~/components/ClientProviders'
 import NavBar from '~/components/Navbar'
 import MobileBottomBar from '~/components/MobileBottomBar'
 import NotFound from '~/components/NotFound'
-import CommandPalette from '~/components/CommandPalette'
+import { useCommandPalette } from '~/components/CommandPalette'
 import RouteProgress from '~/components/RouteProgress'
 import Toaster from '~/components/Toaster'
-import Lightbox from '~/components/Lightbox'
+import { useLightbox } from '~/components/Lightbox'
 import GuestAttachment from '~/components/GuestAttachment'
 import ShareReferral from '~/components/ShareReferral'
 import Footer from '~/components/Footer'
@@ -67,15 +67,14 @@ export const Route = createRootRoute({
         href: 'https://fonts.gstatic.com',
         crossOrigin: 'anonymous',
       },
-      // Every skin splash/tile loads from CommunityDragon. Warm the DNS+TLS
-      // handshake from the document <head> so the first image on any page
-      // (battle, rankings, champions, mirror) skips the cold-connection wait.
+      // Warm both CommunityDragon and the thumbnail proxy before the first splash.
       // No crossOrigin: <img> fetches are no-cors, so a CORS socket wouldn't
       // be reused.
       { rel: 'preconnect', href: 'https://raw.communitydragon.org' },
+      { rel: 'preconnect', href: 'https://wsrv.nl' },
       {
         rel: 'stylesheet',
-        href: 'https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap',
+        href: 'https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap',
       },
       { rel: 'stylesheet', href: globalCss },
     ],
@@ -83,6 +82,30 @@ export const Route = createRootRoute({
   notFoundComponent: NotFound,
   component: RootComponent,
 })
+
+const CommandPalette = lazy(() => import('~/components/CommandPaletteHost'))
+const Lightbox = lazy(() => import('~/components/LightboxHost'))
+
+// Only the event listeners run at startup. Keep the first open request in
+// state while its chunk loads, including the lightbox image and caption.
+function Overlays() {
+  const { open, setOpen } = useCommandPalette()
+  const { item, onClose } = useLightbox()
+  return (
+    <>
+      {open !== null && (
+        <Suspense fallback={null}>
+          <CommandPalette open={open} setOpen={setOpen} />
+        </Suspense>
+      )}
+      {item && (
+        <Suspense fallback={null}>
+          <Lightbox item={item} onClose={onClose} />
+        </Suspense>
+      )}
+    </>
+  )
+}
 
 function RootComponent() {
   const { config } = Route.useLoaderData()
@@ -97,8 +120,7 @@ function RootComponent() {
         </main>
         <Footer />
         <MobileBottomBar />
-        <CommandPalette />
-        <Lightbox />
+        <Overlays />
         <Toaster />
         <GuestAttachment />
         <ShareReferral />

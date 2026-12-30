@@ -392,7 +392,11 @@ function DailyArcade({
               {url && (
                 <img
                   src={skinThumb(url, 640)}
+                  srcSet={`${skinThumb(url, 360)} 360w, ${skinThumb(url, 640)} 640w`}
+                  sizes="(max-width: 760px) 49vw, (max-width: 1160px) 15vw, 18vw"
+                  decoding="async"
                   data-raw={url}
+                  onErrorCapture={(event) => event.currentTarget.removeAttribute('srcset')}
                   onError={fallbackToRaw}
                   alt=""
                   className={`${zoom} absolute inset-y-0 left-0 -z-10 h-full w-[53%] [mask-image:linear-gradient(90deg,black_55%,transparent)] min-[761px]:max-[1161px]:w-[45%]`}
@@ -533,7 +537,9 @@ function CommunityPicks({ initial }: { initial: RecentCommunityPick[] }) {
                     alt=""
                     width={22}
                     height={22}
-                    src={skinThumb(pick.winnerSplashUrl, 96)}
+                    src={skinThumb(pick.winnerSplashUrl, 64, 75)}
+                    loading="lazy"
+                    decoding="async"
                     data-raw={pick.winnerSplashUrl}
                     onError={fallbackToRaw}
                     className="mr-2 size-[22px] rounded-md object-cover ring-1 ring-(--ab-line)"
@@ -557,7 +563,8 @@ function Spotlight({ skin }: { skin: NonNullable<HomeArenaState['spotlight']> })
       <img
         alt=""
         loading="lazy"
-        src={skinThumb(skin.splashUrl, 640)}
+        src={skinThumb(skin.splashUrl, 96, 65)}
+        decoding="async"
         data-raw={skin.splashUrl}
         onError={fallbackToRaw}
         className="ab-aura absolute inset-0 -z-10 size-full object-cover"

@@ -92,7 +92,7 @@ export default function SkinCard({
         }
         aria-label={`View ${skinName} splash art full screen`}
         title="View full splash art"
-        className={`absolute right-2 top-2 z-20 flex h-8 w-8 cursor-zoom-in items-center justify-center bg-hextech-black/75 text-grey1 outline outline-icon/30 -outline-offset-1 backdrop-blur-sm hover:text-gold1 hover:outline-gold2 ${reveal}`}
+        className={`absolute right-2 top-2 z-20 flex h-8 w-8 cursor-zoom-in items-center justify-center bg-hextech-black/88 text-grey1 outline outline-icon/30 -outline-offset-1 hover:text-gold1 hover:outline-gold2 ${reveal}`}
       >
         <FontAwesomeIcon icon={faMagnifyingGlassPlus} className="h-3.5" />
       </button>

@@ -84,7 +84,10 @@ function SkinCard({ skin, compact }: { skin: CatalogSkinEntry; compact: boolean 
         <span className="block aspect-[16/9] w-full overflow-hidden">
           <img
             src={skinThumb(skin.splashUrl, 768)}
+            srcSet={`${skinThumb(skin.splashUrl, 360)} 360w, ${skinThumb(skin.splashUrl, 768)} 768w`}
+            sizes="(max-width: 640px) 48vw, (max-width: 1024px) 32vw, 24vw"
             data-raw={skin.splashUrl}
+            onErrorCapture={(event) => event.currentTarget.removeAttribute('srcset')}
             onError={fallbackToRaw}
             alt=""
             loading="lazy"

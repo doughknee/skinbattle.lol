@@ -1,6 +1,6 @@
 import { createFileRoute, Link, notFound, redirect } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
-import { usePostHog } from 'posthog-js/react'
+import { usePostHog } from '~/lib/posthog'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faLayerGroup } from '@fortawesome/free-solid-svg-icons'
 import { api, type ApiError } from '~/lib/api'
@@ -218,7 +218,7 @@ function ChampionPage() {
       session_battles: readSessionBattles(),
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slug])
+  }, [posthog, slug])
 
   const ctaClick = (which: 'battle' | 'tier-drop') =>
     posthog?.capture('settle_cta_clicked', {

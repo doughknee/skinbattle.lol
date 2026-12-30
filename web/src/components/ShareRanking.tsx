@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { usePostHog } from 'posthog-js/react'
+import { usePostHog } from '~/lib/posthog'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCheck, faShareNodes } from '@fortawesome/free-solid-svg-icons'
 import { toast } from '~/components/Toaster'

@@ -9,7 +9,7 @@ import {
   faVolumeHigh,
   faVolumeXmark,
 } from '@fortawesome/free-solid-svg-icons'
-import { usePostHog } from 'posthog-js/react'
+import { usePostHog } from '~/lib/posthog'
 import ErrorState from '~/components/ErrorState'
 import { toast } from '~/components/Toaster'
 import DiagonalDuelArena, {
@@ -273,6 +273,9 @@ function BattlePage() {
       pinned_skin: skin?.toString() ?? null,
       battle_mode: 'shuffle',
     })
+  }, [posthog])
+
+  useEffect(() => {
     return () => {
       refreshId.current++
     }

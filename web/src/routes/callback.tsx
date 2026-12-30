@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useHandleSignInCallback, useLogto } from '@logto/react'
-import { usePostHog } from 'posthog-js/react'
+import { whenPostHogReady } from '~/lib/posthog'
 import { useAuth, sessionExpiredStore } from '~/lib/useAuth'
 import { Spinner } from '~/components/Skeletons'
 import { btnPrimarySm, btnSecondarySm } from '~/lib/ui'
@@ -33,7 +33,6 @@ function Reconnecting() {
 function CallbackPage() {
   const navigate = useNavigate()
   const { login } = useAuth()
-  const posthog = usePostHog()
   const { getIdTokenClaims } = useLogto()
   const [stranded, setStranded] = useState(false)
   const { isAuthenticated, isLoading, error } = useHandleSignInCallback(async () => {
@@ -46,13 +45,15 @@ function CallbackPage() {
         // nothing here reads them, and /privacy promises analytics holds
         // neither. Keep it that way - adding a person property means
         // changing that page in the same PR.
-        posthog?.identify(claims.sub, { player_tier: 'member' })
-        // Flip the super-property immediately so events between here and the
-        // next render carry 'member'. user_signed_in fires ONLY after a
-        // successful identify - otherwise it would land on the anonymous id
-        // and corrupt the sign-up conversion funnel.
-        posthog?.register({ is_authenticated: true, player_tier: 'member' })
-        posthog?.capture('user_signed_in')
+        whenPostHogReady((posthog) => {
+          posthog?.identify(claims.sub, { player_tier: 'member' })
+          // Flip the super-property immediately so events between here and the
+          // next render carry 'member'. user_signed_in fires ONLY after a
+          // successful identify - otherwise it would land on the anonymous id
+          // and corrupt the sign-up conversion funnel.
+          posthog?.register({ is_authenticated: true, player_tier: 'member' })
+          posthog?.capture('user_signed_in')
+        })
       }
     } catch {
       /* non-fatal: analytics shouldn't block navigation */

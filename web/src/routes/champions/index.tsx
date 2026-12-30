@@ -89,7 +89,7 @@ function ChampionCard({
   return (
     <li
       id={`champ-${champion.championId}`}
-      className="ab-catalog-card card-sheen-host group relative aspect-[16/9] w-full scroll-mt-28 overflow-hidden bg-hextech-black/40"
+      className="ab-catalog-card card-sheen-host group relative aspect-[16/9] w-full scroll-mt-28 overflow-hidden bg-hextech-black/40 [content-visibility:auto] [contain-intrinsic-size:180px_102px]"
     >
       <Link
         to="/champions/$id"
@@ -99,7 +99,10 @@ function ChampionCard({
       >
         <img
           src={skinThumb(champion.splashUrl, 768)}
+          srcSet={`${skinThumb(champion.splashUrl, 360)} 360w, ${skinThumb(champion.splashUrl, 768)} 768w`}
+          sizes="(max-width: 640px) 48vw, (max-width: 1024px) 32vw, 24vw"
           data-raw={champion.splashUrl}
+          onErrorCapture={(event) => event.currentTarget.removeAttribute('srcset')}
           onError={fallbackToRaw}
           alt=""
           loading="lazy"
@@ -118,7 +121,7 @@ function ChampionCard({
       />
       {/* Skin count earns its keep on hover; the resting card is just art + name. */}
       <span
-        className={`pointer-events-none absolute right-2 top-2 z-20 bg-hextech-black/80 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-gold2 outline outline-gold5/60 -outline-offset-1 backdrop-blur-sm ${revealFade}`}
+        className={`pointer-events-none absolute right-2 top-2 z-20 bg-hextech-black/90 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-gold2 outline outline-gold5/60 -outline-offset-1 ${revealFade}`}
       >
         {skinCount} {skinCount === 1 ? 'skin' : 'skins'}
       </span>

@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { usePostHog } from 'posthog-js/react'
+import { usePostHog } from '~/lib/posthog'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faScaleUnbalanced, faUser } from '@fortawesome/free-solid-svg-icons'
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'

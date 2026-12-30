@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { usePostHog } from 'posthog-js/react'
+import { usePostHog } from '~/lib/posthog'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faFlaskVial, faShuffle } from '@fortawesome/free-solid-svg-icons'
 import ErrorState from '~/components/ErrorState'
@@ -73,7 +73,7 @@ function SettlePage() {
     })
     // Once per visit to the hub.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [posthog])
 
   return (
     <div className="container mx-auto max-w-4xl px-6 pt-28 pb-16">

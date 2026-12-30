@@ -51,7 +51,7 @@ export default function MobileNav() {
         ref={dialog}
         aria-label="Menu"
         onClose={() => setOpen(false)}
-        className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none flex-col bg-[#050a12]/95 font-sans text-[#d2d8e4] backdrop-blur-xl open:flex backdrop:bg-[#050a12]/60"
+        className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none flex-col bg-[#050a12]/98 font-sans text-[#d2d8e4] open:flex backdrop:bg-[#050a12]/60"
       >
         <div className="flex h-[var(--ab-nav-height)] shrink-0 items-center justify-between border-b border-(--ab-line) px-3">
           <Link

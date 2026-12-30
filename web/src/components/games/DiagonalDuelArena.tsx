@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { fallbackToRaw, skinThumb } from '~/lib/img'
 import { toast } from '~/components/Toaster'
 import { initAudio, playPick, playWhoosh, playWin, setMuted } from '~/lib/games/battleSound'
 import { guestRestoreToken, rememberGuestToken } from '~/lib/games/client'
@@ -66,21 +67,36 @@ function shortTitle(skin: BattleSkin) {
 }
 
 // Render outside the clipped arena so the light can reach the surrounding
-// stage. Reuse the fighters' exact URLs, including the preloaded next pair.
+// stage. A tiny thumbnail carries the color without a full-size decode.
 export function DuelAura({ pair }: { pair: BattlePair }) {
   return (
     <div aria-hidden className="ab-aura absolute inset-0 -z-10 flex">
       {[pair.a, pair.b].map((skin) => (
-        <img key={skin.skinId} alt="" src={skin.splashUrl} className="h-full w-1/2 object-cover" />
+        <img
+          key={skin.skinId}
+          alt=""
+          src={skinThumb(skin.splashUrl, 96, 65)}
+          data-raw={skin.splashUrl}
+          onError={fallbackToRaw}
+          loading="lazy"
+          decoding="async"
+          className="h-full w-1/2 object-cover"
+        />
       ))}
     </div>
   )
 }
 
+// Preload the same candidate the visible fighter will request.
+const fighterSizes = '(max-width: 760px) 100vw, 50vw'
+const fighterSources = (url: string) => `${skinThumb(url, 640, 82)} 640w, ${url} 1280w`
+
 function warm(pair: BattlePair) {
   for (const skin of [pair.a, pair.b]) {
     const image = new Image()
     image.fetchPriority = 'low'
+    image.sizes = fighterSizes
+    image.srcset = fighterSources(skin.splashUrl)
     image.src = skin.splashUrl
   }
 }
@@ -452,11 +468,23 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
                 <img
                   className="ab-art"
                   src={skin.splashUrl}
+                  srcSet={fighterSources(skin.splashUrl)}
+                  sizes={fighterSizes}
+                  data-raw={skin.splashUrl}
+                  decoding="async"
                   alt=""
                   loading="eager"
                   fetchPriority="high"
                   draggable={false}
-                  onError={brokenSplash}
+                  onError={(event) => {
+                    const image = event.currentTarget
+                    if (image.dataset.fellBack || image.currentSrc === skin.splashUrl) {
+                      brokenSplash()
+                      return
+                    }
+                    image.removeAttribute('srcset')
+                    fallbackToRaw(event)
+                  }}
                 />
               </span>
               <span className="ab-brackets" />

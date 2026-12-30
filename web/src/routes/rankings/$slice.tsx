@@ -5,7 +5,7 @@ import {
   VisualPodium,
 } from '~/components/PodiumCard'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { usePostHog } from 'posthog-js/react'
+import { usePostHog } from '~/lib/posthog'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
   faChevronDown,
@@ -503,7 +503,7 @@ function RankingSlicePage() {
     })
     // Once per slice.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.slice])
+  }, [posthog, state.slice])
 
   const ctaClick = (cta: 'battle' | 'tier-drop') =>
     posthog?.capture('settle_cta_clicked', {

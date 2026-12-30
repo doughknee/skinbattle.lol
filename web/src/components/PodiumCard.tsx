@@ -106,7 +106,9 @@ export default function PodiumCard({
           aria-hidden
           alt=""
           className="ab-aura absolute inset-0 -z-10 size-full object-cover"
-          src={art}
+          src={skinThumb(row.splashUrl, 96, 65)}
+          loading="lazy"
+          decoding="async"
           data-raw={row.splashUrl}
           onError={fallbackToRaw}
         />

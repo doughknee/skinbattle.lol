@@ -1,6 +1,6 @@
 import { createFileRoute, Link, notFound, redirect } from '@tanstack/react-router'
 import { useEffect, type ReactNode } from 'react'
-import { usePostHog } from 'posthog-js/react'
+import { usePostHog } from '~/lib/posthog'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
   faArrowLeft,
@@ -172,9 +172,9 @@ function SkinPage() {
       battles: state.community?.battles ?? 0,
       ranking_state: rankingState,
     })
-  // Only fire once per skin: re-firing on posthog identity changes isn't useful here.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.skinId])
+    // Fire once the idle client is available, then once per skin.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [posthog, state.skinId])
 
   const c = state.community
   const f = state.facts

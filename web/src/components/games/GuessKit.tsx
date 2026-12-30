@@ -5,7 +5,7 @@
 
 import { Link } from '@tanstack/react-router'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { usePostHog } from 'posthog-js/react'
+import { usePostHog } from '~/lib/posthog'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
   faArrowRight,
@@ -21,6 +21,7 @@ import { toast } from '~/components/Toaster'
 import { btnPrimarySm, btnSecondarySm } from '~/lib/ui'
 import { msToNextReset } from '~/lib/games/dailyTz'
 import { shareOrCopy } from '~/lib/games/settle'
+import { fallbackToRaw, skinThumb } from '~/lib/img'
 import { skinSlug } from '~/lib/games/slug'
 import { createSearcher, norm } from '~/lib/search'
 import type {
@@ -41,9 +42,22 @@ export function DailyStage({
   image: string
   children: ReactNode
 }) {
+  // Inline clues are already local. Don't send their data URLs to the proxy
+  // or repeat them in a data-raw attribute in the SSR response.
+  const splash = image.startsWith('https://') ? image : undefined
   return (
     <div className="relative isolate w-full">
-      <img src={image} alt="" aria-hidden className="ab-aura absolute inset-0 -z-10 size-full object-cover" />
+      <img
+        key={splash}
+        src={splash ? skinThumb(splash, 96, 65) : image}
+        data-raw={splash}
+        onError={fallbackToRaw}
+        loading="lazy"
+        decoding="async"
+        alt=""
+        aria-hidden
+        className="ab-aura absolute inset-0 -z-10 size-full object-cover"
+      />
       <div className="ab-cut relative border border-[#c8aa6e]/35 bg-linear-to-br from-(--ab-gold) via-gold5/50 to-gold2 p-0.5">
         <figure className="ab-cut relative aspect-video overflow-hidden bg-hextech-black after:pointer-events-none after:absolute after:inset-0 after:shadow-[inset_0_0_0_1px_var(--ab-line),inset_0_0_20px_var(--color-hextech-black)]">
           {children}

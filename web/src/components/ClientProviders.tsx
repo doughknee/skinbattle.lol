@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { LogtoProvider } from '@logto/react'
 import * as RadixTooltip from '@radix-ui/react-tooltip'
-import { PostHogProvider, usePostHog } from 'posthog-js/react'
+import type { PostHog } from 'posthog-js'
+import { PostHogContext, resolvePostHog, usePostHog } from '~/lib/posthog'
 import type { ReactNode } from 'react'
 import type { PublicConfig } from '~/lib/config'
 import { makeLogtoConfig } from '~/lib/logto'
@@ -20,34 +21,56 @@ export default function ClientProviders({
   // re-runs on navigation) would construct a brand-new Logto client mid-flight
   // and drop the existing auth state.
   const [logtoConfig] = useState(() => makeLogtoConfig(config))
-  const app = (
-    <LogtoProvider config={logtoConfig} LogtoClientClass={CrossTabLogtoClient}>
-      <PostHogIdentitySync />
-      {/* One provider for every themed <Tooltip>: a short hover delay, but once
-          one tooltip is open, neighbors in the same cluster open instantly. */}
-      <RadixTooltip.Provider delayDuration={200} skipDelayDuration={300}>
-        {children}
-      </RadixTooltip.Provider>
-    </LogtoProvider>
-  )
-  // No token (e.g. local dev without the key, or a preview env) → skip PostHog
-  // entirely rather than initializing the client with an empty key.
-  if (!config.posthogToken) return app
+  const [posthog, setPostHog] = useState<PostHog | null>(null)
+  const { posthogToken, posthogHost } = config
+
+  useEffect(() => {
+    if (!posthogToken) {
+      resolvePostHog(null)
+      return
+    }
+    let cancelled = false
+    async function initialize() {
+      let client: PostHog | null = null
+      try {
+        const { default: sdk } = await import('posthog-js')
+        if (cancelled) return
+        client = sdk.init(posthogToken, {
+          // Same-origin proxy in both dev (vite.config.ts) and prod (server.mjs).
+          api_host: '/ingest',
+          ui_host: posthogHost || undefined,
+          defaults: '2025-05-24',
+          capture_exceptions: true,
+          debug: import.meta.env.DEV,
+        })
+      } catch {
+        // An analytics outage must not interrupt the app.
+      }
+      if (cancelled) return
+      setPostHog(client)
+      resolvePostHog(client)
+    }
+    const idle = typeof window.requestIdleCallback === 'function'
+    const id = idle
+      ? window.requestIdleCallback(initialize, { timeout: 1200 })
+      : window.setTimeout(initialize, 1200)
+    return () => {
+      cancelled = true
+      if (idle) window.cancelIdleCallback(id)
+      else window.clearTimeout(id)
+    }
+  }, [posthogToken, posthogHost])
+
   return (
-    <PostHogProvider
-      apiKey={config.posthogToken}
-      options={{
-        // Same-origin ingestion: proxied to PostHog in dev (vite.config.ts) and
-        // in prod (server.mjs), so ad-blockers can't drop the /ingest path.
-        api_host: '/ingest',
-        ui_host: config.posthogHost || undefined,
-        defaults: '2025-05-24',
-        capture_exceptions: true,
-        debug: import.meta.env.DEV,
-      }}
-    >
-      {app}
-    </PostHogProvider>
+    <PostHogContext.Provider value={posthog}>
+      <LogtoProvider config={logtoConfig} LogtoClientClass={CrossTabLogtoClient}>
+        <PostHogIdentitySync />
+        {/* Share the hover delay across neighboring tooltips. */}
+        <RadixTooltip.Provider delayDuration={200} skipDelayDuration={300}>
+          {children}
+        </RadixTooltip.Provider>
+      </LogtoProvider>
+    </PostHogContext.Provider>
   )
 }
 

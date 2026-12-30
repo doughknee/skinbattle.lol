@@ -43,7 +43,7 @@ import {
   faVolumeXmark,
   faXmark,
 } from '@fortawesome/free-solid-svg-icons'
-import { usePostHog } from 'posthog-js/react'
+import { usePostHog } from '~/lib/posthog'
 import ErrorState from '~/components/ErrorState'
 import GameBreadcrumb, { dailyCta } from '~/components/games/GameBreadcrumb'
 import { toast } from '~/components/Toaster'
@@ -440,7 +440,18 @@ function TierListLanding({ state }: { state: TierListState }) {
       </header>
 
       <div className="relative isolate mb-4">
-        {splash && <img src={splash} alt="" aria-hidden className="ab-aura absolute inset-0 -z-10 size-full object-cover" />}
+        {splash && (
+          <img
+            src={skinThumb(splash, 96, 65)}
+            data-raw={splash}
+            onError={fallbackToRaw}
+            loading="lazy"
+            decoding="async"
+            alt=""
+            aria-hidden
+            className="ab-aura absolute inset-0 -z-10 size-full object-cover"
+          />
+        )}
         <motion.button
           ref={dailyRef}
           onClick={() => go(state.board.boardId)}
