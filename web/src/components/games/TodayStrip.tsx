@@ -20,7 +20,7 @@ import {
   faPalette,
 } from '@fortawesome/free-solid-svg-icons'
 import { msToNextReset } from '~/lib/games/dailyTz'
-import type { DailyHubState, DailySweepItem, HubGame } from '~/lib/games/types'
+import type { DailyHubState, DailySweepItem, DailySweepState, HubGame } from '~/lib/games/types'
 
 // The "more ways to play" strip that lives at the bottom of every game page -
 // the old games hub, compacted into a mode switcher. Head-to-Head (endless)
@@ -373,21 +373,21 @@ function DailyCard({
   game,
   index,
   current,
-  newDayItem,
+  sweepOverride,
 }: {
   game: HubGame
   index: number
   current: boolean
-  newDayItem?: DailySweepItem
+  sweepOverride?: DailySweepItem
 }) {
   const card = GAME_CARDS[game.id]
-  const done = newDayItem?.done ?? (game.status === 'won' || game.status === 'lost')
-  const won = newDayItem?.won ?? (game.status === 'won')
+  const done = sweepOverride?.done ?? (game.status === 'won' || game.status === 'lost')
+  const won = sweepOverride?.won ?? (game.status === 'won')
   const tone: Tone = current
     ? 'current'
     : done
       ? 'done'
-      : !newDayItem && game.status === 'in_progress'
+      : !sweepOverride && game.status === 'in_progress'
         ? 'active'
         : 'fresh'
   // Unmistakable "you finished today's" mark - gold for a win, muted for a
@@ -414,9 +414,9 @@ function DailyCard({
       right={
         current ? (
           <HereChip />
-        ) : newDayItem ? (
+        ) : sweepOverride ? (
           <span className="text-sm font-bold text-gold1">
-            {done ? newDayItem.summary : "Play today's"}
+            {done ? sweepOverride.summary : "Play today's"}
           </span>
         ) : (
           <>
@@ -473,20 +473,28 @@ function Countdown() {
 export default function TodayStrip({
   hub,
   current,
+  sweep: parentSweep,
 }: {
   hub: DailyHubState
   current?: ModeId
+  sweep?: DailySweepState | null
 }) {
-  const sweep = useDailySweep(hub.dailySweep) ?? hub.dailySweep
+  const localSweep = useDailySweep(hub.dailySweep, parentSweep === undefined)
+  const sweep = (parentSweep === undefined ? localSweep : parentSweep) ?? hub.dailySweep
   const { completed: done, total, items } = sweep
   const tierDone = items.some((item) => item.id === 'tier-drop' && item.done)
-  // After midnight the loader's per-game guesses and streaks belong to yesterday.
-  const newDayItem = (game: HubGame) =>
-    sweep.date > hub.date ? items.find((item) => item.id === game.id) : undefined
+  // Preserve the loader's streaks and resume details unless the day or result changed.
+  const sweepOverride = (game: HubGame) => {
+    const item = items.find((item) => item.id === game.id)
+    if (!item || sweep.date < hub.date) return undefined
+    const won = game.status === 'won'
+    const done = won || game.status === 'lost'
+    return sweep.date > hub.date || item.done !== done || item.won !== won ? item : undefined
+  }
   // Active dailies first (resume what you started, then fresh ones); finished
   // ones fall to the bottom. Array.sort is stable, so each group keeps order.
   const rank = (game: HubGame) => {
-    const item = newDayItem(game)
+    const item = sweepOverride(game)
     if (item) return item.done ? 2 : 1
     return game.status === 'in_progress' ? 0 : game.status === 'not_started' ? 1 : 2
   }
@@ -525,7 +533,7 @@ export default function TodayStrip({
       </div>
       <div className="stagger mb-8 flex flex-col gap-3">
         {orderedGames.map((g, i) => (
-          <DailyCard key={g.id} game={g} index={i} current={current === g.id} newDayItem={newDayItem(g)} />
+          <DailyCard key={g.id} game={g} index={i} current={current === g.id} sweepOverride={sweepOverride(g)} />
         ))}
         <TierListCard index={orderedGames.length} current={current === 'tier-list'} done={tierDone} />
       </div>

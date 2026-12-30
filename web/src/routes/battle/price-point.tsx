@@ -403,7 +403,7 @@ function PriceCheckPage() {
         )}
       </div>
 
-      <TodayStrip hub={{ ...hub, dailySweep: sweep ?? hub.dailySweep }} current="price-check" />
+      <TodayStrip hub={hub} sweep={sweep} current="price-check" />
     </div>
   )
 }

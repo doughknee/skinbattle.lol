@@ -263,7 +263,7 @@ function SplashdlePage() {
         )}
       </div>
 
-      <TodayStrip hub={{ ...hub, dailySweep: sweep ?? hub.dailySweep }} current="splashdle" />
+      <TodayStrip hub={hub} sweep={sweep} current="splashdle" />
     </div>
   )
 }

@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
+import { getCookie, setCookie } from '@tanstack/react-start/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildTakeShareText, personalTakeState } from '../server/takeCard'
 
@@ -6,7 +7,7 @@ let db: DatabaseSync
 const token = 'a'.repeat(32)
 vi.mock('../server/db', () => ({ getDb: () => db }))
 vi.mock('@tanstack/react-start/server', () => ({
-  getCookie: () => undefined,
+  getCookie: vi.fn(),
   setCookie: vi.fn(),
 }))
 
@@ -52,6 +53,18 @@ beforeEach(() => {
 afterEach(() => db.close())
 
 describe('personalTakeState', () => {
+  it('recognizes guests by cookie first or backup token with only SELECTs and no cookie refresh', async () => {
+    const backup = 'b'.repeat(32)
+    db.exec(`
+      INSERT INTO game_users VALUES ('other', '${backup}', NULL, NULL, 'before');
+      PRAGMA query_only = ON;
+    `)
+    vi.mocked(getCookie).mockReturnValueOnce(token)
+    expect((await personalTakeState(backup, 'akali')).picksInScope).toBe(7)
+    expect((await personalTakeState(token, 'akali')).picksInScope).toBe(7)
+    expect(setCookie).not.toHaveBeenCalled()
+  })
+
   it('ranks within the wardrobe, counts either fighter once and breaks ties consistently', async () => {
     const take = await personalTakeState(token, ' AkALi ')
     expect(take).toMatchObject({
@@ -125,6 +138,27 @@ Vote yours: https://skinbattle.lol/battle`)
     expect(text).not.toContain('Overlap')
   })
 
+  it('reports a split when both skins share the community lead', async () => {
+    db.exec(`
+      UPDATE skin_ratings SET battles = 1, rating = 1800 WHERE skin_id = '8';
+      UPDATE user_skin_ratings SET battles = 1 WHERE skin_id = '8';
+    `)
+    const take = await personalTakeState(token, 'lux')
+    expect(take.communityTop3).toMatchObject([
+      { communityRank: 1, communityTied: true },
+      { communityRank: 1, communityTied: true },
+    ])
+    expect(take.hotTake).toBeNull()
+    expect(buildTakeShareText(take)).toContain('Community T#1: Star Guardian Lux · Community split')
+  })
+
+  it('reports a split when the personal winner has no community rank', async () => {
+    db.exec("UPDATE user_skin_ratings SET battles = 1 WHERE skin_id = '8'")
+    const take = await personalTakeState(token, 'lux')
+    expect(take.yourTop3[0].communityRank).toBeNull()
+    expect(buildTakeShareText(take)).toContain('Community #1: Star Guardian Lux · Community split')
+  })
+
   it('recognizes an exact match in a two-skin wardrobe', async () => {
     db.exec(`
       UPDATE skin_ratings SET battles = 1 WHERE skin_id = '8';
@@ -157,7 +191,7 @@ Vote yours: https://skinbattle.lol/battle`)
     expect(buildTakeShareText(exact)).toContain('Community #1: Prestige Coven Akali · Exact order')
   })
 
-  it('counts a tie for third even when the other skin takes the last display slot', async () => {
+  it('labels a tie for third but only counts the visible podium toward overlap and exact order', async () => {
     db.exec(`
       UPDATE skin_ratings SET rating = 1500 WHERE skin_id = '3';
       UPDATE user_skin_ratings SET rating = 1800 WHERE skin_id = '1';
@@ -171,8 +205,10 @@ Vote yours: https://skinbattle.lol/battle`)
     expect(take.yourTop3[2]).toMatchObject({
       skinId: '4', yourRank: 3, communityRank: 3, communityTied: true, rankDiff: 0,
     })
-    expect(take).toMatchObject({ top3Overlap: 3, exactMatches: 3, hotTake: null })
-    expect(buildTakeShareText(take)).toContain('3. Infernal Akali (Community T#3)')
+    expect(take).toMatchObject({ top3Overlap: 2, exactMatches: 2, hotTake: null })
+    const text = buildTakeShareText(take)
+    expect(text).toContain('3. Infernal Akali (Community T#3)')
+    expect(text).toContain('Overlap: 2/3\n')
   })
 
   it('distinguishes consensus from the same three skins in reverse order', async () => {
@@ -207,6 +243,7 @@ Vote yours: https://skinbattle.lol/battle`)
     expect(take.communityTop3).toEqual([])
     expect(take.hotTake).toBeNull()
     expect(buildTakeShareText(take)).toContain('Star Guardian Lux (Community unranked)')
+    expect(buildTakeShareText(take)).toContain('Community split')
   })
 
   it('reads anonymous and unknown guests without minting or borrowing a profile', async () => {

@@ -260,7 +260,7 @@ function ChromaVisionPage() {
         )}
       </div>
 
-      <TodayStrip hub={{ ...hub, dailySweep: sweep ?? hub.dailySweep }} current="chroma-vision" />
+      <TodayStrip hub={hub} sweep={sweep} current="chroma-vision" />
     </div>
   )
 }

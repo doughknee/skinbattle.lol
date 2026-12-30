@@ -48,6 +48,14 @@ export function communityRankLabel({
   return `${communityTied ? 'T' : ''}#${communityRank}`
 }
 
+export function twoSkinVerdict({ yourTop3, communityTop3 }: PersonalTakeState) {
+  const rank = yourTop3[0]?.communityRank
+  if (communityTop3.length < 2 || communityTop3[0].communityTied || rank == null) {
+    return 'Community split'
+  }
+  return rank > 1 ? 'Flipped #1' : 'Exact match'
+}
+
 export function buildTakeShareText(state: PersonalTakeState): string {
   const { championName, picksInScope, yourTop3, communityTop3, top3Overlap, exactMatches } = state
   const size = yourTop3.length
@@ -55,7 +63,7 @@ export function buildTakeShareText(state: PersonalTakeState): string {
   const leader = communityTop3[0]
   let comparison = `Overlap: ${top3Overlap}/${size}${exactMatches === size ? ' (exact order)' : ''}`
   if (state.poolSize === 2) {
-    comparison = exactMatches === size ? 'Exact match' : 'Flipped #1'
+    comparison = twoSkinVerdict(state)
   } else if (state.poolSize === 3) {
     comparison = exactMatches === 3 ? 'Exact order' : `Order match: ${exactMatches}/3`
   }
@@ -64,7 +72,9 @@ export function buildTakeShareText(state: PersonalTakeState): string {
     ...yourTop3.map(
       (skin) => `${skin.yourRank}. ${skin.skinName} (Community ${communityRankLabel(skin)})`,
     ),
-    ...(leader ? [`Community ${communityRankLabel(leader)}: ${leader.skinName} · ${comparison}`] : []),
+    ...(leader
+      ? [`Community ${communityRankLabel(leader)}: ${leader.skinName} · ${comparison}`]
+      : state.poolSize === 2 ? [comparison] : []),
     `Vote yours: ${takeBattleUrl(state)}`,
   ].join('\n')
 }

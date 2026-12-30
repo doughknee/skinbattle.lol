@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { PersonalTakeSkin, PersonalTakeState, CommunityTakeSkin } from '../takeCardFn'
 import { getDb } from './db'
-import { peekUser } from './guests'
+import { peekUserReadOnly } from './guests'
 
 export { buildTakeShareText } from '../takeCardFn'
 export type {
@@ -10,17 +10,6 @@ export type {
   PersonalTakeHotTake,
   PersonalTakeState,
 } from '../takeCardFn'
-
-function existingUserId(db: DatabaseSync, restoreToken?: string | null) {
-  // peekUser also touches last_seen_at for known guests. Keep its cookie-first
-  // resolution but leave even that timestamp unchanged on a card read.
-  db.exec('SAVEPOINT take_identity')
-  try {
-    return peekUser(db, restoreToken)?.user.id ?? null
-  } finally {
-    db.exec('ROLLBACK TO take_identity; RELEASE take_identity')
-  }
-}
 
 function countPicks(db: DatabaseSync, userId: string | null, slug: string | null) {
   if (!userId) return 0
@@ -48,7 +37,7 @@ export async function personalTakeState(
   champion?: string | null,
 ): Promise<PersonalTakeState> {
   const db = getDb()
-  const userId = existingUserId(db, restoreToken)
+  const userId = peekUserReadOnly(db, restoreToken)?.id ?? null
   const slug = typeof champion === 'string' ? champion.trim().toLowerCase() : ''
   // As in Quick Battle, a missing or single-skin wardrobe deals globally.
   const wardrobe = /^[a-z0-9]{1,32}$/.test(slug)
@@ -122,11 +111,12 @@ export async function personalTakeState(
     }
   }
   yourTop3.sort((a, b) => a.yourRank - b.yourRank)
-  const exactMatches = yourTop3.filter((s) => s.rankDiff === 0).length
+  // A tied rank can extend past the visible podium. Only compare displayed skins.
+  const podiumIds = new Set(communityTop3.map((s) => s.skinId))
+  const overlap = yourTop3.filter((s) => podiumIds.has(s.skinId))
+  const exactMatches = overlap.filter((s) => s.rankDiff === 0).length
   // When the whole wardrobe fits on the podium, only the order matters.
-  const top3Overlap = poolSize <= 3
-    ? exactMatches
-    : yourTop3.filter((s) => s.communityRank !== null && s.communityRank <= 3).length
+  const top3Overlap = poolSize <= 3 ? exactMatches : overlap.length
   let hotTake: PersonalTakeState['hotTake'] = null
   let largestGap = 1
   for (const { skinName, yourRank, communityRank, communityTied, rankDiff } of yourTop3) {

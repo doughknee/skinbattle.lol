@@ -7,6 +7,7 @@ import {
   buildTakeShareText,
   communityRankLabel,
   takeBattleUrl,
+  twoSkinVerdict,
   type CommunityTakeSkin,
   type PersonalTakeSkin,
   type PersonalTakeState,
@@ -46,9 +47,11 @@ async function copyText(text: string) {
 function Podium({
   title,
   skins,
+  podiumIds,
 }: {
   title: string
   skins: (PersonalTakeSkin | CommunityTakeSkin)[]
+  podiumIds?: Set<string>
 }) {
   return (
     <div className="min-w-0">
@@ -56,7 +59,8 @@ function Podium({
       <ol className="divide-y divide-white/10 border-t border-(--ab-line)">
         {skins.map((skin) => {
           const personal = 'yourRank' in skin
-          const exact = personal && skin.rankDiff === 0
+          const sameRank = personal && skin.rankDiff === 0
+          const exact = sameRank && podiumIds?.has(skin.skinId)
           return (
             <li key={skin.skinId} className="flex min-h-16 items-center gap-2 py-2 sm:gap-3">
               <span className="ab-cut-sm w-10 shrink-0 bg-(--ab-base) py-1 text-center text-sm font-extrabold text-(--ab-gold) tabular-nums">
@@ -79,7 +83,9 @@ function Podium({
                   >
                     {exact
                       ? skin.communityTied ? `Exact match (tied #${skin.communityRank})` : 'Exact match'
-                      : `Community ${communityRankLabel(skin)}`}
+                      : sameRank && skin.communityTied
+                        ? `Tied #${skin.communityRank}`
+                        : `Community ${communityRankLabel(skin)}`}
                   </span>
                 )}
               </div>
@@ -111,10 +117,12 @@ export function PersonalTakeCard({ state, onKeepVoting, compact }: PersonalTakeC
 
   if (!yourTop3.length) return null
   const size = yourTop3.length
-  const exactLock = state.exactMatches === size
+  const podiumIds = new Set(communityTop3.map((skin) => skin.skinId))
+  const verdict = state.poolSize === 2 ? twoSkinVerdict(state) : null
+  const exactLock = verdict ? verdict === 'Exact match' : state.exactMatches === size
   let badge = `${top3Overlap}/${size} match with community`
   if (exactLock) badge = `${size}/${size} Consensus Lock`
-  else if (state.poolSize === 2) badge = 'Flipped #1'
+  else if (verdict) badge = verdict
   else if (state.poolSize === 3) badge = `${state.exactMatches}/3 Exact Order`
   else if (top3Overlap === size) badge = `${size}/${size} Same Top ${size}`
 
@@ -162,7 +170,7 @@ export function PersonalTakeCard({ state, onKeepVoting, compact }: PersonalTakeC
               Your {championName ?? 'Skin'} Top {yourTop3.length}
             </h2>
           </div>
-          {communityTop3.length > 0 && (
+          {(communityTop3.length > 0 || verdict) && (
             <span
               className={`ab-cut-sm ab-tier-badge px-3 py-2 text-sm font-bold ${exactLock ? 'text-(--ab-live)' : 'text-(--ab-gold)'}`}
             >
@@ -172,7 +180,7 @@ export function PersonalTakeCard({ state, onKeepVoting, compact }: PersonalTakeC
         </header>
 
         <div className="mt-5 grid gap-4 sm:grid-cols-2 sm:gap-6">
-          <Podium title={`Your Top ${yourTop3.length}`} skins={yourTop3} />
+          <Podium title={`Your Top ${yourTop3.length}`} skins={yourTop3} podiumIds={podiumIds} />
           <Podium
             title={communityTop3.length ? `Community Top ${communityTop3.length}` : 'Community'}
             skins={communityTop3}

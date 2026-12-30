@@ -58,9 +58,10 @@ export function rolloverSweepIfStale(
   }
 }
 
-export function useDailySweep(initial?: DailySweepState | null) {
+export function useDailySweep(initial?: DailySweepState | null, enabled = true) {
   const [sweep, setSweep] = useState(initial ?? null)
   useEffect(() => {
+    if (!enabled) return
     let reset: number
     let retry: number | undefined
     let request = 0
@@ -92,25 +93,30 @@ export function useDailySweep(initial?: DailySweepState | null) {
       scheduleReset()
       void sync(true)
     }
-    function onVisibilityChange() {
-      if (document.visibilityState === 'visible') refresh()
+    // Tab switches can fire both events. Never throttle completions or midnight.
+    let lastReturn = -Infinity
+    function onReturn() {
+      const now = performance.now()
+      if (document.visibilityState !== 'visible' || now - lastReturn < 500) return
+      lastReturn = now
+      refresh()
     }
     const today = puzzleDay()
     setSweep(rolloverSweepIfStale(initial ?? null, today))
     scheduleReset()
     if (!initial || initial.date < today) void sync(true)
     window.addEventListener(refreshEvent, refresh)
-    window.addEventListener('focus', refresh)
-    document.addEventListener('visibilitychange', onVisibilityChange)
+    window.addEventListener('focus', onReturn)
+    document.addEventListener('visibilitychange', onReturn)
     return () => {
       request++
       window.clearTimeout(reset)
       window.clearTimeout(retry)
       window.removeEventListener(refreshEvent, refresh)
-      window.removeEventListener('focus', refresh)
-      document.removeEventListener('visibilitychange', onVisibilityChange)
+      window.removeEventListener('focus', onReturn)
+      document.removeEventListener('visibilitychange', onReturn)
     }
-  }, [initial])
+  }, [initial, enabled])
   return sweep
 }
 
@@ -225,7 +231,6 @@ function ClearedSweep({ sweep, compact }: { sweep: DailySweepState; compact: boo
           <button
             type="button"
             onClick={copy}
-            aria-live="polite"
             className={`${dailyCta} min-w-11 grow basis-48 px-2! normal-case! tracking-normal!`}
           >
             <FontAwesomeIcon icon={copied ? faCheck : faCopy} />

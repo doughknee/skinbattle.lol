@@ -17,15 +17,10 @@ export interface GameUser {
   trustTier: 'guest' | 'member'
 }
 
-// Resolve an EXISTING user for this request without creating anything.
-// Read paths (page views) use this so crawlers and drive-by visits never
-// write rows - a user is only minted by their first actual play.
-export function peekUser(
+function lookupGuest(
   db: DatabaseSync,
   restoreToken?: string | null,
 ): { user: GameUser; token: string } | null {
-  const now = new Date().toISOString()
-
   // Cookie first; then the localStorage backup the client passed along.
   for (const token of [getCookie(COOKIE_NAME), restoreToken]) {
     if (!token || !TOKEN_RE.test(token)) continue
@@ -35,17 +30,32 @@ export function peekUser(
       )
       .get(token) as { id: string; logto_sub: string | null } | undefined
     if (!row) continue
-    db.prepare('UPDATE game_users SET last_seen_at = ? WHERE id = ?').run(
-      now,
-      row.id,
-    )
-    refreshCookie(token)
     return {
       user: { id: row.id, trustTier: row.logto_sub ? 'member' : 'guest' },
       token,
     }
   }
   return null
+}
+
+// Resolve identity without touching last_seen_at or issuing a cookie.
+export function peekUserReadOnly(db: DatabaseSync, restoreToken?: string | null): GameUser | null {
+  return lookupGuest(db, restoreToken)?.user ?? null
+}
+
+// Refresh an existing guest without minting a new one.
+export function peekUser(
+  db: DatabaseSync,
+  restoreToken?: string | null,
+): { user: GameUser; token: string } | null {
+  const existing = lookupGuest(db, restoreToken)
+  if (!existing) return null
+  db.prepare('UPDATE game_users SET last_seen_at = ? WHERE id = ?').run(
+    new Date().toISOString(),
+    existing.user.id,
+  )
+  refreshCookie(existing.token)
+  return existing
 }
 
 // Resolve the user for this request, minting a guest if needed. Write
