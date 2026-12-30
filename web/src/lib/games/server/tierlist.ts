@@ -306,15 +306,43 @@ export function isStale(
   return now - Date.parse(prior.at) > RESERVE_COOLDOWN_MS
 }
 
-// The global daily board: chosen once per UTC day, frozen in daily_puzzles, the
-// same for everyone (so "compare your take with friends" works). A date-seeded
-// index into the top coverage-need slate - deterministic, but still steering
-// data where it's needed.
+// Hub reads must never create a board or run the coverage picker. Until
+// Tier Drop has dealt today's board there's no daily ranking to count.
 function dailyBoardId(db: DatabaseSync, date: string): string | null {
-  const existing = db
-    .prepare('SELECT payload FROM daily_puzzles WHERE game = ? AND puzzle_date = ?')
-    .get(GAME, date) as { payload: string } | undefined
-  if (existing) return (JSON.parse(existing.payload) as { boardId: string }).boardId
+  const row = db.prepare(
+    `SELECT CASE WHEN json_valid(payload) THEN json_extract(payload, '$.boardId') END AS id
+     FROM daily_puzzles WHERE game = ? AND puzzle_date = ?`,
+  ).get(GAME, date)
+  return typeof row?.id === 'string' ? row.id : null
+}
+
+export function tierDropDailyStatus(
+  db: DatabaseSync,
+  userId: string | null,
+  date: string,
+): { done: boolean; boardTitle: string | null } {
+  const id = dailyBoardId(db, date)
+  if (!id) return { done: false, boardTitle: null }
+
+  const champion = db.prepare(
+    'SELECT champion_name FROM catalog_skins WHERE champion_id = ? LIMIT 1',
+  ).get(id.replace(/^champion:/, ''))
+  const done = !!userId && !!db.prepare(
+    `SELECT 1 FROM game_events
+     WHERE user_id = ? AND game = ? AND puzzle_date = ? AND type = 'tier_submitted'
+       AND CASE WHEN json_valid(payload) THEN json_extract(payload, '$.boardId') END = ?
+     LIMIT 1`,
+  ).get(userId, GAME, date, id)
+  return {
+    done,
+    boardTitle: champion ? `Rank ${champion.champion_name}'s skins` : null,
+  }
+}
+
+// Freeze one board for everyone on the first Tier Drop visit of the puzzle day.
+function ensureDailyBoardId(db: DatabaseSync, date: string): string | null {
+  const existing = dailyBoardId(db, date)
+  if (existing) return existing
 
   const cands = championCandidates(db)
   if (cands.length === 0) return null
@@ -647,15 +675,17 @@ function latestSubmission(
   db: DatabaseSync,
   userId: string,
   boardId: string,
+  dailyDate: string | null,
 ): { tiers: Partial<Record<TierName, string[]>>; hash: string; at: string } | null {
   const row = db
     .prepare(
       `SELECT payload, created_at AS at FROM game_events
        WHERE game = ? AND type = 'tier_submitted' AND user_id = ?
-         AND json_extract(payload, '$.boardId') = ?
+         AND json_valid(payload) AND json_extract(payload, '$.boardId') = ?
+         AND (? IS NULL OR puzzle_date = ?)
        ORDER BY created_at DESC LIMIT 1`,
     )
-    .get(GAME, userId, boardId) as { payload: string; at: string } | undefined
+    .get(GAME, userId, boardId, dailyDate, dailyDate) as { payload: string; at: string } | undefined
   if (!row) return null
   const p = JSON.parse(row.payload) as {
     tiers: Partial<Record<TierName, string[]>>
@@ -672,8 +702,9 @@ function restoreSubmission(
   db: DatabaseSync,
   user: GameUser,
   scope: BoardScope,
+  dailyDate: string | null,
 ): SubmittedTierList | null {
-  const prior = latestSubmission(db, user.id, scope.boardId)
+  const prior = latestSubmission(db, user.id, scope.boardId, dailyDate)
   if (!prior) return null
   const currentHash = boardHash(scope.skins.map((s) => s.id))
   if (isStale({ hash: prior.hash, at: prior.at }, currentHash, Date.now())) return null
@@ -691,6 +722,7 @@ function restoreSubmission(
     result: {
       rows,
       boardId: scope.boardId,
+      daily: dailyDate !== null,
       nextBoard: buildBoard(db, pickBoardForUser(db, user, new Set([scope.boardId]))),
       stats: statsFor(db, user),
       username: usernameOf(db, user.id),
@@ -715,23 +747,17 @@ export async function tierListState(
   // Which board to serve: an explicit make-your-own pick, else today's daily,
   // else a coverage-need board.
   let scope: BoardScope | null = boardId ? resolveBoard(db, boardId) : null
-  let daily = false
-  if (!scope) {
-    const dailyScope = (() => {
-      const id = dailyBoardId(db, puzzleDay())
-      return id ? resolveBoard(db, id) : null
-    })()
-    if (dailyScope) {
-      scope = dailyScope
-      daily = true
-    } else {
-      scope = pickBoardForUser(db, user, new Set())
-    }
-  }
+  const date = puzzleDay()
+  const dailyId = scope ? dailyBoardId(db, date) : ensureDailyBoardId(db, date)
+  if (!scope && dailyId) scope = resolveBoard(db, dailyId)
+  if (!scope) scope = pickBoardForUser(db, user, new Set())
+  // The landing page opens today's board via an explicit ?set= link. Older
+  // rankings mustn't lock the player out of submitting today's daily.
+  const daily = scope.boardId === dailyId
 
   // Already ranked this board (and still current)? Restore it so a refresh /
   // revisit shows the saved result instead of forcing a do-over.
-  const submitted = user ? restoreSubmission(db, user, scope) : null
+  const submitted = user ? restoreSubmission(db, user, scope, daily ? date : null) : null
   const board = submitted
     ? buildBoard(db, {
         ...scope,
@@ -868,6 +894,7 @@ export async function submitTierList(
   const comps = tierComparisons(ordered)
   const tiersObj = Object.fromEntries(TIER_ORDER.map((t, i) => [t, ordered[i]]))
 
+  const date = puzzleDay()
   let results: TierSkinResult[]
   db.exec('BEGIN IMMEDIATE')
   try {
@@ -875,7 +902,7 @@ export async function submitTierList(
     appendEvent(db, {
       userId: user.id,
       game: GAME,
-      puzzleDate: puzzleDay(),
+      puzzleDate: date,
       type: 'tier_submitted',
       payload: {
         boardId: claim.b,
@@ -911,6 +938,7 @@ export async function submitTierList(
   return {
     rows,
     boardId: claim.b,
+    daily: claim.b === dailyBoardId(db, date),
     nextBoard,
     stats: statsFor(db, user),
     username: usernameOf(db, user.id),

@@ -10,6 +10,8 @@ import { Jimp } from 'jimp'
 import type { DatabaseSync } from 'node:sqlite'
 import type {
   DailyHubState,
+  DailySweepItem,
+  HubGame,
   GuessOption,
   SplashdleGuess,
   SplashdleState,
@@ -25,6 +27,7 @@ import { getStreak, recordCompletion } from './streaks'
 import { communityBattleCount, userBattleCounts } from './quickbattle'
 import { priceCheckHubInfo, ROUNDS as PRICE_ROUNDS } from './pricecheck'
 import { chromaHubInfo } from './chromavision'
+import { tierDropDailyStatus } from './tierlist'
 
 const GAME = 'splashdle'
 // Recorded on every event so themed variants can be added later without
@@ -432,6 +435,17 @@ export async function splashdleOptions(): Promise<GuessOption[]> {
   }))
 }
 
+function sweepPuzzle(game: HubGame, label: string, to: string): DailySweepItem {
+  const won = game.status === 'won'
+  const done = won || game.status === 'lost'
+  let summary = 'Open'
+  if (done) {
+    if (game.id === 'price-check') summary = `${game.score}/${game.maxGuesses}`
+    else summary = won ? `${game.guessesUsed}/${game.maxGuesses}` : 'Played'
+  }
+  return { id: game.id, label, to, done, won, summary }
+}
+
 // The Daily Hub's today-checklist. Read-only: visiting the hub must not
 // start a puzzle (no puzzle_started event, no result row).
 export async function dailyHub(
@@ -458,6 +472,51 @@ export async function dailyHub(
   const alive = (row: { current: number; lastResultDate: string | null }) =>
     row.current > 0 &&
     (row.lastResultDate === date || row.lastResultDate === yesterday)
+  const games: HubGame[] = [
+    {
+      id: GAME,
+      status: result ? result.status : 'not_started',
+      guessesUsed: result?.guesses.length ?? 0,
+      maxGuesses: MAX_GUESSES,
+      streak: { current: streakRow.current, best: streakRow.best },
+      streakAlive: alive(streakRow),
+    },
+    {
+      id: 'price-check',
+      status: price.status,
+      guessesUsed: price.rounds,
+      maxGuesses: PRICE_ROUNDS,
+      score: price.score,
+      streak: { current: priceStreak.current, best: priceStreak.best },
+      streakAlive: alive(priceStreak),
+    },
+    {
+      id: 'chroma-vision',
+      status: chroma.status,
+      guessesUsed: chroma.guessesUsed,
+      maxGuesses: MAX_GUESSES,
+      streak: { current: chromaStreak.current, best: chromaStreak.best },
+      streakAlive: alive(chromaStreak),
+    },
+  ]
+  const tier = tierDropDailyStatus(db, known?.user.id ?? null, date)
+  // Keep the original three-game API and order, but follow Home's arcade
+  // order for the next game and the share receipt.
+  const [splashGame, priceGame, chromaGame] = games
+  const items: DailySweepItem[] = [
+    sweepPuzzle(splashGame, 'Splashdle', '/battle/splashdle'),
+    {
+      id: 'tier-drop',
+      label: 'Tier Drop',
+      to: '/battle/tier-drop',
+      done: tier.done,
+      won: false,
+      summary: tier.done ? 'Ranked' : 'Open',
+    },
+    sweepPuzzle(chromaGame, 'Chroma Vision', '/battle/chroma-vision'),
+    sweepPuzzle(priceGame, 'Price Point', '/battle/price-point'),
+  ]
+  const completed = items.filter((item) => item.done).length
   return {
     date,
     guestToken: known?.token ?? '',
@@ -476,32 +535,7 @@ export async function dailyHub(
           ).c
         : 0,
     },
-    games: [
-      {
-        id: GAME,
-        status: result ? result.status : 'not_started',
-        guessesUsed: result?.guesses.length ?? 0,
-        maxGuesses: MAX_GUESSES,
-        streak: { current: streakRow.current, best: streakRow.best },
-        streakAlive: alive(streakRow),
-      },
-      {
-        id: 'price-check',
-        status: price.status === 'not_started' ? 'not_started' : price.status,
-        guessesUsed: price.rounds,
-        maxGuesses: PRICE_ROUNDS,
-        score: price.score,
-        streak: { current: priceStreak.current, best: priceStreak.best },
-        streakAlive: alive(priceStreak),
-      },
-      {
-        id: 'chroma-vision',
-        status: chroma.status,
-        guessesUsed: chroma.guessesUsed,
-        maxGuesses: MAX_GUESSES,
-        streak: { current: chromaStreak.current, best: chromaStreak.best },
-        streakAlive: alive(chromaStreak),
-      },
-    ],
+    games,
+    dailySweep: { date, completed, total: 4, allDone: completed === items.length, items },
   }
 }

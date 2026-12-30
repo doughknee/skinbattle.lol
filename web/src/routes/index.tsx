@@ -4,15 +4,21 @@ import { useEffect, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
   faArrowRight,
-  faClock,
   faCrown,
   faPause,
   faPlay,
 } from '@fortawesome/free-solid-svg-icons'
 import DiagonalDuelArena, { DuelAura } from '~/components/games/DiagonalDuelArena'
+import PersonalTakeCard from '~/components/games/PersonalTakeCard'
 import { HomeSkeleton } from '~/components/Skeletons'
+import { toast } from '~/components/Toaster'
 import { guestRestoreToken } from '~/lib/games/client'
-import { msToNextReset } from '~/lib/games/dailyTz'
+import {
+  DailyResetTime,
+  DailySweepBanner,
+  DailySweepPips,
+  useDailySweep,
+} from '~/components/games/DailySweepBanner'
 import {
   fetchHomeArena,
   type HomeArenaState,
@@ -20,6 +26,7 @@ import {
 } from '~/lib/games/homeArenaFn'
 import { canonicalLink, ogMeta } from '~/lib/games/ogMeta'
 import { fetchDailyHub, fetchQuickBattle } from '~/lib/games/serverFns'
+import { fetchPersonalTake, type PersonalTakeState } from '~/lib/games/takeCardFn'
 import type { DailyHubState, RecentCommunityPick } from '~/lib/games/types'
 import { fallbackToRaw, skinThumb } from '~/lib/img'
 import { btnGoldChamferSm } from '~/lib/ui'
@@ -83,16 +90,16 @@ function HomePage() {
   const [activePair, setActivePair] = useState(qb?.pair)
   const [selectedPool, setSelectedPool] = useState<string | null>(null)
   const [pinnedSkinId, setPinnedSkinId] = useState<string | null>(null)
-  const confirmedPool = useRef(qb?.scope?.slug ?? null)
+  const [confirmedPool, setConfirmedPool] = useState(qb?.scope?.slug ?? null)
   const [poolRequestKey, setPoolRequestKey] = useState(0)
-  const [picks, setPicks] = useState(qb?.stats.total ?? 0)
+  const [picks, setPicks] = useState(qb?.stats.scopeBattles ?? qb?.stats.total ?? 0)
   const [battles, setBattles] = useState(home?.community.battles)
   const showdowns = home?.showdowns ?? []
   const upsets = showdowns.filter((s) => s.isUpset)
 
   function restorePool() {
-    const previous = showdowns.find((s) => s.championSlug === confirmedPool.current)
-    setSelectedPool(confirmedPool.current)
+    const previous = showdowns.find((s) => s.championSlug === confirmedPool)
+    setSelectedPool(confirmedPool)
     setPinnedSkinId(previous?.skinId ?? null)
   }
 
@@ -143,9 +150,9 @@ function HomePage() {
                     poolRequestKey={poolRequestKey}
                     onPairChange={setActivePair}
                     onStatsChange={(stats, scope) => {
-                      setPicks(stats.total)
+                      setPicks(stats.scopeBattles ?? stats.total)
                       setBattles(stats.community)
-                      confirmedPool.current = scope?.slug ?? null
+                      setConfirmedPool(scope?.slug ?? null)
                     }}
                     onPoolError={restorePool}
                   />
@@ -165,9 +172,19 @@ function HomePage() {
               )}
             </div>
           </section>
+          {qb && (
+            <div className="col-span-full -mt-3 min-w-0 min-[761px]:order-last">
+              {selectedPool === confirmedPool ? (
+                <TasteStrip key={selectedPool ?? 'all'} picks={picks} selectedPool={selectedPool} />
+              ) : (
+                <p role="status" className="grid min-h-11 place-items-center text-sm text-(--ab-dim)">
+                  Loading picks…
+                </p>
+              )}
+            </div>
+          )}
           <DailyArcade art={home?.arcadeArt} hub={hub} />
         </div>
-        {qb && <TasteStrip picks={picks} />}
         {home && <CommunityPicks initial={home.recentPicks} />}
         {qb && upsets.length > 0 && (
           <section className="mt-6 min-[761px]:mt-9">
@@ -319,7 +336,7 @@ const arcade = [
   },
   {
     key: 'tierDrop',
-    id: null,
+    id: 'tier-drop',
     name: 'Tier Drop',
     blurb: "Rank a champion's skins",
     to: '/battle/tier-drop',
@@ -340,32 +357,6 @@ const arcade = [
   },
 ] as const
 
-function ResetClock() {
-  const [time, setTime] = useState('--:--:--')
-  useEffect(() => {
-    function tick() {
-      const seconds = Math.ceil(msToNextReset(Date.now()) / 1000)
-      setTime(
-        [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
-          .map((n) => String(n).padStart(2, '0'))
-          .join(':'),
-      )
-    }
-    tick()
-    const interval = window.setInterval(tick, 1000)
-    return () => window.clearInterval(interval)
-  }, [])
-  return (
-    <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-(--ab-dim) min-[761px]:max-[1161px]:flex-col min-[761px]:max-[1161px]:items-end min-[761px]:max-[1161px]:gap-0">
-      <FontAwesomeIcon icon={faClock} className="hidden min-[1161px]:inline" />
-      Resets in{' '}
-      <time className="inline-block w-[4.8em] text-right text-[#6eeadd] tabular-nums">
-        {time}
-      </time>
-    </span>
-  )
-}
-
 function DailyArcade({
   art,
   hub,
@@ -373,15 +364,27 @@ function DailyArcade({
   art?: HomeArenaState['arcadeArt']
   hub: DailyHubState | null
 }) {
+  const sweep = useDailySweep(hub?.dailySweep)
   return (
     <section className="min-w-0">
-      <div className={`${sectionHead} justify-between gap-1 lg:gap-2`}>
+      <div className={`${sectionHead} flex-wrap justify-between gap-1`}>
         <h2 className={`${heading} min-[761px]:max-[981px]:text-lg min-[761px]:max-[981px]:tracking-[-0.04em]`}>Daily Arcade</h2>
-        <ResetClock />
+        <div className="flex flex-col items-end gap-1 text-xs leading-4 text-(--ab-dim) min-[480px]:max-[761px]:flex-row min-[480px]:max-[761px]:items-center min-[480px]:max-[761px]:gap-3">
+          {sweep && (
+            <span
+              className="inline-flex items-center gap-2 font-bold text-(--ab-gold) tabular-nums"
+              aria-label={`${sweep.completed} of ${sweep.total} dailies cleared`}
+            >
+              <DailySweepPips completed={sweep.completed} />
+              {sweep.completed}/{sweep.total}
+            </span>
+          )}
+          <span className="whitespace-nowrap">Resets in <DailyResetTime /></span>
+        </div>
       </div>
       <div className="grid grid-cols-1 grid-rows-[repeat(4,92px)] gap-2 min-[761px]:h-[var(--ab-frame-height)] min-[761px]:grid-rows-4 min-[761px]:gap-3">
         {arcade.map((game) => {
-          const status = hub?.games.find((g) => g.id === game.id)?.status
+          const item = sweep?.items.find((g) => g.id === game.id)
           const url = art?.[game.key]
           return (
             <Link
@@ -414,43 +417,110 @@ function DailyArcade({
                 icon={faArrowRight}
                 className="shrink-0 text-(--ab-live) motion-safe:transition-transform motion-safe:group-hover:translate-x-1 min-[761px]:max-[981px]:hidden"
               />
-              {(status === 'won' || status === 'lost') && (
-                <span className="absolute bottom-2 left-2 rounded-full bg-[#050a12eb] px-2 py-1 text-xs font-bold text-[#8efaf0]">
-                  {status === 'won' ? 'Solved' : 'Played'}
+              {item?.done && (
+                <span className="absolute bottom-2 left-2 rounded-full bg-(--ab-base) px-2 py-1 text-xs font-bold text-[#8efaf0]">
+                  {item.id === 'tier-drop' ? 'Ranked' : item.won ? 'Solved' : 'Played'}
                 </span>
               )}
             </Link>
           )
         })}
       </div>
+      {sweep?.allDone && (
+        <div className="mt-3">
+          <DailySweepBanner sweep={sweep} variant="compact" />
+        </div>
+      )}
     </section>
   )
 }
 
-function TasteStrip({ picks }: { picks: number }) {
+function TasteStrip({ picks, selectedPool }: { picks: number; selectedPool: string | null }) {
+  const [takeOpen, setTakeOpen] = useState(false)
+  const [takeState, setTakeState] = useState<PersonalTakeState | null>(null)
+  const revealed = useRef(picks >= 5)
+  const unlocked = picks >= 5
+
+  // This strip mounts with confirmed stats for one pool. Returning players
+  // can open it on demand, and undoing and re-voting won't reopen it.
+  useEffect(() => {
+    if (!unlocked) setTakeOpen(false)
+    else if (!revealed.current) {
+      revealed.current = true
+      setTakeOpen(true)
+    }
+  }, [unlocked])
+
+  useEffect(() => {
+    if (!takeOpen || !unlocked) {
+      setTakeState(null)
+      return
+    }
+    let current = true
+    fetchPersonalTake({ data: { restoreToken: guestRestoreToken(), champion: selectedPool } })
+      .then((next) => {
+        if (!current) return
+        if (next.championSlug !== selectedPool || !next.yourTop3.length) {
+          throw new Error('Personal rankings unavailable for this pool')
+        }
+        setTakeState(next)
+      })
+      .catch(() => {
+        if (!current) return
+        setTakeOpen(false)
+        toast('Could not load your picks. Tap My Top 3 to retry.', 'error')
+      })
+    return () => {
+      current = false
+    }
+  }, [picks, selectedPool, takeOpen, unlocked])
+
   return (
-    <Link
-      to="/profile"
-      className="group mx-auto mt-5 flex min-h-11 w-fit max-w-full flex-col items-center justify-center gap-3 px-4 py-2 text-sm text-[#fff3cd] hover:text-white min-[761px]:flex-row min-[761px]:gap-5"
-    >
-      <span aria-live="polite" className="text-center">
-        {picks < 5
-          ? `${picks} / 5 picks to reveal your mirror`
-          : 'Your personal tier list is ready'}
-      </span>
-      <span className="ab-taste-meter w-[min(260px,70vw)]" aria-hidden>
-        {[0, 1, 2, 3, 4].map((i) => (
-          <i key={i} data-filled={i < picks} />
-        ))}
-      </span>
-      <span className="flex items-center gap-2 font-bold text-(--ab-gold)">
-        {picks === 0 ? 'Preview' : 'View'} your Mirror
-        <FontAwesomeIcon
-          icon={faArrowRight}
-          className="motion-safe:transition-transform motion-safe:group-hover:translate-x-1"
-        />
-      </span>
-    </Link>
+    <div className="mx-auto max-w-5xl">
+      <div className="flex flex-wrap items-center justify-center gap-x-5 text-sm text-[#fff3cd]">
+        {unlocked ? (
+          <button
+            type="button"
+            aria-expanded={takeOpen}
+            aria-controls="home-personal-take"
+            onClick={() => setTakeOpen((open) => !open)}
+            className="ab-cut-sm inline-flex min-h-11 min-w-11 cursor-pointer items-center gap-2 bg-[#080f1c] px-4 font-bold text-(--ab-gold) inset-ring inset-ring-(--ab-gold) motion-safe:transition-colors hover:bg-(--ab-gold) hover:text-(--ab-base) aria-expanded:bg-(--ab-gold) aria-expanded:text-(--ab-base)"
+          >
+            <FontAwesomeIcon icon={faCrown} /> My Top 3
+          </button>
+        ) : (
+          <div className="flex max-w-full items-center gap-3 text-xs sm:text-sm" aria-live="polite">
+            <span>{picks} / 5 picks to reveal your top 3</span>
+            <span className="ab-taste-meter w-20 shrink-0 sm:w-36" aria-hidden>
+              {[0, 1, 2, 3, 4].map((i) => (
+                <i key={i} data-filled={i < picks} />
+              ))}
+            </span>
+          </div>
+        )}
+        <Link
+          to="/profile"
+          className="group inline-flex min-h-11 min-w-11 items-center gap-2 font-bold text-(--ab-gold) hover:text-white"
+        >
+          {unlocked ? 'View' : 'Preview'} your Mirror
+          <FontAwesomeIcon
+            icon={faArrowRight}
+            className="motion-safe:transition-transform motion-safe:group-hover:translate-x-1"
+          />
+        </Link>
+      </div>
+      <div id="home-personal-take">
+        {unlocked && takeOpen && (
+          <div className="mt-3 motion-safe:animate-fade-in">
+            {takeState ? (
+              <PersonalTakeCard compact state={takeState} onKeepVoting={() => setTakeOpen(false)} />
+            ) : (
+              <p role="status" className="text-center text-sm text-(--ab-dim)">Loading your Top 3…</p>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
   )
 }
 

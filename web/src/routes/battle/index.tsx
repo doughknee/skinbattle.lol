@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
   faCrown,
@@ -18,11 +19,13 @@ import DiagonalDuelArena, {
   type DiagonalDuelHandle,
 } from '~/components/games/DiagonalDuelArena'
 import TodayStrip from '~/components/games/TodayStrip'
+import PersonalTakeCard from '~/components/games/PersonalTakeCard'
 import { initAudio, setMuted } from '~/lib/games/battleSound'
 import { guestRestoreToken } from '~/lib/games/client'
 import { canonicalLink, ogMeta } from '~/lib/games/ogMeta'
 import { robotsMeta } from '~/lib/games/seo'
 import { fetchDailyHub, fetchQuickBattle, fetchRankings } from '~/lib/games/serverFns'
+import { fetchPersonalTake, type PersonalTakeState } from '~/lib/games/takeCardFn'
 import type { RankingRow } from '~/lib/games/types'
 import { fallbackToRaw, skinThumb } from '~/lib/img'
 import { countBattleAndMaybeOffer, SUPPORT_URL } from '~/lib/support'
@@ -241,6 +244,88 @@ function BattlePage() {
   const [soundEnabled, setSoundEnabled] = useState<boolean>()
   const [pin, setPin] = useState(skin?.toString())
   const [poolRequestKey, setPoolRequestKey] = useState(0)
+  // The arena restores scopeBattles from its pre-vote snapshot on undo.
+  const scopePicks = stats.scopeBattles ?? stats.total
+  const unlocked = scopePicks >= 5
+  const [takeOpen, setTakeOpen] = useState(false)
+  const [take, setTake] = useState<PersonalTakeState | null>(null)
+  const takePanel = useRef<HTMLDivElement>(null)
+  const takeToggle = useRef<HTMLButtonElement>(null)
+  const scrollRequested = useRef(false)
+  const revealed = useRef(false)
+  const previousPicks = useRef(scopePicks)
+  const reduceMotion = useReducedMotion()
+  const behavior = reduceMotion ? 'instant' : 'smooth'
+
+  useEffect(() => {
+    const previous = previousPicks.current
+    previousPicks.current = scopePicks
+    if (scopePicks < 5) {
+      setTakeOpen(false)
+      return
+    }
+    if (scopePicks !== 5 || previous >= 5 || revealed.current) return
+    revealed.current = true
+    const key = `sb:take-revealed:${scope?.slug ?? 'all'}`
+    try {
+      if (sessionStorage.getItem(key)) return
+      sessionStorage.setItem(key, '1')
+    } catch {
+      // The ref still prevents a repeat reveal after an undo.
+    }
+    setTakeOpen(true)
+    toast('Your Top 3 is ready! Tap My Top 3 to compare.', 'success')
+  }, [scopePicks, scope?.slug])
+
+  useEffect(() => {
+    if (!takeOpen || !unlocked) {
+      scrollRequested.current = false
+      setTake(null)
+      return
+    }
+    let current = true
+    fetchPersonalTake({ data: { restoreToken: guestRestoreToken(), champion: scope?.slug } })
+      .then((next) => {
+        if (!current) return
+        if (!next.yourTop3.length) throw new Error('Missing personal rankings')
+        setTake(next)
+      })
+      .catch(() => {
+        if (!current) return
+        setTakeOpen(false)
+        toast('Could not load your picks. Tap My Top 3 to retry.', 'error')
+      })
+    return () => {
+      current = false
+    }
+  }, [takeOpen, unlocked, scopePicks, scope?.slug])
+
+  useEffect(() => {
+    if (!take || !takeOpen || !scrollRequested.current) return
+    scrollRequested.current = false
+    takePanel.current?.focus({ preventScroll: true })
+    takePanel.current?.scrollIntoView({ behavior, block: 'start' })
+  }, [take, takeOpen, behavior])
+
+  function keepVoting() {
+    setTakeOpen(false)
+    takeToggle.current?.focus({ preventScroll: true })
+    window.scrollTo({ top: 0, behavior })
+  }
+
+  function toggleTake() {
+    const panel = takePanel.current
+    if (takeOpen && panel) {
+      // The automatic reveal stays below the fold until the player asks for it.
+      if (panel.getBoundingClientRect().top >= window.innerHeight - 96) {
+        panel.focus({ preventScroll: true })
+        panel.scrollIntoView({ behavior, block: 'start' })
+      } else keepVoting()
+      return
+    }
+    scrollRequested.current = true
+    setTakeOpen(true)
+  }
 
   useEffect(() => {
     setPin(skin?.toString())
@@ -310,6 +395,9 @@ function BattlePage() {
     streak,
   }) => {
     setStreak(streak)
+    if ((result.stats.scopeBattles ?? result.stats.total) === 10) {
+      toast('10 duels in! Your Top 3 updated', 'info')
+    }
     void refreshStandings()
     sessionPicks.current++
     posthog?.capture('battle_vote_submitted', {
@@ -336,7 +424,7 @@ function BattlePage() {
   }
 
   return (
-    <div className="relative isolate overflow-clip bg-(--ab-base) pt-[var(--ab-nav-height)] font-sans text-white">
+    <div className={`relative isolate overflow-clip bg-(--ab-base) pt-[var(--ab-nav-height)] font-sans text-white ${unlocked ? '' : '[--take-dock:calc(var(--ab-hud-height)+1.75rem)] [&_.ab-cinema]:[--ab-hud-height:var(--take-dock)]'}`}>
       <div className="pointer-events-none absolute inset-x-0 top-[var(--ab-nav-height)] -z-10 h-[calc(100dvh-var(--ab-nav-height)-var(--ab-bottom-height)-var(--ab-hud-height)/2)]">
         <DuelAura pair={activePair} />
       </div>
@@ -394,20 +482,34 @@ function BattlePage() {
           </Link>
         )}
         <div className="col-span-2 row-start-2 flex items-center justify-between border-t border-(--ab-line) min-[761px]:contents">
-          <span className="inline-flex min-w-[82px] shrink-0 items-center gap-1 text-(--ab-gold) min-[761px]:order-first min-[981px]:gap-2">
+          <span className="inline-flex shrink-0 items-center gap-1 text-(--ab-gold) min-[761px]:order-first min-[981px]:gap-2">
             <FontAwesomeIcon
               icon={faFire}
               className="ab-flame"
               data-heat={streak >= 10 ? 10 : streak >= 5 ? 5 : streak >= 3 ? 3 : 0}
             />
-            <b className="min-w-[3ch] text-center tabular-nums">{streak}</b> streak
+            <b className="min-w-[3ch] text-center tabular-nums">{streak}</b>
+            <span className={unlocked ? 'max-[981px]:sr-only' : ''}>streak</span>
           </span>
+          {unlocked && (
+            <button
+              ref={takeToggle}
+              type="button"
+              aria-expanded={takeOpen}
+              aria-controls="personal-take"
+              onClick={toggleTake}
+              className={`${control} rounded-full border border-(--ab-gold) bg-[#080f1c] px-3 text-(--ab-gold) shadow-glow-sm hover:bg-(--ab-gold) hover:text-(--ab-base)!`}
+            >
+              My Top 3
+            </button>
+          )}
           <button
             type="button"
             className={control}
             onClick={() => arenaRef.current?.shuffle()}
           >
-            <FontAwesomeIcon icon={faShuffle} className="text-(--ab-gold)" /> Shuffle
+            <FontAwesomeIcon icon={faShuffle} className="text-(--ab-gold)" />
+            <span className={unlocked ? 'max-[981px]:sr-only' : ''}>Shuffle</span>
           </button>
           <button
             type="button"
@@ -419,7 +521,7 @@ function BattlePage() {
           </button>
           <button
             type="button"
-            className={`${control} w-[7.2em] shrink-0 justify-start!`}
+            className={`${control} shrink-0 ${unlocked ? 'min-[981px]:w-[7.2em] min-[981px]:justify-start!' : 'w-[7.2em] justify-start!'}`}
             aria-pressed={soundEnabled}
             onClick={toggleSound}
           >
@@ -427,12 +529,45 @@ function BattlePage() {
               icon={soundEnabled ? faVolumeHigh : faVolumeXmark}
               className="w-[1.5em] shrink-0 text-(--ab-gold)"
             />
-            {soundEnabled === undefined ? 'Sound' : soundEnabled ? 'Sound on' : 'Sound off'}
+            <span className={unlocked ? 'max-[981px]:sr-only' : ''}>
+              {soundEnabled === undefined ? 'Sound' : soundEnabled ? 'Sound on' : 'Sound off'}
+            </span>
           </button>
-          <kbd className="hidden items-center gap-1 rounded-sm border border-(--ab-line) px-2 py-1 font-sans text-xs text-(--ab-dim) xl:inline-flex">
+          <kbd className={`hidden items-center gap-1 rounded-sm border border-(--ab-line) px-2 py-1 font-sans text-xs text-(--ab-dim) ${unlocked ? '2xl:inline-flex' : 'xl:inline-flex'}`}>
             Keys 1 / 2
           </kbd>
         </div>
+      </div>
+
+      {!unlocked && (
+        <div className="flex min-h-7 items-center justify-center gap-3 px-3 text-center text-xs leading-tight font-semibold text-(--ab-dim)" aria-live="polite">
+          <span className="ab-taste-meter w-14 shrink-0" aria-hidden>
+            {[0, 1, 2, 3, 4].map((i) => <i key={i} data-filled={i < scopePicks} />)}
+          </span>
+          <span>
+            <b className="text-(--ab-gold) tabular-nums">{scopePicks} / 5</b> picks to reveal your {scope?.championName} Top 3 vs Community
+          </span>
+        </div>
+      )}
+      <div id="personal-take">
+        <AnimatePresence initial={false}>
+          {unlocked && takeOpen && take && (
+            <motion.div
+              ref={takePanel}
+              tabIndex={-1}
+              className="mx-auto max-w-5xl scroll-mt-[calc(var(--ab-nav-height)+12px)] overflow-hidden px-4 outline-none"
+              initial={{ opacity: 0, y: reduceMotion ? 0 : 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: reduceMotion ? 0 : 0.2, ease: 'easeOut' }}
+            >
+              <PersonalTakeCard state={take} onKeepVoting={keepVoting} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+        {unlocked && takeOpen && !take && (
+          <p role="status" className="py-4 text-center text-sm text-(--ab-dim)">Loading your Top 3…</p>
+        )}
       </div>
 
       <div className="mx-auto max-w-[1480px] px-4 py-12 md:px-8 [&>section]:mt-0">

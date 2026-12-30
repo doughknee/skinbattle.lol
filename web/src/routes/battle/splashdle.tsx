@@ -21,6 +21,11 @@ import {
 import { guestRestoreToken, rememberGuestToken } from '~/lib/games/client'
 import { canonicalLink, ogMeta } from '~/lib/games/ogMeta'
 import TodayStrip from '~/components/games/TodayStrip'
+import {
+  completedDailyIds,
+  notifyDailyCompleted,
+  useDailySweep,
+} from '~/components/games/DailySweepBanner'
 import GameBreadcrumb from '~/components/games/GameBreadcrumb'
 import type { GuessOption, SplashdleState } from '~/lib/games/types'
 
@@ -67,6 +72,7 @@ export const Route = createFileRoute('/battle/splashdle')({
 
 function SplashdlePage() {
   const { state: initial, hub } = Route.useLoaderData()
+  const sweep = useDailySweep(hub.dailySweep)
   const posthog = usePostHog()
   const [state, setState] = useState<SplashdleState>(initial)
   const [options, setOptions] = useState<GuessOption[]>([])
@@ -139,6 +145,7 @@ function SplashdlePage() {
         guessed_skin_id: opt.skinId,
       })
       if (next.status !== 'in_progress') {
+        notifyDailyCompleted('splashdle')
         posthog?.capture('splashdle_completed', {
           puzzle_number: next.puzzleNumber,
           outcome: next.status,
@@ -177,7 +184,7 @@ function SplashdlePage() {
 
   return (
     <div className="container mx-auto max-w-3xl px-6 pt-28 pb-16">
-      <GameBreadcrumb label="Splashdle" />
+      <GameBreadcrumb label="Splashdle" completedIds={completedDailyIds(sweep)} />
       <GuessHeader
         title="Splashdle"
         eyebrow="Daily · guess the skin"
@@ -242,7 +249,8 @@ function SplashdlePage() {
               shareText={state.shareText}
               animate={!loadedWith.current.finished}
               gameName="Splashdle"
-              nextDaily="/battle/chroma-vision"
+              sweep={sweep}
+              currentId="splashdle"
               sharePath="/battle/splashdle"
             />
             <GuessBoard
@@ -255,7 +263,7 @@ function SplashdlePage() {
         )}
       </div>
 
-      <TodayStrip hub={hub} current="splashdle" />
+      <TodayStrip hub={{ ...hub, dailySweep: sweep ?? hub.dailySweep }} current="splashdle" />
     </div>
   )
 }

@@ -1,0 +1,151 @@
+import { DatabaseSync } from 'node:sqlite'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { buildTakeShareText, personalTakeState } from '../server/takeCard'
+
+let db: DatabaseSync
+const token = 'a'.repeat(32)
+vi.mock('../server/db', () => ({ getDb: () => db }))
+vi.mock('@tanstack/react-start/server', () => ({
+  getCookie: () => undefined,
+  setCookie: vi.fn(),
+}))
+
+beforeEach(() => {
+  db = new DatabaseSync(':memory:')
+  db.exec(`
+    CREATE TABLE game_users (id TEXT, guest_token TEXT, logto_sub TEXT, merged_into TEXT, last_seen_at TEXT);
+    CREATE TABLE catalog_skins (id TEXT PRIMARY KEY, champion_id TEXT, champion_name TEXT, num INTEGER, name TEXT, splash_url TEXT);
+    CREATE TABLE game_events (user_id TEXT, game TEXT, type TEXT, payload TEXT);
+    CREATE TABLE user_skin_ratings (user_id TEXT, skin_id TEXT, rating REAL, battles INTEGER);
+    CREATE TABLE skin_ratings (skin_id TEXT, rating REAL, battles INTEGER);
+    INSERT INTO game_users VALUES ('me', '${token}', NULL, NULL, 'before');
+    INSERT INTO catalog_skins VALUES
+      ('0', 'Akali', 'Akali', 0, 'Base', '/0.jpg'),
+      ('1', 'Akali', 'Akali', 1, 'Prestige Coven Akali', '/1.jpg'),
+      ('2', 'Akali', 'Akali', 2, 'True Damage Akali', '/2.jpg'),
+      ('3', 'Akali', 'Akali', 3, 'Coven Akali', '/3.jpg'),
+      ('4', 'Akali', 'Akali', 4, 'Infernal Akali', '/4.jpg'),
+      ('5', 'Akali', 'Akali', 5, 'Blood Moon Akali', '/5.jpg'),
+      ('6', 'Akali', 'Akali', 6, 'K/DA ALL OUT Akali', '/6.jpg'),
+      ('7', 'Lux', 'Lux', 1, 'Star Guardian Lux', '/7.jpg'),
+      ('8', 'Lux', 'Lux', 2, 'Cosmic Lux', '/8.jpg');
+    INSERT INTO skin_ratings VALUES
+      ('0', 2000, 1), ('1', 1700, 1), ('2', 1600, 1), ('3', 1600, 1),
+      ('4', 1500, 1), ('5', 1400, 1), ('6', 1300, 1), ('7', 1800, 1), ('8', 1900, 0);
+    INSERT INTO user_skin_ratings VALUES
+      ('me', '0', 2000, 1), ('me', '1', 1400, 1), ('me', '2', 1500, 3),
+      ('me', '5', 1500, 2), ('me', '6', 1600, 4), ('me', '7', 1700, 2),
+      ('me', '8', 1800, 0), ('other', '3', 1900, 1);
+    INSERT INTO game_events VALUES
+      ('me', 'quick-battle', 'battle_voted', 'malformed'),
+      ('me', 'quick-battle', 'battle_undone', '{"winnerId":"1"}'),
+      ('me', 'other', 'battle_voted', '{"winnerId":"1"}'),
+      ('other', 'quick-battle', 'battle_voted', '{"winnerId":"1"}');
+  `)
+  const vote = db.prepare(
+    "INSERT INTO game_events VALUES ('me', 'quick-battle', 'battle_voted', ?)",
+  )
+  for (const [winnerId, loserId] of ['61', '62', '65', '25', '21', '67', '72', '78', '07']) {
+    vote.run(JSON.stringify({ winnerId, loserId }))
+  }
+})
+afterEach(() => db.close())
+
+describe('personalTakeState', () => {
+  it('ranks within the wardrobe, counts either fighter once and breaks ties consistently', async () => {
+    const take = await personalTakeState(token, ' AkALi ')
+    expect(take).toMatchObject({
+      championSlug: 'akali',
+      championName: 'Akali',
+      picksInScope: 7,
+      top3Overlap: 1,
+      yourTop3: [
+        { skinId: '6', splashUrl: '/6.jpg', yourRank: 1, communityRank: 6, rankDiff: 5 },
+        { skinId: '2', yourRank: 2, communityRank: 2, rankDiff: 0 },
+        { skinId: '5', yourRank: 3, communityRank: 5, rankDiff: 2 },
+      ],
+      communityTop3: [
+        { skinId: '1', communityRank: 1 },
+        { skinId: '2', communityRank: 2 },
+        { skinId: '3', communityRank: 3 },
+      ],
+      hotTake: { skinName: 'K/DA ALL OUT Akali', yourRank: 1, communityRank: 6 },
+    })
+    expect(db.prepare('SELECT last_seen_at FROM game_users').get()?.last_seen_at).toBe('before')
+    const text = buildTakeShareText(take)
+    expect(text).toBe(`My Akali Top 3 on SkinBattle (after 7 duels):
+1. K/DA ALL OUT Akali (Community #6)
+2. True Damage Akali (Community #2)
+3. Blood Moon Akali (Community #5)
+Community #1: Prestige Coven Akali · Overlap: 1/3
+Vote yours: https://skinbattle.lol/battle?champion=akali`)
+    expect(text).not.toContain('—')
+  })
+
+  it('uses all vote events globally and falls back for unusable scopes', async () => {
+    const take = await personalTakeState(token)
+    expect(take).toMatchObject({
+      championSlug: null,
+      championName: null,
+      picksInScope: 10,
+      top3Overlap: 2,
+      hotTake: { skinName: 'K/DA ALL OUT Akali', yourRank: 2, communityRank: 7 },
+    })
+    for (const slug of ['unknown', 'bad-slug', '']) {
+      expect(await personalTakeState(token, slug)).toEqual(take)
+    }
+    const text = buildTakeShareText(take)
+    expect(text).toBe(`My League Skin Top 3 on SkinBattle (after 10 duels):
+1. Star Guardian Lux (Community #1)
+2. K/DA ALL OUT Akali (Community #7)
+3. True Damage Akali (Community #3)
+Community #1: Star Guardian Lux · Overlap: 2/3
+Vote yours: https://skinbattle.lol/battle`)
+    expect(text).not.toContain('—')
+  })
+
+  it('distinguishes consensus from the same three skins in reverse order', async () => {
+    db.exec(`
+      UPDATE user_skin_ratings SET rating = 1800 WHERE skin_id = '1';
+      INSERT INTO user_skin_ratings VALUES ('me','3',1700,1);
+      UPDATE user_skin_ratings SET rating = 1750 WHERE skin_id = '2';
+    `)
+    expect(await personalTakeState(token, 'akali')).toMatchObject({
+      top3Overlap: 3,
+      hotTake: null,
+    })
+    db.exec(`
+      UPDATE user_skin_ratings SET rating = 1900 WHERE skin_id = '3';
+      UPDATE user_skin_ratings SET rating = 1650 WHERE skin_id = '1';
+    `)
+    const take = await personalTakeState(token, 'akali')
+    expect(take.yourTop3[2].rankDiff).toBe(-2)
+    expect(take.hotTake).toMatchObject({ yourRank: 1, communityRank: 3 })
+  })
+
+  it('keeps unrated picks without inventing ranks or a disagreement', async () => {
+    db.exec("DELETE FROM skin_ratings WHERE skin_id = '7'")
+    const take = await personalTakeState(token, 'lux')
+    expect(take.yourTop3).toMatchObject([{ skinId: '7', communityRank: null, rankDiff: null }])
+    expect(take.communityTop3).toEqual([])
+    expect(take.hotTake).toBeNull()
+    expect(buildTakeShareText(take)).toContain('Star Guardian Lux (Community unranked)')
+  })
+
+  it('reads anonymous and unknown guests without minting or borrowing a profile', async () => {
+    for (const credential of [undefined, null, '', 'b'.repeat(32)]) {
+      const take = await personalTakeState(credential, 'akali')
+      expect(take).toMatchObject({
+        picksInScope: 0,
+        yourTop3: [],
+        top3Overlap: 0,
+        hotTake: null,
+      })
+      expect(take.communityTop3).toHaveLength(3)
+      expect(buildTakeShareText(take)).toBe(
+        'Vote yours: https://skinbattle.lol/battle?champion=akali',
+      )
+    }
+    expect(db.prepare('SELECT COUNT(*) AS n FROM game_users').get()?.n).toBe(1)
+  })
+})

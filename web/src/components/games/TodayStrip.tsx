@@ -5,6 +5,7 @@ import {
   type ReactNode,
 } from 'react'
 import { Link } from '@tanstack/react-router'
+import { DailySweepBanner } from './DailySweepBanner'
 import { AnimatedNumber } from './AnimatedNumber'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
@@ -23,7 +24,7 @@ import type { DailyHubState, HubGame } from '~/lib/games/types'
 
 // The "more ways to play" strip that lives at the bottom of every game page -
 // the old games hub, compacted into a mode switcher. Head-to-Head (endless)
-// leads as the flagship; the three daily puzzles follow. Whatever page the
+// follows the four daily puzzles. Whatever page the
 // strip is on, that mode shows a quiet "You're here" marker instead of a
 // link to itself, so the row reads the same everywhere.
 
@@ -232,9 +233,7 @@ function HeadToHeadCard({
   )
 }
 
-// Tier List — a battle mode like Head-to-Head (endless, no won/lost daily), so
-// it carries a persistent Play CTA rather than a streak/countdown.
-function TierListCard({ index, current }: { index: number; current: boolean }) {
+function TierListCard({ index, current, done }: { index: number; current: boolean; done: boolean }) {
   return (
     <ModeCard
       to="/battle/tier-drop"
@@ -242,10 +241,14 @@ function TierListCard({ index, current }: { index: number; current: boolean }) {
       name="Tier Drop"
       blurb="Sort a set S to D. See how the crowd ranks it."
       index={index}
-      tone={current ? 'current' : 'fresh'}
+      tone={current ? 'current' : done ? 'done' : 'fresh'}
       right={
         current ? (
           <HereChip />
+        ) : done ? (
+          <span className="inline-flex items-center gap-2 text-sm font-bold text-(--ab-live)">
+            <FontAwesomeIcon icon={faCheck} /> Ranked
+          </span>
         ) : (
           <>
             <p className="flex items-center gap-1.5 text-sm font-bold text-gold1">
@@ -468,10 +471,8 @@ export default function TodayStrip({
   hub: DailyHubState
   current?: ModeId
 }) {
-  const done = hub.games.filter(
-    (g) => g.status === 'won' || g.status === 'lost',
-  ).length
-  const total = hub.games.length
+  const { completed: done, total, items } = hub.dailySweep
+  const tierDone = items.some((item) => item.id === 'tier-drop' && item.done)
   // Active dailies first (resume what you started, then fresh ones); finished
   // ones fall to the bottom. Array.sort is stable, so each group keeps order.
   const rank = (s: HubGame['status']) =>
@@ -482,6 +483,11 @@ export default function TodayStrip({
 
   return (
     <section className="mt-16">
+      {hub.dailySweep.allDone && (
+        <div className="mb-6">
+          <DailySweepBanner sweep={hub.dailySweep} variant="compact" />
+        </div>
+      )}
       <h2 className="mb-6 font-serif text-2xl font-bold text-gold2">
         More ways to play
       </h2>
@@ -510,6 +516,7 @@ export default function TodayStrip({
         {orderedGames.map((g, i) => (
           <DailyCard key={g.id} game={g} index={i} current={current === g.id} />
         ))}
+        <TierListCard index={orderedGames.length} current={current === 'tier-list'} done={tierDone} />
       </div>
 
       {/* Endless battles below — always open, no clock. */}
@@ -522,7 +529,6 @@ export default function TodayStrip({
           index={0}
           current={current === 'head-to-head'}
         />
-        <TierListCard index={1} current={current === 'tier-list'} />
       </div>
     </section>
   )

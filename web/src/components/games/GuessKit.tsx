@@ -8,7 +8,6 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { usePostHog } from '~/lib/posthog'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
-  faArrowRight,
   faCircleNotch,
   faFire,
   faMagnifyingGlass,
@@ -16,6 +15,7 @@ import {
   faShuffle,
   faUsers,
 } from '@fortawesome/free-solid-svg-icons'
+import { DailySweepBanner } from './DailySweepBanner'
 import { dailyCta } from './GameBreadcrumb'
 import { toast } from '~/components/Toaster'
 import { btnPrimarySm, btnSecondarySm } from '~/lib/ui'
@@ -25,6 +25,7 @@ import { fallbackToRaw, skinThumb } from '~/lib/img'
 import { skinSlug } from '~/lib/games/slug'
 import { createSearcher, norm } from '~/lib/search'
 import type {
+  DailySweepState,
   GuessOption,
   SplashdleAnswer,
   SplashdleGuess,
@@ -407,7 +408,7 @@ export function GuessInput({
         {open && matches.length > 0 && (
           <ul
             role="listbox"
-            className="animate-pop absolute z-20 mt-1 max-h-96 w-full overflow-y-auto bg-hextech-black/95 outline outline-icon/30 -outline-offset-1 backdrop-blur-xl"
+            className="animate-pop absolute z-20 mt-1 max-h-96 w-full overflow-y-auto bg-[#080f1c] md:bg-hextech-black/95 outline outline-icon/30 -outline-offset-1 md:backdrop-blur-xl"
           >
             {matches.map((o, i) => {
               const used = guessed.has(o.skinId)
@@ -449,12 +450,12 @@ export function GuessInput({
           </ul>
         )}
         {typed && listLoading && (
-          <div className="animate-pop absolute z-20 mt-1 w-full bg-hextech-black/95 px-4 py-3 text-sm text-grey1 outline outline-icon/30 -outline-offset-1 backdrop-blur-xl">
+          <div className="animate-pop absolute z-20 mt-1 w-full bg-[#080f1c] md:bg-hextech-black/95 px-4 py-3 text-sm text-grey1 outline outline-icon/30 -outline-offset-1 md:backdrop-blur-xl">
             Loading the skin list…
           </div>
         )}
         {noMatch && (
-          <div className="animate-pop absolute z-20 mt-1 w-full bg-hextech-black/95 px-4 py-3 text-sm text-grey1 outline outline-icon/30 -outline-offset-1 backdrop-blur-xl">
+          <div className="animate-pop absolute z-20 mt-1 w-full bg-[#080f1c] md:bg-hextech-black/95 px-4 py-3 text-sm text-grey1 outline outline-icon/30 -outline-offset-1 md:backdrop-blur-xl">
             No skins match "{query.trim()}". Try the champion's name.
           </div>
         )}
@@ -624,7 +625,8 @@ export function ResultPanel({
   shareText,
   animate,
   gameName,
-  nextDaily,
+  sweep,
+  currentId,
   sharePath,
 }: {
   status: 'won' | 'lost'
@@ -637,9 +639,10 @@ export function ResultPanel({
   // skeleton, so the celebratory cascade only plays for a live win.
   animate: boolean
   gameName: string // "Splashdle" | "Chroma Vision" - used in the countdown
+  sweep: DailySweepState | null
+  currentId: 'splashdle' | 'chroma-vision'
   // The puzzle's own page, which the share links to (with attribution) so
   // the pasted link unfurls as that puzzle's card.
-  nextDaily: '/battle/chroma-vision' | '/battle/price-point'
   sharePath: string
 }) {
   const posthog = usePostHog()
@@ -685,7 +688,7 @@ export function ResultPanel({
           <Link
             to="/skins/$slug"
             params={{ slug: skinSlug(answer.name, answer.skinId) }}
-            className="transition duration-150 hover:text-gold2"
+            className="inline-flex min-h-11 min-w-11 items-center transition duration-150 hover:text-gold2"
             title="View this skin's page"
           >
             {answer.name}
@@ -697,10 +700,8 @@ export function ResultPanel({
       {streak.best > 1 && (
         <span className="text-sm text-grey1">Best streak: {streak.best} days</span>
       )}
+      <DailySweepBanner sweep={sweep} variant="full" currentId={currentId} />
       <div className="flex flex-wrap items-center gap-3">
-        <Link to={nextDaily} className={dailyCta}>
-          Play Next Daily <FontAwesomeIcon icon={faArrowRight} />
-        </Link>
         <button onClick={share} className={`group ${btnPrimarySm}`}>
           <FontAwesomeIcon icon={faShareNodes} className="h-4" />
           Share result
@@ -726,9 +727,11 @@ export function ResultPanel({
         </Link>
         {/* Time-derived, so the server-rendered text can lag the client's
             by a minute - not worth a hydration warning. */}
-        <span className="text-sm text-grey1" suppressHydrationWarning>
-          Next {gameName} in {countdown}
-        </span>
+        {!sweep?.allDone && (
+          <span className="text-sm text-grey1" suppressHydrationWarning>
+            Next {gameName} in {countdown}
+          </span>
+        )}
       </div>
     </div>
   )

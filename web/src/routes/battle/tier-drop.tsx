@@ -45,6 +45,12 @@ import {
 } from '@fortawesome/free-solid-svg-icons'
 import { usePostHog } from '~/lib/posthog'
 import ErrorState from '~/components/ErrorState'
+import {
+  completedDailyIds,
+  DailySweepBanner,
+  notifyDailyCompleted,
+  useDailySweep,
+} from '~/components/games/DailySweepBanner'
 import GameBreadcrumb, { dailyCta } from '~/components/games/GameBreadcrumb'
 import { toast } from '~/components/Toaster'
 import { openLightbox } from '~/components/Lightbox'
@@ -346,6 +352,7 @@ const allScopes = (s: TierScopeCatalog): ReelItem[] => [
 // rather than dropping you straight into a board. Choosing one navigates to
 // `?set=<boardId>`, so the URL reflects the board.
 function TierListLanding({ state }: { state: TierListState }) {
+  const sweep = useDailySweep()
   const navigate = useNavigate()
   const [pickerOpen, setPickerOpen] = useState(false)
   const [scopes, setScopes] = useState<TierScopeCatalog | null>(null)
@@ -427,7 +434,7 @@ function TierListLanding({ state }: { state: TierListState }) {
 
   return (
     <div className="container mx-auto max-w-3xl px-6 pt-28 pb-16">
-      <GameBreadcrumb label="Tier Drop" />
+      <GameBreadcrumb label="Tier Drop" completedIds={completedDailyIds(sweep)} />
       <header className="animate-fade-up mb-8">
         <p className="mb-2 text-sm font-semibold uppercase tracking-[0.3em] text-gold2">
           <FontAwesomeIcon icon={faLayerGroup} className="mr-2 h-3.5" />
@@ -496,6 +503,11 @@ function TierListLanding({ state }: { state: TierListState }) {
         </motion.button>
       </div>
 
+      {done && state.daily && (
+        <div className="mb-4">
+          <DailySweepBanner sweep={sweep} variant="full" currentId="tier-drop" />
+        </div>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         <motion.button
           onClick={openPicker}
@@ -748,6 +760,7 @@ function Builder({
   banner?: ReactNode
 }) {
   const posthog = usePostHog()
+  const sweep = useDailySweep()
   const [board, setBoard] = useState<TierBoard>(initialBoard)
   const [challengeActive, setChallengeActive] = useState(true)
   // Start in results mode when the player already ranked this board.
@@ -918,6 +931,7 @@ function Builder({
         },
       })
       rememberGuestToken(res.guestToken)
+      if (res.daily) notifyDailyCompleted('tier-drop')
       // One submission makes the player a distinct voter for every skin on the
       // board at once (skinVoters UNIONs this same 'tier_submitted' game event
       // with battle votes) - the high-yield arm of the voter funnel. Optional-
@@ -1001,7 +1015,7 @@ function Builder({
   return (
     <>
       <div className="container mx-auto max-w-4xl px-4 pt-28 pb-16 md:px-6">
-      <GameBreadcrumb label="Tier Drop" />
+      <GameBreadcrumb label="Tier Drop" completedIds={completedDailyIds(sweep)} />
       {banner}
       <header className="animate-fade-up mb-6">
         <div className="mb-2 flex items-center justify-between gap-3">
@@ -1023,7 +1037,7 @@ function Builder({
               whileTap={{ scale: 0.85 }}
               title={muted ? 'Unmute sounds' : 'Mute sounds'}
               aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
-              className="flex h-7 w-7 cursor-pointer items-center justify-center text-grey1 outline outline-icon/20 -outline-offset-1 transition-colors duration-150 hover:text-gold1 hover:outline-gold2/60"
+              className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center text-grey1 outline outline-icon/20 -outline-offset-1 transition-colors duration-150 hover:text-gold1 hover:outline-gold2/60"
             >
               <FontAwesomeIcon
                 icon={muted ? faVolumeXmark : faVolumeHigh}
@@ -1044,7 +1058,7 @@ function Builder({
             <p className="mt-2 text-sm text-grey1">{board.subtitle}</p>
             <button
               onClick={openPicker}
-              className="group mt-3 inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-gold2 transition-colors duration-150 hover:text-gold1"
+              className="group mt-3 inline-flex min-h-11 min-w-11 cursor-pointer items-center gap-2 text-sm font-semibold text-gold2 transition-colors duration-150 hover:text-gold1"
             >
               <FontAwesomeIcon icon={faLayerGroup} className="h-3.5" />
               Rank a different set
@@ -1058,6 +1072,11 @@ function Builder({
       </header>
 
       {result && <VerdictSummary rows={result.rows} />}
+      {result?.daily && (
+        <div className="mb-6">
+          <DailySweepBanner sweep={sweep} variant="full" currentId="tier-drop" />
+        </div>
+      )}
 
       <LayoutGroup>
         {/* Tiers — drop zones for dragged skins. */}
@@ -1213,7 +1232,7 @@ function Builder({
             <Link
               to="/rankings/$slice"
               params={{ slice: 'all' }}
-              className="text-sm text-grey1 underline-offset-2 transition duration-150 hover:text-gold1 hover:underline"
+              className="inline-flex min-h-11 min-w-11 items-center text-sm text-grey1 underline-offset-2 transition duration-150 hover:text-gold1 hover:underline"
             >
               See the full rankings your verdicts build →
             </Link>
@@ -1328,7 +1347,7 @@ function SkinZoom({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.15 }}
-      className="fixed inset-0 z-[95] flex flex-col items-center justify-center gap-5 bg-hextech-black/92 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[95] flex flex-col items-center justify-center gap-5 bg-[#050a12] p-4 md:bg-hextech-black/92 md:backdrop-blur-sm"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
@@ -1337,7 +1356,7 @@ function SkinZoom({
         onClick={onClose}
         aria-label="Close"
         title="Close (Esc)"
-        className="absolute right-4 top-4 flex h-10 w-10 cursor-pointer items-center justify-center bg-hextech-black/60 text-grey1 outline outline-icon/30 -outline-offset-1 transition duration-150 hover:text-gold1 hover:outline-icon"
+        className="absolute right-4 top-4 flex min-h-11 min-w-11 cursor-pointer items-center justify-center bg-hextech-black/60 text-grey1 outline outline-icon/30 -outline-offset-1 transition duration-150 hover:text-gold1 hover:outline-icon"
       >
         <FontAwesomeIcon icon={faXmark} className="h-5" />
       </button>
@@ -1483,7 +1502,7 @@ function BoardPicker({
           exit={{ opacity: 0 }}
         >
           <div
-            className="absolute inset-0 bg-hextech-black/80 backdrop-blur-sm"
+            className="absolute inset-0 bg-[#050a12] md:bg-hextech-black/80 md:backdrop-blur-sm"
             onClick={onClose}
           />
           <motion.div
@@ -1505,7 +1524,7 @@ function BoardPicker({
               <button
                 onClick={onClose}
                 aria-label="Close"
-                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center text-grey1 transition-colors hover:text-gold1"
+                className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center text-grey1 transition-colors hover:text-gold1"
               >
                 <FontAwesomeIcon icon={faXmark} className="h-4" />
               </button>
@@ -1519,7 +1538,7 @@ function BoardPicker({
                     setTab(t.key)
                     setQ('')
                   }}
-                  className={`relative cursor-pointer px-3 py-1.5 text-sm font-semibold transition-colors duration-150 ${
+                  className={`relative min-h-11 min-w-11 cursor-pointer px-3 py-1.5 text-sm font-semibold transition-colors duration-150 ${
                     tab === t.key ? 'text-gold1' : 'text-grey1 hover:text-gold2'
                   }`}
                 >
@@ -1581,7 +1600,7 @@ function BoardPicker({
                           <button
                             disabled={busy}
                             onClick={() => onPick(o.boardId)}
-                            className="flex w-full cursor-pointer items-center justify-between gap-2 bg-hextech-black/40 px-3 py-2 text-left text-sm text-gold1 outline outline-icon/15 -outline-offset-1 transition-colors duration-150 hover:bg-gold5/15 hover:outline-gold2/60 disabled:cursor-wait disabled:opacity-50"
+                            className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 bg-hextech-black/40 px-3 py-2 text-left text-sm text-gold1 outline outline-icon/15 -outline-offset-1 transition-colors duration-150 hover:bg-gold5/15 hover:outline-gold2/60 disabled:cursor-wait disabled:opacity-50"
                           >
                             <span className="truncate font-semibold">{o.label}</span>
                             <span className="shrink-0 text-xs tabular-nums text-grey1">
@@ -1895,9 +1914,10 @@ function RevealView({
   ranking: SharedRankingRow[]
   onStart: () => void
 }) {
+  const sweep = useDailySweep()
   return (
     <div className="container mx-auto max-w-3xl px-4 pt-28 pb-16 md:px-6">
-      <GameBreadcrumb label="Tier Drop" />
+      <GameBreadcrumb label="Tier Drop" completedIds={completedDailyIds(sweep)} />
       <header className="animate-fade-up mb-6 text-center">
         <p className="mb-2 text-sm font-semibold uppercase tracking-[0.3em] text-gold2">
           <FontAwesomeIcon icon={faShareNodes} className="mr-2 h-3.5" />
@@ -1967,7 +1987,7 @@ function SharedTierList({ shared }: { shared: SharedTierListState }) {
 }
 
 const ACTION_BTN =
-  'flex cursor-pointer items-center gap-2 bg-hextech-black/60 px-4 py-2 text-sm font-bold text-grey1 no-underline outline outline-icon/30 -outline-offset-1 transition duration-150 hover:text-gold1 hover:outline-gold2 disabled:cursor-not-allowed disabled:opacity-50'
+  'flex min-h-11 min-w-11 cursor-pointer items-center gap-2 bg-hextech-black/60 px-4 py-2 text-sm font-bold text-grey1 no-underline outline outline-icon/30 -outline-offset-1 transition duration-150 hover:text-gold1 hover:outline-gold2 disabled:cursor-not-allowed disabled:opacity-50'
 
 function Choice({
   active,

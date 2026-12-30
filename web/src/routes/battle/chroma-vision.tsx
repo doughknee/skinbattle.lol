@@ -21,6 +21,11 @@ import {
 import { guestRestoreToken, rememberGuestToken } from '~/lib/games/client'
 import { canonicalLink, ogMeta } from '~/lib/games/ogMeta'
 import TodayStrip from '~/components/games/TodayStrip'
+import {
+  completedDailyIds,
+  notifyDailyCompleted,
+  useDailySweep,
+} from '~/components/games/DailySweepBanner'
 import GameBreadcrumb from '~/components/games/GameBreadcrumb'
 import type { ChromaVisionState, GuessOption } from '~/lib/games/types'
 
@@ -67,6 +72,7 @@ export const Route = createFileRoute('/battle/chroma-vision')({
 
 function ChromaVisionPage() {
   const { state: initial, hub } = Route.useLoaderData()
+  const sweep = useDailySweep(hub.dailySweep)
   const posthog = usePostHog()
   const [state, setState] = useState<ChromaVisionState>(initial)
   const [options, setOptions] = useState<GuessOption[]>([])
@@ -138,6 +144,7 @@ function ChromaVisionPage() {
         guessed_skin_id: opt.skinId,
       })
       if (next.status !== 'in_progress') {
+        notifyDailyCompleted('chroma-vision')
         posthog?.capture('chromavision_completed', {
           puzzle_number: next.puzzleNumber,
           outcome: next.status,
@@ -174,7 +181,7 @@ function ChromaVisionPage() {
 
   return (
     <div className="container mx-auto max-w-3xl px-6 pt-28 pb-16 [&>header>p:first-child]:text-xs [&>header>p:first-child]:tracking-[0.16em] sm:[&>header>p:first-child]:text-sm sm:[&>header>p:first-child]:tracking-[0.3em]">
-      <GameBreadcrumb label="Chroma Vision" />
+      <GameBreadcrumb label="Chroma Vision" completedIds={completedDailyIds(sweep)} />
       <GuessHeader
         title="Chroma Vision"
         eyebrow="Daily · hard mode · colors only"
@@ -239,7 +246,8 @@ function ChromaVisionPage() {
               shareText={state.shareText}
               animate={!loadedWith.current.finished}
               gameName="Chroma Vision"
-              nextDaily="/battle/price-point"
+              sweep={sweep}
+              currentId="chroma-vision"
               sharePath="/battle/chroma-vision"
             />
             <GuessBoard
@@ -252,7 +260,7 @@ function ChromaVisionPage() {
         )}
       </div>
 
-      <TodayStrip hub={hub} current="chroma-vision" />
+      <TodayStrip hub={{ ...hub, dailySweep: sweep ?? hub.dailySweep }} current="chroma-vision" />
     </div>
   )
 }

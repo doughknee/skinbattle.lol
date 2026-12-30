@@ -92,9 +92,29 @@ export interface HubGame {
   streakAlive: boolean
 }
 
+export type DailySweepGameId = GameId | 'tier-drop'
+
+export interface DailySweepItem {
+  id: DailySweepGameId
+  label: string
+  to: string
+  done: boolean
+  won: boolean
+  summary: string
+}
+
+export interface DailySweepState {
+  date: string
+  completed: number
+  total: 4
+  allDone: boolean
+  items: DailySweepItem[]
+}
+
 export interface DailyHubState {
   date: string
   games: HubGame[]
+  dailySweep: DailySweepState
   // Quick Battle is endless, not a daily - its hub card shows volume, not a
   // checklist slot.
   quickBattle: {
@@ -343,6 +363,7 @@ export interface TierResultRow {
 }
 
 export interface TierListResult {
+  daily?: boolean // matches the global board on this submission's puzzle day
   rows: TierResultRow[] // your S→D order
   boardId: string // the board you just ranked (for the share link)
   nextBoard: TierBoard

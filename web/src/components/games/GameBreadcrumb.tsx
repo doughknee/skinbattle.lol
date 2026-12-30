@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faCheck } from '@fortawesome/free-solid-svg-icons'
+import type { DailySweepGameId } from '~/lib/games/types'
 import { DAILY_ARCADE } from '~/lib/siteMap'
 import { btnGoldChamferSm } from '~/lib/ui'
 
@@ -10,7 +12,16 @@ export const dailyCta = `${btnGoldChamferSm} cta-sheen bg-linear-to-b! from-gold
 const edgeFade =
   'pointer-events-none absolute inset-y-0 w-10 from-(--ab-base) via-(--ab-base)/85 to-transparent motion-safe:transition-opacity motion-safe:duration-150'
 
-export default function GameBreadcrumb({ label }: { label: string }) {
+export default function GameBreadcrumb({
+  label,
+  completedIds = [],
+}: {
+  label: string
+  completedIds?: DailySweepGameId[]
+}) {
+  const completed = new Set(completedIds.map((id) =>
+    id === 'price-check' ? '/battle/price-point' : `/battle/${id}`,
+  ))
   const strip = useRef<HTMLElement>(null)
   const [fadeLeft, setFadeLeft] = useState(false)
   const [fadeRight, setFadeRight] = useState(false)
@@ -62,7 +73,7 @@ export default function GameBreadcrumb({ label }: { label: string }) {
             to={page.to}
             activeOptions={{ exact: true, includeSearch: false }}
             aria-current={page.label === label ? 'page' : undefined}
-            className={`flex min-h-11 grow shrink-0 scroll-mx-8 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 text-xs font-bold transition-colors focus-visible:outline-offset-[-3px]! md:min-h-9 ${
+            className={`relative flex min-h-11 min-w-11 grow shrink-0 scroll-mx-8 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 text-xs font-bold transition-colors focus-visible:outline-offset-[-3px]! ${
               page.label === label
                 ? 'bg-(--ab-gold) text-(--ab-base) focus-visible:outline-black!'
                 : 'text-[#d2d8e4] hover:bg-white/5 hover:text-(--ab-gold)'
@@ -70,6 +81,12 @@ export default function GameBreadcrumb({ label }: { label: string }) {
           >
             <FontAwesomeIcon icon={page.icon} className="h-3.5!" />
             {page.label}
+            {completed.has(page.to) && (
+              <span className="absolute top-0.5 right-1.5 grid size-3 place-items-center rounded-full bg-(--ab-live) text-(--ab-base)">
+                <FontAwesomeIcon icon={faCheck} className="h-2!" />
+                <span className="sr-only">Completed</span>
+              </span>
+            )}
           </Link>
         ))}
       </nav>

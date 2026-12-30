@@ -2,7 +2,6 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
-  faArrowRight,
   faCoins,
   faFire,
   faShareNodes,
@@ -22,7 +21,13 @@ import { guestRestoreToken, rememberGuestToken } from '~/lib/games/client'
 import { canonicalLink, ogMeta } from '~/lib/games/ogMeta'
 import { shareOrCopy } from '~/lib/games/settle'
 import TodayStrip from '~/components/games/TodayStrip'
-import GameBreadcrumb, { dailyCta } from '~/components/games/GameBreadcrumb'
+import {
+  completedDailyIds,
+  DailySweepBanner,
+  notifyDailyCompleted,
+  useDailySweep,
+} from '~/components/games/DailySweepBanner'
+import GameBreadcrumb from '~/components/games/GameBreadcrumb'
 import { ConsensusStat, DailyPips, DailyStage } from '~/components/games/GuessKit'
 import type { PriceCheckState, PriceRoundResult } from '~/lib/games/types'
 
@@ -160,6 +165,7 @@ function FeedbackBar({ result }: { result: PriceRoundResult | null }) {
 
 function PriceCheckPage() {
   const { state: initial, hub } = Route.useLoaderData()
+  const sweep = useDailySweep(hub.dailySweep)
   const posthog = usePostHog()
   const [state, setState] = useState<PriceCheckState>(initial)
   const busyRef = useRef(false)
@@ -210,6 +216,8 @@ function PriceCheckPage() {
         actual_price: last?.actual,
       })
       if (next.status !== 'in_progress') {
+        rememberGuestToken(next.guestToken)
+        notifyDailyCompleted('price-check')
         posthog?.capture('price_check_completed', {
           puzzle_number: next.puzzleNumber,
           score: next.score,
@@ -276,7 +284,7 @@ function PriceCheckPage() {
     <div
       className={`${entering ? 'stagger ' : ''}container mx-auto max-w-3xl px-6 pt-28 pb-16`}
     >
-      <GameBreadcrumb label="Price Point" />
+      <GameBreadcrumb label="Price Point" completedIds={completedDailyIds(sweep)} />
       <header className="mb-6">
         <p className="mb-2 text-sm font-semibold uppercase tracking-[0.3em] text-gold2">
           Daily · what did it cost?
@@ -341,9 +349,9 @@ function PriceCheckPage() {
         ))}
       </div>
       {finished && (
-        <Link to="/battle/tier-drop" className={`${dailyCta} mt-5 w-full`}>
-          Play Tier Drop <FontAwesomeIcon icon={faArrowRight} />
-        </Link>
+        <div className="mt-5">
+          <DailySweepBanner sweep={sweep} variant="full" currentId="price-check" />
+        </div>
       )}
 
       <section className="mt-8">
@@ -395,7 +403,7 @@ function PriceCheckPage() {
         )}
       </div>
 
-      <TodayStrip hub={hub} current="price-check" />
+      <TodayStrip hub={{ ...hub, dailySweep: sweep ?? hub.dailySweep }} current="price-check" />
     </div>
   )
 }
