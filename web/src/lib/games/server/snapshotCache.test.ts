@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { allCatalogSkins, championRoster, ensureCatalog, setMeta } from './catalog'
+import { allCatalogSkins, championRoster, ensureCatalog, refreshCatalog, setMeta } from './catalog'
 import { homeArenaState, homeState } from './home'
 import { catalogEloIndex, rankingsIndex, rankingsState } from './rankings'
 import {
@@ -124,14 +124,33 @@ describe('database snapshots', () => {
     expect(allCatalogSkins(db)[0].name).toBe('First')
     expect(championRoster(db)).toHaveLength(1)
 
+    // An import must clear the row floor (MIN_CATALOG_ROWS), so pad the
+    // catalog to 100 skins on both sides - still an equal-size import.
+    const insert = db.prepare(
+      "INSERT INTO catalog_skins VALUES (?, 'Akali', 'Akali', ?, ?, ?, '', '', '')",
+    )
+    const upstream: Record<string, unknown> = {
+      '1': { id: 1, name: 'Renamed', splashPath: '/1.jpg' },
+    }
+    for (let id = 2; id <= 100; id++) {
+      insert.run(String(id), id, `Skin ${id}`, `/${id}.jpg`)
+      upstream[id] = { id, name: `Skin ${id}`, splashPath: `/${id}.jpg` }
+    }
+    bumpCatalogVersion(db)
+
     setMeta(db, 'synced_at', '2000-01-01')
     const responses = [
       ['2'],
       { data: { Akali: { id: 'Akali', key: '0', name: 'Akali' } } },
-      { '1': { id: 1, name: 'Renamed', splashPath: '/1.jpg' } },
+      upstream,
     ]
-    vi.stubGlobal('fetch', async () => Response.json(responses.shift()))
-    expect(await ensureCatalog(db)).toBe('2')
+    const byUrl = (url: string) =>
+      url.endsWith('versions.json') ? responses[0] : url.endsWith('champion.json') ? responses[1] : responses[2]
+    vi.stubGlobal('fetch', async (url: string) => Response.json(byUrl(url)))
+    // Stale-while-revalidate: the stored version answers at once, the sync
+    // runs behind it and the caches pick up the import when it lands.
+    expect(await ensureCatalog(db)).toBe('1')
+    expect(await refreshCatalog(db)).toBe('2')
     expect(allCatalogSkins(db)[0].name).toBe('Renamed')
   })
 

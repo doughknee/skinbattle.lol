@@ -74,7 +74,7 @@ describe('first matchup from a skin link', () => {
 
   it.each([{ skin: '4' }, { champion: 'missfortune', skin: '4' }])(
     'pins a single-skin champion in the global pool for %j', async (request) => {
-      const { pair, next, scope } = await quickBattleState(null, undefined, request)
+      const { pair, next, scope } = await quickBattleState(null, request)
       expect(scope).toBeNull()
       expect(pair.a.skinId).toBe('4')
       expect(pair.b.championId).not.toBe('MissFortune')
@@ -83,7 +83,7 @@ describe('first matchup from a skin link', () => {
   )
 
   it('deals two distinct catalog skins for an unknown pin', async () => {
-    const { pair, scope } = await quickBattleState(null, undefined, { skin: '999' })
+    const { pair, scope } = await quickBattleState(null, { skin: '999' })
     expect(scope).toBeNull()
     expect(pair.a.skinId).not.toBe(pair.b.skinId)
     const ids = catalog.map((s) => s.id)
@@ -93,13 +93,13 @@ describe('first matchup from a skin link', () => {
 
   it('honors an in-pool pin and keeps an outside skin out of a champion matchup', async () => {
     const request = { champion: 'ahri', skin: '3' }
-    const { pair, scope } = await quickBattleState(null, undefined, request)
+    const { pair, scope } = await quickBattleState(null, request)
     expect(scope?.slug).toBe('ahri')
     expect(pair.a.skinId).toBe('3')
     expect(pair.b.championId).toBe('Ahri')
     expect(pair.b.skinId).not.toBe('3')
 
-    const fallback = await quickBattleState(null, undefined, { ...request, skin: '4' })
+    const fallback = await quickBattleState(null, { ...request, skin: '4' })
     expect(fallback.scope?.slug).toBe('ahri')
     expect(fallback.pair.a.championId).toBe('Ahri')
     expect(fallback.pair.b.championId).toBe('Ahri')

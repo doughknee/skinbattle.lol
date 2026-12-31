@@ -3,24 +3,29 @@
 // - In the browser it uses `import.meta.env.VITE_API_URL` (defaults to `/api`,
 //   served same-origin via reverse proxy in production).
 // - During SSR it uses `process.env.API_INTERNAL_URL` to reach the Go service
-//   directly over the internal network (falls back to VITE_API_URL).
+//   directly over the internal network, falling back to the runtime
+//   PUBLIC_API_URL. Node's fetch needs an absolute URL, so SSR refuses a
+//   relative one (like the browser's `/api`) with a clear error.
 //
 // Authenticated calls receive a Logto access token (audience = the API
 // resource) which is attached as `Authorization: Bearer <token>`.
 
 import type { Champion, Me, Skin, UpdateMeRequest } from './types'
-import { getPublicConfig } from './config'
+import { assertAbsoluteHttpUrl, getPublicConfig, readServerConfig } from './config'
 
-const isServer = typeof window === 'undefined'
-
-function baseUrl(): string {
+export function apiBaseUrl(isServer = typeof window === 'undefined'): string {
   if (isServer) {
     // SSR: prefer the internal URL; strip a trailing slash.
     const internal =
       (typeof process !== 'undefined' && process.env?.API_INTERNAL_URL) || ''
-    if (internal) return internal.replace(/\/$/, '') + '/api'
+    if (internal) {
+      return assertAbsoluteHttpUrl(internal, 'API_INTERNAL_URL').replace(/\/$/, '') + '/api'
+    }
+    // SSR fallback: the RUNTIME public URL (PUBLIC_API_URL), not the
+    // build-time VITE_API_URL default of '/api'.
+    return assertAbsoluteHttpUrl(readServerConfig().apiUrl, 'PUBLIC_API_URL').replace(/\/$/, '')
   }
-  // Browser (or SSR fallback): the public/proxied URL from runtime config.
+  // Browser: the public/proxied URL from runtime config.
   return getPublicConfig().apiUrl.replace(/\/$/, '')
 }
 
@@ -42,7 +47,7 @@ async function request<T>(
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (token) headers['Authorization'] = `Bearer ${token}`
 
-  const res = await fetch(`${baseUrl()}${path}`, {
+  const res = await fetch(`${apiBaseUrl()}${path}`, {
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,

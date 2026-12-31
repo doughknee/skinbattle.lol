@@ -265,7 +265,6 @@ export interface QuickBattleState {
   next: BattlePair // preloaded so the first pick has zero wait
   stats: BattleStats
   guestToken: string
-  refit?: RefitSummary // present only when a manual refit was triggered
   scope: BattleScope | null
 }
 

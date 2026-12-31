@@ -62,3 +62,21 @@ export function getPublicConfig(): PublicConfig {
   }
   return viteFallback()
 }
+
+// SSR's fetch has no page origin to resolve against, so a relative API URL
+// ('/api') would throw deep inside undici. Fail early with the env var to fix.
+export function assertAbsoluteHttpUrl(value: string, name: string): string {
+  let url: URL | null = null
+  try {
+    url = new URL(value)
+  } catch {
+    url = null
+  }
+  if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:')) {
+    throw new Error(
+      `${name} must be an absolute http(s) URL for server-side requests (got "${value}"). ` +
+        'Set API_INTERNAL_URL or PUBLIC_API_URL.',
+    )
+  }
+  return value
+}

@@ -39,7 +39,6 @@ function fetchTopThree(champion?: string) {
 }
 
 interface BattleSearch {
-  refit?: string
   champion?: string
   // A number, not a string: the router JSON-encodes search values, and a
   // numeric string would travel as ?skin=%22103001%22. Skin ids are small
@@ -49,8 +48,6 @@ interface BattleSearch {
 
 export const Route = createFileRoute('/battle/')({
   staleTime: 0,
-  // ?refit=<secret> is the manual Bradley-Terry refit trigger (cron/curl
-  // hits this URL; the loader passes it through to the server).
   // ?champion=<id> scopes the session to one wardrobe - the "help settle"
   // loop every ranking surface links into - and ?skin=<id> pins that skin
   // into the first pair (the dossier's "Help rank <skin>"). Both are shaped
@@ -59,7 +56,6 @@ export const Route = createFileRoute('/battle/')({
   // ?skin=103001 arrives JSON-parsed as a number; a quoted one as a string,
   // so both spellings are accepted and normalised.
   validateSearch: (s: Record<string, unknown>): BattleSearch => ({
-    ...(typeof s.refit === 'string' ? { refit: s.refit } : {}),
     ...(typeof s.champion === 'string' && /^[a-z0-9]{1,32}$/i.test(s.champion)
       ? { champion: s.champion.toLowerCase() }
       : {}),
@@ -69,7 +65,6 @@ export const Route = createFileRoute('/battle/')({
       : {}),
   }),
   loaderDeps: ({ search }) => ({
-    refit: search.refit,
     champion: search.champion,
     skin: search.skin === undefined ? undefined : String(search.skin),
   }),
@@ -80,7 +75,6 @@ export const Route = createFileRoute('/battle/')({
       fetchQuickBattle({
         data: {
           restoreToken,
-          refit: deps.refit,
           champion: deps.champion,
           skin: deps.skin,
         },

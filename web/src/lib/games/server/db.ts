@@ -175,39 +175,69 @@ CREATE TABLE IF NOT EXISTS catalog_meta (
 );
 `
 
+// Additive migrations for databases created before these columns existed
+// (CREATE TABLE IF NOT EXISTS won't add columns to an existing table).
+const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; type: string }> = [
+  // Display name for leaderboards, captured from the verified Logto ID
+  // token at attach time (guests have none - boards are members-only).
+  { table: 'game_users', column: 'username', type: 'TEXT' },
+  // Community Dragon art columns, for catalogs created on the Data Dragon era.
+  { table: 'catalog_skins', column: 'tile_url', type: 'TEXT' },
+  { table: 'catalog_skins', column: 'loadscreen_url', type: 'TEXT' },
+  { table: 'catalog_skins', column: 'uncentered_splash_url', type: 'TEXT' },
+  // Per-skin last-battle timestamp, for time-based re-inflation of uncertainty
+  // (Glicko: confidence widens during inactivity). Nullable - a skin that has
+  // never fought is already at full uncertainty, so NULL needs no backfill.
+  { table: 'skin_ratings', column: 'last_battle_at', type: 'TEXT' },
+]
+
+// Wait up to 5 s for another connection's write lock (the image server opens
+// its own read handle, and a refit holds a long write) instead of failing the
+// request with SQLITE_BUSY at once.
+const BUSY_TIMEOUT_MS = 5000
+
+function addMissingColumns(d: DatabaseSync): void {
+  const columnsByTable = new Map<string, Set<string>>()
+  for (const { table, column, type } of ADDED_COLUMNS) {
+    let columns = columnsByTable.get(table)
+    if (!columns) {
+      const rows = d.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>
+      columns = new Set(rows.map((r) => r.name))
+      columnsByTable.set(table, columns)
+    }
+    if (columns.has(column)) continue
+    d.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`)
+    columns.add(column)
+  }
+}
+
+// Open, configure and migrate a connection. Any failure closes the handle and
+// rethrows - the caller never sees a half-initialised database.
+export function openGamesDb(path: string): DatabaseSync {
+  const candidate = new DatabaseSync(path)
+  try {
+    candidate.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`)
+    candidate.exec('PRAGMA journal_mode = WAL')
+    candidate.exec(SCHEMA)
+    addMissingColumns(candidate)
+    return candidate
+  } catch (err) {
+    try {
+      candidate.close()
+    } catch {
+      /* already closed */
+    }
+    throw err
+  }
+}
+
 let db: DatabaseSync | null = null
 
 export function getDb(): DatabaseSync {
   if (db) return db
   mkdirSync(DATA_DIR, { recursive: true })
-  db = new DatabaseSync(join(DATA_DIR, 'games.db'))
-  db.exec('PRAGMA journal_mode = WAL')
-  db.exec(SCHEMA)
-  // Additive migrations for databases created before these columns existed
-  // (CREATE TABLE IF NOT EXISTS won't add columns to an existing table).
-  // Display name for leaderboards, captured from the verified Logto ID
-  // token at attach time (guests have none - boards are members-only).
-  try {
-    db.exec('ALTER TABLE game_users ADD COLUMN username TEXT')
-  } catch {
-    // Column already exists.
-  }
-  // Community Dragon art columns, for catalogs created on the Data Dragon era.
-  for (const col of ['tile_url', 'loadscreen_url', 'uncentered_splash_url']) {
-    try {
-      db.exec(`ALTER TABLE catalog_skins ADD COLUMN ${col} TEXT`)
-    } catch {
-      // Column already exists.
-    }
-  }
-  // Per-skin last-battle timestamp, for time-based re-inflation of uncertainty
-  // (Glicko: confidence widens during inactivity). Nullable - a skin that has
-  // never fought is already at full uncertainty, so NULL needs no backfill.
-  try {
-    db.exec('ALTER TABLE skin_ratings ADD COLUMN last_battle_at TEXT')
-  } catch {
-    // Column already exists.
-  }
+  // Cached only after every step succeeded; a failed open retries next call.
+  db = openGamesDb(join(DATA_DIR, 'games.db'))
   return db
 }
 

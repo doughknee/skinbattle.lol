@@ -42,12 +42,10 @@ import {
   ratingEventCount,
   restorePersonalRating,
   reverseLiveUpdate,
-  runRefit,
   skinVoters,
   START_RATING,
   START_UNCERTAINTY,
   type PersonalBefore,
-  type RefitSummary,
 } from './ratings'
 
 const GAME = 'quick-battle'
@@ -630,26 +628,16 @@ function statsFor(
 // ─── public surface (called from server functions) ──────────────────────────
 
 // Read-only (no user minted, nothing stored): deal a current pair plus a
-// preload pair so the first pick has zero wait. `refitParam` is the manual
-// refit trigger - guarded by GAMES_ADMIN_SECRET when set (dev: open).
+// preload pair so the first pick has zero wait. The manual refit trigger
+// lives at POST /games-refit (routes/games-refit.ts), behind the admin secret.
 export async function quickBattleState(
   restoreToken?: string | null,
-  refitParam?: string,
   // `champion` scopes the deal to one wardrobe; `skin` pins that skin into the
   // first pair (the dossier's "Help rank <skin>"). Unresolvable → catalog-wide.
   scopeReq?: ScopeRequest | null,
 ): Promise<QuickBattleState> {
   const db = getDb()
   await ensureCatalog(db)
-
-  let refit: RefitSummary | undefined
-  if (refitParam) {
-    const secret = process.env.GAMES_ADMIN_SECRET
-    if (!secret || refitParam === secret) {
-      refit = runRefit(db)
-      console.log('quick-battle rating refit (manual):', refit)
-    }
-  }
 
   const known = peekUser(db, restoreToken)
   const skins = loadRatedSkins(db)
@@ -669,7 +657,6 @@ export async function quickBattleState(
     next,
     stats: statsFor(db, known?.user ?? null, scoped?.pool),
     guestToken: known?.token ?? '',
-    refit,
     scope: scoped?.info ?? null,
   }
 }

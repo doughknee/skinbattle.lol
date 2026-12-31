@@ -168,7 +168,45 @@ async function skinImageCache(request, next) {
 const POSTHOG_INGEST = process.env.POSTHOG_HOST || 'https://us.i.posthog.com'
 const POSTHOG_ASSETS = 'https://us-assets.i.posthog.com'
 
-async function posthogProxy(request, next) {
+// Only these request headers travel upstream. An allowlist, not a denylist:
+// the browser sends this origin's cookies (Logto session, sb_guest) and could
+// send an Authorization header on any same-origin request, and none of that
+// is PostHog's business.
+const INGEST_REQUEST_HEADERS = [
+  'content-type',
+  'content-encoding',
+  'accept',
+  'accept-encoding',
+  'user-agent',
+  'origin',
+  'referer',
+  'x-forwarded-for',
+  'x-real-ip',
+]
+
+/** @param {Headers} incoming */
+export function ingestRequestHeaders(incoming) {
+  const headers = new Headers()
+  for (const name of INGEST_REQUEST_HEADERS) {
+    const value = incoming.get(name)
+    if (value !== null) headers.set(name, value)
+  }
+  return headers
+}
+
+/** @param {Headers} upstream */
+export function ingestResponseHeaders(upstream) {
+  const headers = new Headers(upstream)
+  // undici auto-decompresses the body but leaves content-encoding/length set,
+  // which would make the browser try to gunzip already-plain bytes. Strip them.
+  headers.delete('content-encoding')
+  headers.delete('content-length')
+  // A cookie PostHog sets would land on THIS origin, next to the session.
+  headers.delete('set-cookie')
+  return headers
+}
+
+export async function posthogProxy(request, next) {
   const url = new URL(request.url)
   if (url.pathname !== '/ingest' && !url.pathname.startsWith('/ingest/')) {
     return next()
@@ -179,27 +217,22 @@ async function posthogProxy(request, next) {
   const target = useAssets ? POSTHOG_ASSETS : POSTHOG_INGEST
   const upstream = target + url.pathname.replace(/^\/ingest/, '') + url.search
 
-  // Drop hop-by-hop + host so fetch sets Host from the upstream URL (changeOrigin).
-  const headers = new Headers(request.headers)
-  headers.delete('host')
-  headers.delete('connection')
-
-  const init = { method: request.method, headers, redirect: 'manual' }
+  // No host: fetch sets Host from the upstream URL (changeOrigin).
+  const init = {
+    method: request.method,
+    headers: ingestRequestHeaders(request.headers),
+    redirect: 'manual',
+  }
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     init.body = request.body
     init.duplex = 'half'
   }
 
   const res = await fetch(upstream, init)
-  // undici auto-decompresses the body but leaves content-encoding/length set,
-  // which would make the browser try to gunzip already-plain bytes. Strip them.
-  const respHeaders = new Headers(res.headers)
-  respHeaders.delete('content-encoding')
-  respHeaders.delete('content-length')
   return new Response(res.body, {
     status: res.status,
     statusText: res.statusText,
-    headers: respHeaders,
+    headers: ingestResponseHeaders(res.headers),
   })
 }
 

@@ -51,6 +51,21 @@ function isSessionDead(err: unknown): boolean {
   return false
 }
 
+// Runs the guest-identity cleanup, then ALWAYS the sign-out - even when the
+// cleanup rejects. Only a sign-out failure reaches the caller.
+export function signOutAfterGuestClear(
+  clearGuest: () => Promise<void>,
+  signOut: () => Promise<void>,
+): Promise<void> {
+  let cleared: Promise<void>
+  try {
+    cleared = clearGuest()
+  } catch {
+    cleared = Promise.resolve()
+  }
+  return cleared.catch(() => {}).then(() => signOut())
+}
+
 export function useAuth() {
   const { isAuthenticated: sdkAuthenticated, isLoading } = useLogto()
   const expired = useSyncExternalStore(
@@ -167,9 +182,9 @@ export function useAuth() {
     })
     // Drop the games guest identity BEFORE the sign-out redirect unloads the
     // page - otherwise the next account on this browser inherits this
-    // device's games record (tier list, history, streaks).
-    clearGuestIdentity()
-      .then(() => client.signOut(postSignOutUri()))
+    // device's games record (tier list, history, streaks). Best effort: a
+    // failure there must never strand the user signed in.
+    signOutAfterGuestClear(clearGuestIdentity, () => client.signOut(postSignOutUri()))
       .catch((err) => {
         console.error('sign-out redirect failed:', err)
         toast("Couldn't reach the sign-out service. Please try again.", 'error')

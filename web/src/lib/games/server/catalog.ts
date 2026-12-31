@@ -95,30 +95,83 @@ function skinCount(db: DatabaseSync): number {
   return row.c
 }
 
+// Upstream fetch budget, per request. Riot's and CommunityDragon's CDNs answer
+// in well under a second; anything slower is an outage, not a slow day.
+const FETCH_TIMEOUT_MS = 5000
+// After a failed sync, wait this long before the next attempt so an outage
+// doesn't put three upstream fetches on every SSR hit. A stale catalog can
+// afford the full wait; an EMPTY one retries sooner - the site is unusable
+// until the first import lands.
+const RETRY_COOLDOWN_MS = 10 * 60_000
+const COLD_RETRY_COOLDOWN_MS = 30_000
+const FAILED_AT_KEY = 'catalog_sync_failed_at'
+// An import must carry at least this many skins, and when replacing an
+// existing catalog at least this share of its size. A truncated or half-empty
+// upstream payload then fails the sync and the stored rows stay intact.
+export const MIN_CATALOG_ROWS = 100
+export const MIN_CATALOG_RATIO = 0.85
+
+// One refresh per database at a time: concurrent requests share it.
+const inFlight = new WeakMap<DatabaseSync, Promise<string>>()
+
+function recentFailure(db: DatabaseSync, cooldownMs: number): boolean {
+  const failedAt = Date.parse(getMeta(db, FAILED_AT_KEY) ?? '')
+  return Number.isFinite(failedAt) && Date.now() - failedAt < cooldownMs
+}
+
 // Make sure the catalog exists and is reasonably fresh. Returns the Data
 // Dragon patch version the catalog was built from (the asset_version stamped
-// on every game event). Falls back to the stale catalog if Riot is
-// unreachable - a slightly old catalog beats a dead game.
+// on every game event).
+//
+// Stale-while-revalidate: once a catalog exists, a due re-check never blocks
+// the request - the stored version is returned at once and the sync runs in
+// the background (deduplicated, and skipped during the post-failure cooldown).
+// Only an empty catalog waits on Riot, since there is nothing to serve.
 export async function ensureCatalog(db: DatabaseSync): Promise<string> {
   const version = getMeta(db, 'dd_version')
   const syncedAt = getMeta(db, 'synced_at')
   const populated = skinCount(db) > 0
   const revCurrent = getMeta(db, 'catalog_rev') === CATALOG_REV
 
-  if (
-    populated &&
-    version &&
-    syncedAt &&
-    revCurrent &&
-    Date.now() - Date.parse(syncedAt) < SYNC_INTERVAL_MS
-  ) {
+  if (populated && version) {
+    const fresh =
+      revCurrent && syncedAt && Date.now() - Date.parse(syncedAt) < SYNC_INTERVAL_MS
+    if (!fresh && !inFlight.has(db) && !recentFailure(db, RETRY_COOLDOWN_MS)) {
+      refreshCatalog(db).catch((err) => {
+        console.warn(`catalog sync failed, serving stale ${version}:`, err)
+      })
+    }
     return version
   }
 
+  if (recentFailure(db, COLD_RETRY_COOLDOWN_MS)) {
+    // A refresh already underway still gets to finish for this caller.
+    const pending = inFlight.get(db)
+    if (pending) return pending
+    throw new Error('Could not load the skin catalog: upstream sync failed recently, retrying shortly.')
+  }
+  return refreshCatalog(db)
+}
+
+// Run (or join) the catalog sync for this database. Resolves to the synced
+// patch version; rejects - after stamping the failure cooldown - if Riot or
+// CommunityDragon is unreachable or returns something unusable.
+export function refreshCatalog(db: DatabaseSync): Promise<string> {
+  const pending = inFlight.get(db)
+  if (pending) return pending
+  const run = syncCatalog(db).finally(() => inFlight.delete(db))
+  inFlight.set(db, run)
+  return run
+}
+
+async function syncCatalog(db: DatabaseSync): Promise<string> {
   try {
+    const version = getMeta(db, 'dd_version')
+    const populated = skinCount(db) > 0
+    const revCurrent = getMeta(db, 'catalog_rev') === CATALOG_REV
     const versions = (await ddJson(`${DD}/api/versions.json`)) as string[]
-    const latest = versions[0]
-    if (!latest) throw new Error('empty versions list')
+    const latest = Array.isArray(versions) ? versions[0] : undefined
+    if (!latest || typeof latest !== 'string') throw new Error('empty versions list')
 
     // The skin list comes from Community Dragon, which updates on its own
     // clock: a patch's new skins can land there hours after Data Dragon's
@@ -128,13 +181,16 @@ export async function ensureCatalog(db: DatabaseSync): Promise<string> {
     // behind on two skins while the Go API, synced later, had them. So the
     // fetch happens every check and the import is keyed on the CONTENT: the
     // set of importable ids, fingerprinted.
-    const champData = (await ddJson(
-      `${DD}/cdn/${latest}/data/en_US/champion.json`,
-    )) as { data: Record<string, DDragonChampion> }
-    const skins = (await ddJson(`${CDRAGON}/v1/skins.json`)) as Record<
-      string,
-      CDragonSkin
-    >
+    const [champData, skins] = await Promise.all([
+      ddJson(`${DD}/cdn/${latest}/data/en_US/champion.json`) as Promise<{
+        data: Record<string, DDragonChampion>
+      }>,
+      ddJson(`${CDRAGON}/v1/skins.json`) as Promise<Record<string, CDragonSkin>>,
+    ])
+    if (!champData || typeof champData.data !== 'object' || champData.data === null) {
+      throw new Error('malformed champion.json')
+    }
+    if (!skins || typeof skins !== 'object') throw new Error('malformed skins.json')
     const fingerprint = catalogFingerprint(champData.data, skins)
     if (
       latest !== version ||
@@ -148,11 +204,13 @@ export async function ensureCatalog(db: DatabaseSync): Promise<string> {
       setMeta(db, 'catalog_fingerprint', fingerprint)
     }
     setMeta(db, 'synced_at', new Date().toISOString())
+    db.prepare('DELETE FROM catalog_meta WHERE k = ?').run(FAILED_AT_KEY)
     return latest
   } catch (err) {
-    if (populated && version) {
-      console.warn(`catalog sync failed, serving stale ${version}:`, err)
-      return version
+    try {
+      setMeta(db, FAILED_AT_KEY, new Date().toISOString())
+    } catch {
+      /* database gone (shutdown/test teardown) - nothing to stamp */
     }
     throw new Error(
       `Could not load the skin catalog: ${err instanceof Error ? err.message : err}`,
@@ -160,8 +218,11 @@ export async function ensureCatalog(db: DatabaseSync): Promise<string> {
   }
 }
 
-async function ddJson(url: string): Promise<unknown> {
-  const res = await fetch(url)
+async function ddJson(url: string, signal?: AbortSignal): Promise<unknown> {
+  const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS)
+  const res = await fetch(url, {
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+  })
   if (!res.ok) throw new Error(`${url} → ${res.status}`)
   return res.json()
 }
@@ -200,6 +261,38 @@ function replaceCatalog(
 ): void {
   const byKey = championsByKey(champions)
 
+  // Build every row first: the size check must pass BEFORE the delete.
+  const rows: Array<[string, string, string, number, string, string, string, string, string]> = []
+  for (const skin of Object.values(skins)) {
+    if (!skin || typeof skin.id !== 'number' || typeof skin.name !== 'string') continue
+    // skin.id = championKey * 1000 + num. Base skins (num 0) are kept in
+    // the catalog but excluded from guess pools by allCatalogSkins.
+    const champ = byKey.get(Math.floor(skin.id / 1000))
+    if (!champ) continue // a champion Data Dragon doesn't list this patch
+    const splash = cdragonAsset(skin.splashPath)
+    rows.push([
+      String(skin.id),
+      champ.id,
+      champ.name,
+      skin.id % 1000,
+      skin.name,
+      splash,
+      cdragonAsset(skin.tilePath) || splash,
+      cdragonAsset(skin.loadScreenPath) || splash,
+      cdragonAsset(skin.uncenteredSplashPath) || splash,
+    ])
+  }
+  const existingCount = skinCount(db)
+  const floor = Math.max(
+    MIN_CATALOG_ROWS,
+    existingCount > 0 ? Math.floor(existingCount * MIN_CATALOG_RATIO) : 0,
+  )
+  if (rows.length < floor) {
+    throw new Error(
+      `catalog import refused: ${rows.length} skins matched, need at least ${floor} (have ${existingCount})`,
+    )
+  }
+
   const insert = db.prepare(
     `INSERT OR REPLACE INTO catalog_skins
        (id, champion_id, champion_name, num, name,
@@ -209,24 +302,7 @@ function replaceCatalog(
   db.exec('BEGIN')
   try {
     db.exec('DELETE FROM catalog_skins')
-    for (const skin of Object.values(skins)) {
-      // skin.id = championKey * 1000 + num. Base skins (num 0) are kept in
-      // the catalog but excluded from guess pools by allCatalogSkins.
-      const champ = byKey.get(Math.floor(skin.id / 1000))
-      if (!champ) continue // a champion Data Dragon doesn't list this patch
-      const splash = cdragonAsset(skin.splashPath)
-      insert.run(
-        String(skin.id),
-        champ.id,
-        champ.name,
-        skin.id % 1000,
-        skin.name,
-        splash,
-        cdragonAsset(skin.tilePath) || splash,
-        cdragonAsset(skin.loadScreenPath) || splash,
-        cdragonAsset(skin.uncenteredSplashPath) || splash,
-      )
-    }
+    for (const row of rows) insert.run(...row)
     db.exec('COMMIT')
     bumpCatalogVersion(db)
   } catch (err) {

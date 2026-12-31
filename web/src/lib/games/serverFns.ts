@@ -46,22 +46,272 @@ interface GuestInput {
   restoreToken?: string | null
 }
 
+// ─── runtime input validation ────────────────────────────────────────────────
+//
+// A server function's payload is whatever JSON a caller POSTs, whatever the
+// TypeScript signature says. Each validator below checks the shape at runtime
+// and returns a fresh object holding only the known fields, so a malformed
+// body fails here with a clear message instead of a TypeError deep in a
+// handler. Zero dependencies on purpose: these run on every game request.
+
+export class InputValidationError extends Error {
+  constructor(message: string) {
+    super(`Invalid request: ${message}`)
+    this.name = 'InputValidationError'
+  }
+}
+
+type Obj = Record<string, unknown>
+
+function fail(message: string): never {
+  throw new InputValidationError(message)
+}
+
+export function plainObject(d: unknown, label = 'payload'): Obj {
+  if (d === undefined) return {}
+  if (d === null || typeof d !== 'object' || Array.isArray(d)) {
+    fail(`${label} must be an object`)
+  }
+  const proto = Object.getPrototypeOf(d)
+  if (proto !== Object.prototype && proto !== null) fail(`${label} must be a plain object`)
+  return d as Obj
+}
+
+function str(o: Obj, key: string, max: number): string {
+  const v = o[key]
+  if (typeof v !== 'string') fail(`${key} must be a string`)
+  if (v.length === 0) fail(`${key} must not be empty`)
+  if (v.length > max) fail(`${key} is too long`)
+  return v
+}
+
+function optStr(o: Obj, key: string, max: number): string | undefined {
+  if (o[key] === undefined || o[key] === null) return undefined
+  return str(o, key, max)
+}
+
+function optInt(o: Obj, key: string, min: number, max: number): number | undefined {
+  const v = o[key]
+  if (v === undefined || v === null) return undefined
+  if (typeof v !== 'number' || !Number.isInteger(v)) fail(`${key} must be an integer`)
+  if (v < min || v > max) fail(`${key} is out of range`)
+  return v
+}
+
+function optBool(o: Obj, key: string): boolean | undefined {
+  const v = o[key]
+  if (v === undefined || v === null) return undefined
+  if (typeof v !== 'boolean') fail(`${key} must be a boolean`)
+  return v
+}
+
+function optEnum<T extends string>(o: Obj, key: string, allowed: readonly T[]): T | undefined {
+  const v = o[key]
+  if (v === undefined || v === null) return undefined
+  if (typeof v !== 'string' || !(allowed as readonly string[]).includes(v)) {
+    fail(`${key} must be one of ${allowed.join(', ')}`)
+  }
+  return v as T
+}
+
+function strArray(v: unknown, key: string, maxItems: number, maxLen: number): string[] {
+  if (!Array.isArray(v)) fail(`${key} must be an array`)
+  if (v.length > maxItems) fail(`${key} has too many items`)
+  for (const item of v) {
+    if (typeof item !== 'string' || item.length === 0 || item.length > maxLen) {
+      fail(`${key} must hold non-empty strings`)
+    }
+  }
+  return v as string[]
+}
+
+function optStrArray(o: Obj, key: string, maxItems: number, maxLen: number): string[] | undefined {
+  const v = o[key]
+  if (v === undefined || v === null) return undefined
+  return strArray(v, key, maxItems, maxLen)
+}
+
+// Bounds. Generous next to real traffic (a guest token is 32 hex chars, the
+// battle client sends at most 16 recent ids, a Tier Drop board holds <= 30
+// skins), tight enough that nobody streams megabytes into a handler.
+const TOKEN_MAX = 128
+const SIGNED_TOKEN_MAX = 4096
+const ID_MAX = 64
+const SLUG_MAX = 200
+const RECENT_MAX = 64
+const TIER_ITEMS_MAX = 64
+const OFFSET_MAX = 1_000_000
+const TIER_NAMES: readonly TierName[] = ['S', 'A', 'B', 'C', 'D']
+const BATTLE_MODES: readonly BattleMode[] = ['shuffle', 'champion']
+const SHARE_MODES: readonly ShareMode[] = ['reveal', 'hide', 'board']
+
+export function parseGuestInput(d: unknown): GuestInput {
+  const o = plainObject(d)
+  const v = o.restoreToken
+  if (v === undefined) return {}
+  if (v === null) return { restoreToken: null }
+  return { restoreToken: str(o, 'restoreToken', TOKEN_MAX) }
+}
+
+function parseTiers(v: unknown, key: string): Partial<Record<TierName, string[]>> {
+  const o = plainObject(v, key)
+  const out: Partial<Record<TierName, string[]>> = {}
+  for (const k of Object.keys(o)) {
+    if (!(TIER_NAMES as readonly string[]).includes(k)) fail(`${key} has an unknown tier`)
+    if (o[k] === undefined) continue
+    out[k as TierName] = strArray(o[k], `${key}.${k}`, TIER_ITEMS_MAX, ID_MAX)
+  }
+  return out
+}
+
+export function parseSkinGuess(d: unknown): GuestInput & { skinId: string } {
+  const o = plainObject(d)
+  return { ...parseGuestInput(o), skinId: str(o, 'skinId', ID_MAX) }
+}
+
+export function parsePriceGuess(d: unknown): GuestInput & { tier: number } {
+  const o = plainObject(d)
+  const tier = optInt(o, 'tier', 0, 1_000_000)
+  if (tier === undefined) fail('tier is required')
+  return { ...parseGuestInput(o), tier }
+}
+
+export function parseRankingsInput(d: unknown): {
+  slice: string
+  offset?: number
+  includeH2h?: boolean
+  limit?: number
+} {
+  const o = plainObject(d)
+  return {
+    slice: str(o, 'slice', SLUG_MAX),
+    offset: optInt(o, 'offset', 0, OFFSET_MAX),
+    includeH2h: optBool(o, 'includeH2h'),
+    limit: optInt(o, 'limit', 1, 1000),
+  }
+}
+
+export function parseSlugInput(d: unknown): { slug: string } {
+  return { slug: str(plainObject(d), 'slug', SLUG_MAX) }
+}
+
+export function parseIdInput(d: unknown): { id: string } {
+  return { id: str(plainObject(d), 'id', SLUG_MAX) }
+}
+
+export function parsePersonalTakeInput(
+  d: unknown,
+): GuestInput & { skinId: string; championId: string } {
+  const o = plainObject(d)
+  return {
+    ...parseGuestInput(o),
+    skinId: str(o, 'skinId', ID_MAX),
+    championId: str(o, 'championId', ID_MAX),
+  }
+}
+
+export function parseQuickBattleInput(
+  d: unknown,
+): GuestInput & { champion?: string; skin?: string } {
+  const o = plainObject(d)
+  return {
+    ...parseGuestInput(o),
+    champion: optStr(o, 'champion', ID_MAX),
+    skin: optStr(o, 'skin', ID_MAX),
+  }
+}
+
+export function parseBattleVoteInput(d: unknown): GuestInput & {
+  pairToken: string
+  winnerId: string
+  recent?: string[]
+  mode?: BattleMode
+  champion?: string
+} {
+  const o = plainObject(d)
+  return {
+    ...parseGuestInput(o),
+    pairToken: str(o, 'pairToken', SIGNED_TOKEN_MAX),
+    winnerId: str(o, 'winnerId', ID_MAX),
+    recent: optStrArray(o, 'recent', RECENT_MAX, ID_MAX),
+    mode: optEnum(o, 'mode', BATTLE_MODES),
+    champion: optStr(o, 'champion', ID_MAX),
+  }
+}
+
+export function parseTierListInput(d: unknown): GuestInput & { boardId?: string } {
+  const o = plainObject(d)
+  return { ...parseGuestInput(o), boardId: optStr(o, 'boardId', SLUG_MAX) }
+}
+
+export function parseTierFeedInput(d: unknown): {
+  offset?: number
+  axis?: string
+  boardId?: string
+} {
+  const o = plainObject(d)
+  return {
+    offset: optInt(o, 'offset', 0, OFFSET_MAX),
+    axis: optStr(o, 'axis', ID_MAX),
+    boardId: optStr(o, 'boardId', SLUG_MAX),
+  }
+}
+
+export function parseTierSubmitInput(d: unknown): GuestInput & {
+  boardToken: string
+  tiers: Partial<Record<TierName, string[]>>
+  recent?: string[]
+} {
+  const o = plainObject(d)
+  if (o.tiers === undefined || o.tiers === null) fail('tiers is required')
+  return {
+    ...parseGuestInput(o),
+    boardToken: str(o, 'boardToken', SIGNED_TOKEN_MAX),
+    tiers: parseTiers(o.tiers, 'tiers'),
+    recent: optStrArray(o, 'recent', RECENT_MAX, SLUG_MAX),
+  }
+}
+
+export function parseTierShareInput(d: unknown): {
+  boardId: string
+  tiers?: Partial<Record<TierName, string[]>> | null
+  name?: string
+  mode: ShareMode
+} {
+  const o = plainObject(d)
+  const mode = optEnum(o, 'mode', SHARE_MODES)
+  if (mode === undefined) fail('mode is required')
+  const tiers =
+    o.tiers === undefined ? undefined : o.tiers === null ? null : parseTiers(o.tiers, 'tiers')
+  return {
+    boardId: str(o, 'boardId', SLUG_MAX),
+    ...(tiers !== undefined ? { tiers } : {}),
+    name: optStr(o, 'name', 200),
+    mode,
+  }
+}
+
+export function parseSharedTierListInput(d: unknown): GuestInput & { id: string } {
+  const o = plainObject(d)
+  return { ...parseGuestInput(o), id: str(o, 'id', ID_MAX) }
+}
+
 export const fetchDailyHub = createServerFn({ method: 'POST' })
-  .inputValidator((d: GuestInput) => d)
+  .inputValidator((d: GuestInput) => parseGuestInput(d))
   .handler(async ({ data }): Promise<DailyHubState> => {
     const { dailyHub } = await import('./server/splashdle')
     return dailyHub(data.restoreToken)
   })
 
 export const fetchSplashdleState = createServerFn({ method: 'POST' })
-  .inputValidator((d: GuestInput) => d)
+  .inputValidator((d: GuestInput) => parseGuestInput(d))
   .handler(async ({ data }): Promise<SplashdleState> => {
     const { splashdleState } = await import('./server/splashdle')
     return splashdleState(data.restoreToken)
   })
 
 export const submitSplashdleGuess = createServerFn({ method: 'POST' })
-  .inputValidator((d: GuestInput & { skinId: string }) => d)
+  .inputValidator((d: GuestInput & { skinId: string }) => parseSkinGuess(d))
   .handler(async ({ data }): Promise<SplashdleState> => {
     const { submitSplashdleGuess: submit } = await import('./server/splashdle')
     return submit(data.skinId, data.restoreToken)
@@ -77,28 +327,28 @@ export const fetchSplashdleOptions = createServerFn({ method: 'GET' }).handler(
 )
 
 export const fetchChromaVision = createServerFn({ method: 'POST' })
-  .inputValidator((d: GuestInput) => d)
+  .inputValidator((d: GuestInput) => parseGuestInput(d))
   .handler(async ({ data }): Promise<ChromaVisionState> => {
     const { chromaVisionState } = await import('./server/chromavision')
     return chromaVisionState(data.restoreToken)
   })
 
 export const submitChromaGuess = createServerFn({ method: 'POST' })
-  .inputValidator((d: GuestInput & { skinId: string }) => d)
+  .inputValidator((d: GuestInput & { skinId: string }) => parseSkinGuess(d))
   .handler(async ({ data }): Promise<ChromaVisionState> => {
     const { submitChromaGuess: submit } = await import('./server/chromavision')
     return submit(data.skinId, data.restoreToken)
   })
 
 export const fetchPriceCheck = createServerFn({ method: 'POST' })
-  .inputValidator((d: GuestInput) => d)
+  .inputValidator((d: GuestInput) => parseGuestInput(d))
   .handler(async ({ data }): Promise<PriceCheckState> => {
     const { priceCheckState } = await import('./server/pricecheck')
     return priceCheckState(data.restoreToken)
   })
 
 export const submitPriceGuess = createServerFn({ method: 'POST' })
-  .inputValidator((d: GuestInput & { tier: number }) => d)
+  .inputValidator((d: GuestInput & { tier: number }) => parsePriceGuess(d))
   .handler(async ({ data }): Promise<PriceCheckState> => {
     const { submitPriceGuess: submit } = await import('./server/pricecheck')
     return submit(data.tier, data.restoreToken)
@@ -117,7 +367,8 @@ export const fetchLeaderboards = createServerFn({ method: 'GET' }).handler(
 // `offset` pages through slices deeper than one page of rows.
 export const fetchRankings = createServerFn({ method: 'POST' })
   .inputValidator(
-    (d: { slice: string; offset?: number; includeH2h?: boolean; limit?: number }) => d,
+    (d: { slice: string; offset?: number; includeH2h?: boolean; limit?: number }) =>
+      parseRankingsInput(d),
   )
   .handler(async ({ data }): Promise<RankingsState | null> => {
     const { rankingsState } = await import('./server/rankings')
@@ -138,7 +389,7 @@ export const fetchRankingsIndex = createServerFn({ method: 'GET' }).handler(
 // the viewer in the HTML, so /skins/$slug can be edge-cached like the
 // champion pages. Returns null for unknown slugs/ids; the route 404s.
 export const fetchSkinPage = createServerFn({ method: 'GET' })
-  .inputValidator((d: { slug: string }) => d)
+  .inputValidator((d: { slug: string }) => parseSlugInput(d))
   .handler(async ({ data }): Promise<SkinPageState | null> => {
     const { skinPageState } = await import('./server/skinpage')
     return skinPageState(data.slug)
@@ -148,7 +399,9 @@ export const fetchSkinPage = createServerFn({ method: 'GET' })
 // Read-only (peekUser - never mints a guest); null when nobody is known or
 // the viewer has never battled the skin.
 export const fetchSkinPersonalTake = createServerFn({ method: 'POST' })
-  .inputValidator((d: GuestInput & { skinId: string; championId: string }) => d)
+  .inputValidator((d: GuestInput & { skinId: string; championId: string }) =>
+    parsePersonalTakeInput(d),
+  )
   .handler(async ({ data }): Promise<SkinPersonalTake | null> => {
     const { skinPersonalTake } = await import('./server/skinpage')
     return skinPersonalTake(data.skinId, data.restoreToken)
@@ -191,19 +444,19 @@ export const fetchMethodology = createServerFn({ method: 'GET' }).handler(
   },
 )
 
-// Quick Battle state: the current pair plus a preloaded next pair. `refit`
-// manually triggers the Bradley-Terry refit (guarded by GAMES_ADMIN_SECRET
-// when set) - reachable via /battle?refit=… for cron/curl. `champion` scopes
+// Quick Battle state: the current pair plus a preloaded next pair. (The
+// manual Bradley-Terry refit is POST /games-refit, behind GAMES_ADMIN_SECRET.)
+// `champion` scopes
 // the deal to one wardrobe (/battle?champion=<id>, the "help settle" loop)
 // and `skin` pins that skin into the first pair; an unresolvable scope deals
 // from the whole catalog and comes back as `scope: null`.
 export const fetchQuickBattle = createServerFn({ method: 'POST' })
-  .inputValidator(
-    (d: GuestInput & { refit?: string; champion?: string; skin?: string }) => d,
+  .inputValidator((d: GuestInput & { champion?: string; skin?: string }) =>
+    parseQuickBattleInput(d),
   )
   .handler(async ({ data }): Promise<QuickBattleState> => {
     const { quickBattleState } = await import('./server/quickbattle')
-    return quickBattleState(data.restoreToken, data.refit, {
+    return quickBattleState(data.restoreToken, {
       champion: data.champion,
       skin: data.skin,
     })
@@ -221,7 +474,7 @@ export const fetchSettleHub = createServerFn({ method: 'GET' }).handler(
 // The Mirror is strictly a read surface: viewing it never mints a user and
 // never writes a row.
 export const fetchMirror = createServerFn({ method: 'POST' })
-  .inputValidator((d: GuestInput) => d)
+  .inputValidator((d: GuestInput) => parseGuestInput(d))
   .handler(async ({ data }): Promise<MirrorState> => {
     const { mirrorState } = await import('./server/mirror')
     return mirrorState(data.restoreToken)
@@ -240,7 +493,7 @@ export const submitBattleVote = createServerFn({ method: 'POST' })
         // Scopes the NEXT pair to one wardrobe (the "help settle" loop).
         champion?: string
       },
-    ) => d,
+    ) => parseBattleVoteInput(d),
   )
   .handler(async ({ data }): Promise<BattleVoteResult> => {
     const { submitBattleVote: submit } = await import('./server/quickbattle')
@@ -257,7 +510,7 @@ export const submitBattleVote = createServerFn({ method: 'POST' })
 // Undo the player's most recent pick: reverses the rating updates and returns
 // the exact matchup to decide again. Null when there's nothing to take back.
 export const submitBattleUndo = createServerFn({ method: 'POST' })
-  .inputValidator((d: GuestInput) => d)
+  .inputValidator((d: GuestInput) => parseGuestInput(d))
   .handler(async ({ data }): Promise<BattleUndoResult | null> => {
     const { undoLastVote } = await import('./server/quickbattle')
     return undoLastVote(data.restoreToken)
@@ -266,7 +519,7 @@ export const submitBattleUndo = createServerFn({ method: 'POST' })
 // Tier List: serve the daily (or a coverage-picked) board to rank — or, when
 // boardId is given, the exact scope the player picked in "make your own".
 export const fetchTierList = createServerFn({ method: 'POST' })
-  .inputValidator((d: GuestInput & { boardId?: string }) => d)
+  .inputValidator((d: GuestInput & { boardId?: string }) => parseTierListInput(d))
   .handler(async ({ data }): Promise<TierListState> => {
     const { tierListState } = await import('./server/tierlist')
     return tierListState(data.restoreToken, data.boardId)
@@ -284,7 +537,9 @@ export const fetchTierScopes = createServerFn({ method: 'GET' }).handler(
 // The community tier-list browser: recent submissions, newest first, paged.
 // Anonymous derived data.
 export const fetchTierFeed = createServerFn({ method: 'POST' })
-  .inputValidator((d: { offset?: number; axis?: string; boardId?: string }) => d)
+  .inputValidator((d: { offset?: number; axis?: string; boardId?: string }) =>
+    parseTierFeedInput(d),
+  )
   .handler(async ({ data }): Promise<TierFeedState> => {
     const { tierListFeed } = await import('./server/tierlist')
     return tierListFeed(data.offset ?? 0, data.axis, data.boardId)
@@ -300,7 +555,7 @@ export const submitTierList = createServerFn({ method: 'POST' })
         tiers: Partial<Record<TierName, string[]>>
         recent?: string[]
       },
-    ) => d,
+    ) => parseTierSubmitInput(d),
   )
   .handler(async ({ data }): Promise<TierListResult> => {
     const { submitTierList: submit } = await import('./server/tierlist')
@@ -316,7 +571,7 @@ export const createTierShare = createServerFn({ method: 'POST' })
       tiers?: Partial<Record<TierName, string[]>> | null
       name?: string
       mode: ShareMode
-    }) => d,
+    }) => parseTierShareInput(d),
   )
   .handler(async ({ data }): Promise<{ id: string }> => {
     const { createTierShare: create } = await import('./server/tierlist')
@@ -326,7 +581,7 @@ export const createTierShare = createServerFn({ method: 'POST' })
 // Resolve a shared tier-list link (?s=<id>) for the recipient: the board to
 // (re)rank, the reveal mode, and the sharer's ranking when it's shared.
 export const fetchSharedTierList = createServerFn({ method: 'POST' })
-  .inputValidator((d: GuestInput & { id: string }) => d)
+  .inputValidator((d: GuestInput & { id: string }) => parseSharedTierListInput(d))
   .handler(async ({ data }): Promise<SharedTierListState> => {
     const { sharedTierListState } = await import('./server/tierlist')
     return sharedTierListState(data.id, data.restoreToken)
@@ -357,7 +612,7 @@ export const fetchSkinsCatalog = createServerFn({ method: 'GET' }).handler(
 )
 
 export const fetchChampionWardrobe = createServerFn({ method: 'POST' })
-  .inputValidator((d: { id: string }) => d)
+  .inputValidator((d: { id: string }) => parseIdInput(d))
   .handler(async ({ data }): Promise<ChampionWardrobeState | null> => {
     const { championWardrobe } = await import('./server/catalog')
     return championWardrobe(data.id)

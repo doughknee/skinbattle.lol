@@ -4,22 +4,39 @@ import { createFileRoute } from '@tanstack/react-router'
 // (proved by their API access token) to this device's games record -
 // attachment, not migration (see lib/games/server/attach.ts). A rejected
 // token writes nothing and returns 401.
+//
+// Same-origin JSON only: a cross-site page could otherwise POST its OWN
+// account's token here and bind the victim's guest record to the attacker
+// (login CSRF). A form post can't send application/json, and the origin
+// check stops a fetch.
 export const Route = createFileRoute('/games-attach')({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const { isJsonContentType, sameOriginViolation } = await import(
+          '~/lib/games/server/requestGuards'
+        )
+        const refused = sameOriginViolation(request)
+        if (refused) return refused
+        if (!isJsonContentType(request)) {
+          return Response.json({ error: 'Expected application/json.' }, { status: 415 })
+        }
         const { verifyLogtoToken, verifyLogtoIdToken, attachSub } = await import(
           '~/lib/games/server/attach'
         )
-        let body: {
-          accessToken?: string
-          idToken?: string
-          restoreToken?: string | null
-        }
+        let parsed: unknown
         try {
-          body = await request.json()
+          parsed = await request.json()
         } catch {
           return Response.json({ error: 'Malformed request.' }, { status: 400 })
+        }
+        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          return Response.json({ error: 'Malformed request.' }, { status: 400 })
+        }
+        const body = parsed as {
+          accessToken?: unknown
+          idToken?: unknown
+          restoreToken?: unknown
         }
         if (!body.accessToken || typeof body.accessToken !== 'string') {
           return Response.json({ error: 'Missing access token.' }, { status: 400 })
