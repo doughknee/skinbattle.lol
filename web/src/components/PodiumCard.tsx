@@ -33,6 +33,7 @@ type PodiumProps = {
   confidence: AnswerConfidence
   ctaLabel: string
   champion?: string
+  battleSearch?: { champion?: string; skin?: number }
   onVote: () => void
   emptySplash?: string | null
 }
@@ -42,13 +43,14 @@ export function VisualPodium({
   confidence,
   ctaLabel,
   champion,
+  battleSearch = champion ? { champion: champion.toLowerCase() } : {},
   onVote,
   emptySplash,
 }: PodiumProps) {
   const vote = (
     <Link
       to="/battle"
-      search={champion ? { champion: champion.toLowerCase() } : {}}
+      search={battleSearch}
       onClick={onVote}
       className={`${btnPrimarySm} relative z-20 mt-3 max-w-full py-2 text-center leading-tight max-lg:px-3! max-lg:text-xs! lg:mt-4 lg:min-h-12 lg:px-6`}
     >

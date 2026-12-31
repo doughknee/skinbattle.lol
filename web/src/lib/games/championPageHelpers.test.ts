@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { filterWardrobe, skinFactLine, sortWardrobe, wardrobeTraits } from './championPageHelpers'
+import {
+  championBattleCta,
+  championTitle,
+  filterWardrobe,
+  skinFactLine,
+  sortWardrobe,
+  wardrobeTraits,
+} from './championPageHelpers'
 import type { ChampionWardrobeSkin } from './types'
 
 const unknown: ChampionWardrobeSkin = {
@@ -15,6 +22,30 @@ const guardian = {
   ...unknown, id: '3', num: 3, name: 'Star Guardian Ahri', cost: 1820, release: '2017-09-06',
 }
 const skins = [unknown, coven, guardian]
+
+it('capitalizes only the first letter of a champion title', () => {
+  expect(championTitle('the Rogue Assassin')).toBe('The Rogue Assassin')
+  expect(championTitle('The Ashen Exorcist')).toBe('The Ashen Exorcist')
+  expect(championTitle('')).toBe('')
+})
+
+describe('champion battle action', () => {
+  it('requests the only skin by numeric id without a champion filter', () => {
+    expect(championBattleCta([coven], 'empty', 'Ahri')).toStrictEqual({
+      label: 'Battle Coven Ahri',
+      search: { skin: 2 },
+    })
+  })
+
+  it('uses the shared ranking label and default champion scope for larger pools', () => {
+    expect(championBattleCta([coven, guardian], 'provisional', 'Ahri')).toStrictEqual({
+      label: 'Vote on Ahri skins',
+      search: undefined,
+    })
+    expect(championBattleCta(skins, 'settled', 'Ahri').label).toBe('Battle Ahri skins')
+    expect(championBattleCta([], 'empty', 'Ahri').search).toBeUndefined()
+  })
+})
 
 describe('wardrobe filters', () => {
   it('offers only relevant traits and combines them with name or skin line searches', () => {

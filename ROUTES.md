@@ -171,3 +171,13 @@ Everything else was restored to the plan rather than the plan rewritten to
 match the code. One thing is new: the `/rankings/all` nav entry is now labelled
 **"Full ranking"**, because the catalog door took the name "All Skins" and two
 identical labels in one footer send people to the wrong lens.
+
+### 2026-12-31 · Champion rankings and wardrobe
+
+`/champions/$id` is the canonical hub for a champion's community ranking and
+wardrobe. Players can now **Rank in Tier Drop** beside **Share ranking**
+without opening a separate tab. On `/skins/$slug`, `<Champ> skins, ranked`
+now goes to `/champions/$id` instead of `/rankings/champion-$slug`. The Mirror
+on `/profile` and champion results on `/battle/tier-drop` link directly to the
+same hub so players can compare their picks with the community. The existing
+`/rankings/champion-$slug` page links back through **wardrobe & facts**.

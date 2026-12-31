@@ -10,6 +10,8 @@ import {
   VisualLeaderboardRows,
   VisualPodium,
 } from '~/components/PodiumCard'
+import { catalogSort } from '~/components/CatalogTabs'
+import Dropdown from '~/components/Dropdown'
 import EmptyState from '~/components/EmptyState'
 import PersonalTakeCard from '~/components/games/PersonalTakeCard'
 import ErrorState from '~/components/ErrorState'
@@ -23,6 +25,8 @@ import { championDisplayName } from '~/lib/skinName'
 import { guestRestoreToken } from '~/lib/games/client'
 import { fetchPersonalTake, type PersonalTakeState } from '~/lib/games/takeCardFn'
 import {
+  championBattleCta,
+  championTitle,
   filterWardrobe,
   skinFactLine,
   sortWardrobe,
@@ -37,7 +41,6 @@ import { answerBlock, type AnswerVoters } from '~/lib/games/answer'
 import {
   rankingStateOf,
   readSessionBattles,
-  settleCta,
   unfurlAsk,
 } from '~/lib/games/settle'
 import {
@@ -224,6 +227,7 @@ function ChampionPage() {
   const posthog = usePostHog()
   const slug = champion.id.toLowerCase()
   const rankingState = rankingStateOf(answer.confidence)
+  const battle = championBattleCta(wardrobe, rankingState, name)
 
   // The loop's landing event: which ranking, in what state, and whether this
   // visit has already battled (so "ranking viewed after a battle" is a filter,
@@ -300,16 +304,23 @@ function ChampionPage() {
           Best {name} Skins
         </RankingHeading>
         <p className="mt-1 mb-4 flex min-h-11 flex-wrap items-center justify-center gap-x-2 text-center text-sm text-(--ab-dim)">
-          {champion.title && <span>{champion.title} ·</span>}
+          {champion.title && (
+            <>
+              <span>{championTitle(champion.title)}</span>
+              <span aria-hidden>·</span>
+            </>
+          )}
           <span>{wardrobe.length} {wardrobe.length === 1 ? 'skin' : 'skins'}</span>
           {drought && (
-            <Link
-              to="/rankings/drought"
-              className="inline-flex min-h-11 items-center gap-2 font-semibold text-(--ab-gold) transition-colors hover:text-white"
-            >
-              <span aria-hidden className="text-(--ab-dim)">·</span>
-              Last skin {drought.days.toLocaleString('en-US')}d ago
-            </Link>
+            <>
+              <span aria-hidden>·</span>
+              <Link
+                to="/rankings/drought"
+                className="inline-flex min-h-11 items-center font-semibold text-(--ab-gold) transition-colors hover:text-white"
+              >
+                Last skin {drought.days.toLocaleString('en-US')}d ago
+              </Link>
+            </>
           )}
         </p>
       </header>
@@ -318,7 +329,8 @@ function ChampionPage() {
         rows={rows}
         confidence={answer.confidence}
         champion={slug}
-        ctaLabel={settleCta(rankingState, name).label}
+        battleSearch={battle.search}
+        ctaLabel={battle.label}
         onVote={() => ctaClick('battle')}
         emptySplash={splash}
       />
@@ -385,7 +397,29 @@ function ChampionTake({ slug, name }: { slug: string; name: string }) {
     return () => controller.abort()
   }, [slug])
 
-  if (!take || take.picksInScope <= 0 || !take.yourTop3.length) return null
+  if (!take || take.picksInScope <= 0) return null
+  const unlockAt = take.poolSize <= 2 ? 1 : 5
+  if (take.picksInScope < unlockAt) {
+    return (
+      <div className={`${panelCard} flex flex-wrap items-center gap-3 px-4 py-3`}>
+        <div className="flex flex-1 flex-col gap-2 text-sm font-semibold text-(--ab-dim) sm:flex-row sm:items-center sm:gap-3" aria-live="polite">
+          <span className="ab-taste-meter w-24 shrink-0" aria-hidden>
+            {Array.from({ length: unlockAt }, (_, i) => (
+              <i key={i} data-filled={i < take.picksInScope} />
+            ))}
+          </span>
+          <span>
+            <b className="text-(--ab-gold) tabular-nums">{take.picksInScope} / {unlockAt}</b>{' '}
+            picks to unlock your {name} Top 3
+          </span>
+        </div>
+        <Link to="/battle" search={{ champion: slug }} className={btnSecondarySm}>
+          Keep voting
+        </Link>
+      </div>
+    )
+  }
+  if (!take.yourTop3.length) return null
   const size = take.yourTop3.length
   return (
     <div className="space-y-2">
@@ -414,6 +448,7 @@ function ChampionTake({ slug, name }: { slug: string; name: string }) {
 }
 
 const views = ['Ranked', 'Wardrobe'] as const
+const sortOptions = wardrobeSorts.map((label) => ({ label, value: label }))
 const chipClass = `${btnChip} px-2.5! text-xs! aria-pressed:border-(--ab-gold)/50 aria-pressed:bg-(--ab-gold)/10 aria-pressed:text-(--ab-gold) sm:px-4! sm:text-sm!`
 
 function Standings({
@@ -429,6 +464,8 @@ function Standings({
   const [trait, setTrait] = useState<WardrobeTrait>('All')
   const [sort, setSort] = useState<WardrobeSort>('Battle Rating')
 
+  const showSort = view === 'Wardrobe' && wardrobe.length > 1
+  const showFilters = wardrobe.length > 6
   const traits = wardrobeTraits(wardrobe)
   const matching = filterWardrobe(wardrobe, query, trait)
   const ranked = new Map(rows.map((row) => [row.skinId, row]))
@@ -439,38 +476,58 @@ function Standings({
     <section aria-labelledby="standings-title" className="mt-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 id="standings-title" className={sectionTitleClass}>Standings &amp; Wardrobe</h2>
-        <TabDock ariaLabel="Champion view">
-          {views.map((label) => (
-            <button
-              key={label}
-              type="button"
-              className={tabDockPill(view === label)}
-              aria-pressed={view === label}
-              onClick={() => setView(label)}
-            >
-              {label}
-            </button>
-          ))}
-        </TabDock>
+        {wardrobe.length > 1 && (
+          <TabDock ariaLabel="Champion view">
+            {views.map((label) => (
+              <button
+                key={label}
+                type="button"
+                className={tabDockPill(view === label)}
+                aria-pressed={view === label}
+                onClick={() => setView(label)}
+              >
+                {label}
+              </button>
+            ))}
+          </TabDock>
+        )}
       </div>
 
-      {wardrobe.length > 6 && (
+      {(showFilters || showSort) && (
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <label className="relative min-w-0 flex-[1_1_16rem] lg:max-w-sm">
-            <FontAwesomeIcon
-              icon={faMagnifyingGlass}
-              className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-(--ab-dim)"
-            />
-            <input
-              type="search"
-              aria-label={`Filter ${name} skins`}
-              placeholder={`Filter ${name} skins…`}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              className="min-h-11 w-full rounded-full border border-white/10 bg-[#0a1220] pr-4 pl-10 text-base text-white placeholder:text-(--ab-dim) focus:border-(--ab-gold) sm:text-sm"
-            />
-          </label>
-          {traits.length > 1 && (
+          <div className="ab-catalog-toolbar flex w-full min-w-0 items-center gap-2 lg:max-w-xl lg:flex-1">
+            {showFilters && (
+              <label className="relative min-w-0 flex-1">
+                <FontAwesomeIcon
+                  icon={faMagnifyingGlass}
+                  className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-(--ab-gold)"
+                />
+                <input
+                  type="search"
+                  aria-label={`Filter ${name} skins`}
+                  placeholder={`Filter ${name} skins…`}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  className="block min-h-11 w-full min-w-0 rounded-full bg-[#0a1220]! pr-3 pl-9 text-base placeholder:text-sm placeholder:text-(--ab-dim) sm:text-sm"
+                />
+              </label>
+            )}
+            {showSort && (
+              <div
+                role="group"
+                aria-label="Sort skins"
+                className={`${catalogSort} w-37 shrink-0 sm:w-44 [&_button]:min-h-11! max-sm:[&_button]:text-xs`}
+              >
+                <Dropdown
+                  options={sortOptions}
+                  label={sort}
+                  selectedValue={sort}
+                  onSelect={(value) => setSort(value as WardrobeSort)}
+                />
+              </div>
+            )}
+          </div>
+          {showFilters && traits.length > 1 && (
             <div role="group" aria-label="Filter by skin type" className="flex flex-wrap gap-1.5">
               {traits.map((label) => (
                 <button
@@ -487,22 +544,6 @@ function Standings({
           )}
         </div>
       )}
-      {view === 'Wardrobe' && wardrobe.length > 1 && (
-        <div role="group" aria-label="Sort skins" className="mb-4 grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap">
-          {wardrobeSorts.map((label) => (
-            <button
-              key={label}
-              type="button"
-              aria-pressed={sort === label}
-              className={chipClass}
-              onClick={() => setSort(label)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-
       {wardrobe.length === 0 ? (
         <EmptyState compact icon={faLayerGroup} title="No skins yet" message={`${name} only has a base look so far.`} />
       ) : matching.length === 0 ? (

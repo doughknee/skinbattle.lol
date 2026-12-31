@@ -43,7 +43,7 @@ import {
   faVolumeXmark,
   faXmark,
 } from '@fortawesome/free-solid-svg-icons'
-import { btnPrimary, eyebrowClass, pageContainerFocused, panelCard, panelCardGold, sectionTitleClass } from '~/lib/ui'
+import { btnPrimary, btnSecondarySm, eyebrowClass, pageContainerFocused, panelCard, panelCardGold, sectionTitleClass } from '~/lib/ui'
 import { tabDockTrack } from '~/components/TabDock'
 import { usePostHog } from '~/lib/posthog'
 import ErrorState from '~/components/ErrorState'
@@ -1022,6 +1022,10 @@ function Builder({
     [result],
   )
   const locked = result !== null
+  const boardChampion = result?.boardId.startsWith('champion:')
+    ? result.boardId.slice('champion:'.length)
+    : null
+  const boardChampionName = result?.rows[0]?.championName ?? boardChampion
 
   return (
     <>
@@ -1243,6 +1247,15 @@ function Builder({
                 <FontAwesomeIcon icon={faLayerGroup} className="h-4" />
                 Pick a set
               </motion.button>
+              {boardChampion && (
+                <Link
+                  to="/champions/$id"
+                  params={{ id: boardChampion.toLowerCase() }}
+                  className={`${btnSecondarySm} max-w-full py-2 text-center wrap-anywhere`}
+                >
+                  See community {boardChampionName} rankings
+                </Link>
+              )}
             </div>
             <Link
               to="/rankings/$slice"

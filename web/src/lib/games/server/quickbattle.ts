@@ -175,10 +175,8 @@ function loadRatedSkins(db: DatabaseSync): RatedSkin[] {
 
 // ─── scoped battles ("help settle") ─────────────────────────────────────────
 
-// What a /battle?champion=<id>&skin=<id> link asks for. Both are untrusted
-// client strings: the champion resolves case-insensitively against the
-// catalog, and anything unresolvable falls back to the whole catalog, so a
-// stale or hand-typed link still deals a battle instead of an error.
+// A champion selects the pool. A skin separately requests the first fighter
+// from that pool, including when a single-skin wardrobe falls back to global.
 export interface ScopeRequest {
   champion?: string | null
   skin?: string | null
@@ -214,8 +212,6 @@ export function scopeState(db: DatabaseSync, pool: RatedSkin[]): RankingState {
 interface ResolvedScope {
   info: BattleScope
   pool: RatedSkin[]
-  // The dossier's "Help rank <skin>": this skin fights first.
-  pin: string | null
 }
 
 function resolveScope(
@@ -228,8 +224,6 @@ function resolveScope(
   const pool = scopePool(skins, champion)
   // A wardrobe of one has no battle in it: fall back to the catalog.
   if (pool.length < 2) return null
-  const skin =
-    typeof req?.skin === 'string' && /^\d{1,12}$/.test(req.skin) ? req.skin : null
   return {
     info: {
       championId: pool[0].championId,
@@ -240,7 +234,6 @@ function resolveScope(
       state: scopeState(db, pool),
     },
     pool,
-    pin: skin && pool.some((s) => s.id === skin) ? skin : null,
   }
 }
 
@@ -664,10 +657,11 @@ export async function quickBattleState(
 
   const scoped = resolveScope(db, skins, scopeReq)
   const pool = scoped?.pool ?? skins
-  // A pinned skin fights first, against a matchmade challenger from the same
-  // wardrobe; every pair after it is dealt from the pool like any other.
-  const pair = scoped?.pin
-    ? dealChallengerPair(db, pool, scoped.pin, new Set())
+  // dealChallengerPair checks membership in the active pool and deals a
+  // normal pair for an unknown or out-of-pool skin. Only the first pair pins.
+  const pin = scopeReq?.skin
+  const pair = typeof pin === 'string' && /^\d{1,12}$/.test(pin)
+    ? dealChallengerPair(db, pool, pin, new Set())
     : dealPair(db, pool, new Set())
   const next = dealPair(db, pool, new Set([pair.a.skinId, pair.b.skinId]))
   return {

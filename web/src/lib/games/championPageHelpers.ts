@@ -1,9 +1,27 @@
+import { settleCta, type RankingState } from './settle'
 import type { ChampionWardrobeSkin, RankingRow } from './types'
 
 const traits = ['All', 'Legendary+', '1350 RP', 'Legacy'] as const
 export type WardrobeTrait = (typeof traits)[number]
 export const wardrobeSorts = ['Battle Rating', 'Newest', 'Release Order', 'Price'] as const
 export type WardrobeSort = (typeof wardrobeSorts)[number]
+
+export function championTitle(title: string) {
+  return title.charAt(0).toUpperCase() + title.slice(1)
+}
+
+export function championBattleCta(
+  wardrobe: ChampionWardrobeSkin[],
+  state: RankingState,
+  name: string,
+) {
+  // A champion pool needs two skins. Request a skin pin without a champion filter.
+  if (wardrobe.length === 1) {
+    const [skin] = wardrobe
+    return { label: `Battle ${skin.name}`, search: { skin: Number(skin.id) } }
+  }
+  return { label: settleCta(state, name).label, search: undefined }
+}
 
 const premium = new Set(['Legendary', 'Ultimate', 'Mythic', 'Exalted', 'Transcendent'])
 
