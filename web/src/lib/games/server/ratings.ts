@@ -201,8 +201,8 @@ export function applyLiveUpdate(
 // apply the inverse of THIS vote's effect - subtract its rating deltas, undo
 // one battle/win, re-inflate the uncertainty by this vote's decay factor -
 // rather than overwriting with an absolute pre-vote snapshot. That's what lets
-// the undo compose with any concurrent votes or a refit that touched these two
-// shared rows in between. A row whose battle count returns to 0 is dropped
+// the undo compose with intervening live votes. After a refit the caller
+// must rebuild instead. A row whose battle count returns to 0 is dropped
 // (the skin had no rating before its placement battle).
 export function reverseLiveUpdate(
   db: DatabaseSync,
@@ -214,7 +214,10 @@ export function reverseLiveUpdate(
 ): void {
   // decayUncertainty multiplied (u - MIN) by (1 - DECAY*weight); divide it back.
   const inflate = (u: number) =>
-    MIN_UNCERTAINTY + (u - MIN_UNCERTAINTY) / (1 - UNCERTAINTY_DECAY * weight)
+    Math.min(
+      START_UNCERTAINTY,
+      MIN_UNCERTAINTY + (u - MIN_UNCERTAINTY) / (1 - UNCERTAINTY_DECAY * weight),
+    )
   const w = getSkinRating(db, winnerId)
   const l = getSkinRating(db, loserId)
   const winner: SkinRating = {
@@ -423,6 +426,20 @@ export function tierDownweight(pairCount: number): number {
   return pairCount > 0 ? Math.min(1, TIER_EFFECTIVE_CAP / pairCount) : 0
 }
 
+// Count comparisons within this submission only. Trust scales both the
+// board budget and the per-skin budget, even when the latter binds.
+function tierEvidence(comps: TierComparison[], trust: number) {
+  const counts = new Map<string, number>()
+  for (const { winnerId, loserId } of comps) {
+    counts.set(winnerId, (counts.get(winnerId) ?? 0) + 1)
+    counts.set(loserId, (counts.get(loserId) ?? 0) + 1)
+  }
+  const dw = tierDownweight(comps.length)
+  const effW = trust * dw
+  const weight = (id: string) => Math.min(effW, (trust * TIER_SKIN_CAP) / counts.get(id)!)
+  return { counts, dw, weight }
+}
+
 export interface TierSkinResult {
   skinId: string
   before: number
@@ -445,8 +462,7 @@ export function applyTierListUpdate(
   const comps = tierComparisons(tiers)
   const placed = [...new Set(tiers.flat())]
   if (comps.length === 0 || placed.length === 0) return []
-  const dw = tierDownweight(comps.length)
-  const effW = trust * dw
+  const { counts, dw, weight } = tierEvidence(comps, trust)
   const nowMs = Date.now()
   const nowIso = new Date(nowMs).toISOString()
   const bump = (m: Map<string, number>, k: string, v: number) =>
@@ -456,14 +472,11 @@ export function applyTierListUpdate(
   const cur = new Map(placed.map((id) => [id, getSkinRating(db, id)]))
   const actual = new Map<string, number>()
   const expected = new Map<string, number>()
-  const count = new Map<string, number>()
   for (const { winnerId, loserId } of comps) {
     const e = expectedScore(cur.get(winnerId)!.rating, cur.get(loserId)!.rating)
     bump(actual, winnerId, 1)
     bump(expected, winnerId, e)
     bump(expected, loserId, 1 - e) // loser's expected score; actual is 0
-    bump(count, winnerId, 1)
-    bump(count, loserId, 1)
   }
 
   const results: TierSkinResult[] = []
@@ -473,8 +486,8 @@ export function applyTierListUpdate(
     // Per-skin cap: a skin sitting in many of this board's comparisons absorbs at
     // most TIER_SKIN_CAP effective comparisons, so one lopsided submission can't
     // swing a single skin out of proportion (board-level dw only caps the total).
-    const c = count.get(id) ?? 0
-    const skinW = effW * c > TIER_SKIN_CAP ? TIER_SKIN_CAP / c : effW
+    const c = counts.get(id)!
+    const skinW = weight(id)
     const delta = kFor(unc) * skinW * ((actual.get(id) ?? 0) - (expected.get(id) ?? 0))
     // Tighten uncertainty by the same (capped) evidence, clamped so the decay
     // factor stays positive even on a huge board.
@@ -626,6 +639,35 @@ export interface RefitSummary {
 // web tier at current scale; the Go port can move it to a worker.
 export function runRefit(db: DatabaseSync): RefitSummary {
   const t0 = Date.now()
+  // Undo already owns the write lock. Otherwise solve optimistically, then
+  // retry under the lock if any event arrived (undo appends a marker too).
+  const ownsTransaction = !db.isTransaction
+  const latest = db.prepare('SELECT MAX(id) AS id FROM game_events')
+  const before = latest.get()!.id
+  let fit = solveRefit(db)
+  if (ownsTransaction) db.exec('BEGIN IMMEDIATE')
+  try {
+    if (latest.get()!.id !== before) fit = solveRefit(db)
+    for (const [id, rating] of fit.ratings) putSkinRating(db, id, rating)
+    // Consecutive refits in the same millisecond still need distinct epochs.
+    const previous = Date.parse(getMeta(db, 'refit_at') ?? '') || 0
+    setMeta(db, 'refit_at', new Date(Math.max(Date.now(), previous + 1)).toISOString())
+    setMeta(db, 'refit_events', String(fit.events))
+    if (ownsTransaction) db.exec('COMMIT')
+  } catch (err) {
+    if (ownsTransaction) db.exec('ROLLBACK')
+    throw err
+  }
+  return {
+    skins: fit.ratings.size,
+    events: fit.events,
+    iterations: fit.iterations,
+    tookMs: Date.now() - t0,
+    flagged: fit.flagged,
+  }
+}
+
+function solveRefit(db: DatabaseSync) {
   // Weigh by the voter's CURRENT trust tier, not the tier recorded at vote
   // time - this is what makes guest→member conversion retroactive.
   const rows = db
@@ -744,9 +786,10 @@ export function runRefit(db: DatabaseSync): RefitSummary {
     const tiers = TIER_ORDER.map((t) => tierMap[t] ?? [])
     const comps = tierComparisons(tiers)
     if (comps.length === 0) continue
-    const weight =
-      (row.logtoSub ? MEMBER_WEIGHT : GUEST_WEIGHT) * tierDownweight(comps.length)
+    const evidence = tierEvidence(comps, row.logtoSub ? MEMBER_WEIGHT : GUEST_WEIGHT)
     for (const { winnerId, loserId } of comps) {
+      // BT requires a single weight for the pair. Respect both endpoints.
+      const weight = Math.min(evidence.weight(winnerId), evidence.weight(loserId))
       bump(wins, winnerId, weight)
       bump(games, winnerId, weight)
       bump(games, loserId, weight)
@@ -761,13 +804,9 @@ export function runRefit(db: DatabaseSync): RefitSummary {
   }
 
   const ids = [...games.keys()]
-  if (ids.length === 0) {
-    return { skins: 0, events: 0, iterations: 0, tookMs: Date.now() - t0, flagged }
-  }
-
   const p = new Map(ids.map((id) => [id, 1]))
   let iterations = 0
-  for (let iter = 0; iter < 500; iter++) {
+  for (let iter = 0; ids.length && iter < 500; iter++) {
     iterations = iter + 1
     // Phantom-opponent prior term keeps every denominator positive.
     const denom = new Map(
@@ -787,46 +826,26 @@ export function runRefit(db: DatabaseSync): RefitSummary {
       maxShift = Math.max(maxShift, Math.abs(Math.log(next / p.get(id)!)))
       p.set(id, next)
     }
-    // Anchor: geometric mean 1 → mean rating 1500.
-    const meanLog =
-      ids.reduce((s, id) => s + Math.log(p.get(id)!), 0) / ids.length
-    for (const id of ids) p.set(id, p.get(id)! / Math.exp(meanLog))
     if (maxShift < 1e-7) break
   }
 
-  db.exec('BEGIN IMMEDIATE')
-  try {
-    for (const id of ids) {
-      const weighted = games.get(id)!
-      putSkinRating(db, id, {
-        rating: START_RATING + 400 * Math.log10(p.get(id)!),
-        // Heuristic standard-error stand-in: shrinks with weighted sample
-        // size, clamped to the same band the live decay uses.
-        uncertainty: Math.min(
-          START_UNCERTAINTY,
-          Math.max(MIN_UNCERTAINTY, START_UNCERTAINTY / Math.sqrt(weighted)),
-        ),
-        battles: rawBattles.get(id) ?? 0,
-        wins: rawWins.get(id) ?? 0,
-        lastBattleAt: lastAt.get(id) ?? null,
-      })
-    }
-    setMeta(db, 'refit_at', new Date().toISOString())
-    // Baseline must match ratingEventCount (both modes) or the cadence delta drifts.
-    setMeta(db, 'refit_events', String(rows.length + tierRows.length))
-    db.exec('COMMIT')
-  } catch (err) {
-    db.exec('ROLLBACK')
-    throw err
+  // The phantom opponent fixes the scale during MM. Center only the final Elo.
+  const meanLog = ids.reduce((sum, id) => sum + Math.log10(p.get(id)!), 0) / (ids.length || 1)
+  const ratings = new Map<string, SkinRating>()
+  for (const id of ids) {
+    const weighted = games.get(id)!
+    ratings.set(id, {
+      rating: START_RATING + 400 * (Math.log10(p.get(id)!) - meanLog),
+      uncertainty: Math.min(
+        START_UNCERTAINTY,
+        Math.max(MIN_UNCERTAINTY, START_UNCERTAINTY / Math.sqrt(weighted)),
+      ),
+      battles: rawBattles.get(id) ?? 0,
+      wins: rawWins.get(id) ?? 0,
+      lastBattleAt: lastAt.get(id) ?? null,
+    })
   }
-
-  return {
-    skins: ids.length,
-    events: rows.length + tierRows.length,
-    iterations,
-    tookMs: Date.now() - t0,
-    flagged,
-  }
+  return { ratings, events: rows.length + tierRows.length, iterations, flagged }
 }
 
 // Opportunistic periodicity without a scheduler: after a vote settles, refit

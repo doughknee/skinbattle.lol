@@ -91,6 +91,10 @@ function resolveSlice(db: DatabaseSync, slice: string): Slice | null {
   }
   const year = /^year-(\d{4})$/.exec(slice)
   if (year) {
+    const years = cachedSync(db, 'rankingYears', getCatalogVersion(db), 5 * 60_000, () =>
+      new Set(allCatalogSkins(db).map((s) => factsFor(s.id)?.release?.slice(0, 4))),
+    )
+    if (!years.has(year[1])) return null
     return {
       title: `Best skins of ${year[1]}`,
       subtitle: `Everything Riot shipped in ${year[1]}, ranked.`,
@@ -161,24 +165,51 @@ export async function rankingsState(
 ): Promise<RankingsState | null> {
   const db = getDb()
   await ensureCatalog(db)
-  // The compact battle HUD omits head-to-head counts and requests fewer
-  // rows. It must never prime the full public ranking with that response.
-  const key = `rankingsState:${slice}:${offset}:${includeH2h}:${limit}`
-  return cachedAsync(db, key, rankingsVersion(db), 15_000, async () =>
-    buildRankingsState(db, slice, offset, includeH2h, limit),
-  )
-}
-
-function buildRankingsState(
-  db: DatabaseSync,
-  slice: string,
-  offset: number,
-  includeH2h: boolean,
-  limit: number,
-): RankingsState | null {
+  const start = Number.isFinite(offset) ? Math.max(0, Math.trunc(offset)) : 0
+  const pageSize = Number.isFinite(limit)
+    ? Math.min(ROW_CAP, Math.max(1, Math.trunc(limit)))
+    : ROW_CAP
+  // Canonicalize equivalent spellings before allocating a slice cache slot.
+  if (slice.startsWith('champion-')) slice = slice.toLowerCase()
+  slice = slice.replace(/^price-0+(?=\d)/, 'price-')
   const resolved = resolveSlice(db, slice)
   if (!resolved) return null
 
+  const base = cachedSync(db, `rankingsBase:${slice}`, rankingsVersion(db), 15_000,
+    () => buildRankingsBase(db, slice, resolved),
+  )
+  const from = Math.min(start, base.rated.length)
+  // Keep only the most recent page per slice. Arbitrary offsets and limits
+  // cannot evict the sorted base from the shared snapshot cache.
+  const key = `${from}:${pageSize}:${includeH2h}`
+  if (base.lastPage?.key === key) return base.lastPage.state
+  const page = base.rated.slice(from, from + pageSize)
+  const h2h = includeH2h === false
+    ? null
+    : headToHeadCounts(db, page.map((x) => x.skin.id))
+  const rows: RankingRow[] = page.map((x, i) => ({
+    rank: from + i + 1,
+    skinId: x.skin.id,
+    slug: skinSlug(x.skin.name, x.skin.id),
+    name: x.skin.name,
+    championName: x.skin.championName,
+    championId: x.skin.championId,
+    wins: x.r.wins,
+    ...(h2h && { h2hBattles: h2h.get(x.skin.id) ?? 0 }),
+    splashUrl: x.skin.splashUrl,
+    rating: Math.round(x.r.rating),
+    uncertainty: Math.round(x.r.uncertainty),
+    battles: x.r.battles,
+    cost: factsFor(x.skin.id)?.cost ?? null,
+    release: factsFor(x.skin.id)?.release ?? null,
+  }))
+
+  const state = { ...base.metadata, rows }
+  base.lastPage = { key, state }
+  return state
+}
+
+function buildRankingsBase(db: DatabaseSync, slice: string, resolved: Slice) {
   const ratings = new Map(
     (
       db
@@ -204,33 +235,6 @@ function buildRankingsState(
   const battles = rated.map((x) => x.r.battles).sort((a, b) => a - b)
   const medianBattles =
     battles.length > 0 ? battles[Math.floor(battles.length / 2)] : 0
-
-  // Clamp the page start: negative or fractional input degrades to page
-  // one, past-the-end yields an empty page (the client stops asking).
-  const start = Math.min(Math.max(0, Math.trunc(offset)), rated.length)
-  const pageSize = Number.isFinite(limit)
-    ? Math.min(ROW_CAP, Math.max(1, Math.trunc(limit)))
-    : ROW_CAP
-  const page = rated.slice(start, start + pageSize)
-  const h2h = includeH2h === false
-    ? null
-    : headToHeadCounts(db, page.map((x) => x.skin.id))
-  const rows: RankingRow[] = page.map((x, i) => ({
-    rank: start + i + 1,
-    skinId: x.skin.id,
-    slug: skinSlug(x.skin.name, x.skin.id),
-    name: x.skin.name,
-    championName: x.skin.championName,
-    championId: x.skin.championId,
-    wins: x.r.wins,
-    ...(h2h && { h2hBattles: h2h.get(x.skin.id) ?? 0 }),
-    splashUrl: x.skin.splashUrl,
-    rating: Math.round(x.r.rating),
-    uncertainty: Math.round(x.r.uncertainty),
-    battles: x.r.battles,
-    cost: factsFor(x.skin.id)?.cost ?? null,
-    release: factsFor(x.skin.id)?.release ?? null,
-  }))
 
   // Built from rated[0], not rows[0]: a "Show more" page starts at an offset
   // and its first row is not the leader, but the verdict must still be the
@@ -266,11 +270,10 @@ function buildRankingsState(
     total: members.length,
   })
 
-  return {
+  const metadata = {
     slice,
     title: resolved.title,
     subtitle: resolved.subtitle,
-    rows,
     ratedCount: rated.length,
     totalCount: members.length,
     medianBattles,
@@ -279,6 +282,11 @@ function buildRankingsState(
     leaderVoters,
     refitAt: getMeta(db, 'refit_at'),
     totalVotes: slice === 'all' ? ratingEventCount(db) : null,
+  }
+  return {
+    metadata,
+    rated,
+    lastPage: null as { key: string; state: RankingsState } | null,
   }
 }
 

@@ -834,14 +834,32 @@ export interface MirrorSkin {
   lines: string[]
 }
 
+export const MIRROR_PAGE_SIZE = 24
+
 export interface MirrorTier {
+  total: number
+  hasMore: boolean
   tier: TierName
   skins: MirrorSkin[] // rating desc
+}
+
+export type MirrorPick = MirrorSkin & { tier: TierName }
+
+export interface MirrorGroupPreview {
+  kind: 'champion' | 'line'
+  name: string
+  id: string
+  cover: MirrorPick
+  rated: number
+  total: number
+  average: number
+  counts: Record<TierName, number>
 }
 
 // A take only qualifies once both sides have a real sample (the thresholds
 // live in server/mirror.ts) - otherwise "contrarian" is just noise.
 export interface ContrarianTake {
+  skin: MirrorPick
   skinId: string
   slug: string
   name: string
@@ -881,6 +899,9 @@ export interface MirrorState {
   championsTouched: number
   championsTotal: number
   championTotals: Record<string, number> // ownable skins per touched champion
+  lineNames: string[]
+  lowest: MirrorPick[]
+  mostRated: { champion: MirrorGroupPreview[]; line: MirrorGroupPreview[] }
   tiers: MirrorTier[] // empty until the first battle (the page shows a preview)
   contrarian: ContrarianTake[] // |gap| desc
   tasteOver: TasteEntry[]

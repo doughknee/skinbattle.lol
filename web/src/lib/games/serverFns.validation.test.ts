@@ -8,6 +8,7 @@ import {
   parseBattleVoteInput,
   parseGuestInput,
   parseIdInput,
+  parseMirrorTierPageInput,
   parsePriceGuess,
   parseQuickBattleInput,
   parseRankingsInput,
@@ -64,6 +65,15 @@ describe('server function input validation', () => {
     // Required strings still refuse "".
     bad(() => parseSkinGuess({ skinId: '' }))
     bad(() => parseTierShareInput({ boardId: '', mode: 'hide' }))
+  })
+
+  it('validates Mirror tier, offset, page size and optional identity', () => {
+    const page = { tier: 'S', offset: 24, limit: 24, restoreToken: 'a'.repeat(32) }
+    expect(parseMirrorTierPageInput({ ...page, userId: 'other' })).toEqual(page)
+    for (const patch of [
+      { tier: 'X' }, { tier: null }, { offset: undefined }, { offset: -1 },
+      { offset: 1.5 }, { offset: Infinity }, { limit: 121 }, { limit: 0 }, { restoreToken: 1 },
+    ]) bad(() => parseMirrorTierPageInput({ ...page, ...patch }))
   })
 
   it('rejects non-object payloads', () => {

@@ -127,15 +127,13 @@ CREATE TABLE IF NOT EXISTS user_skin_ratings (
 );
 
 -- The single most-recent undoable vote per user, overwritten on each vote and
--- cleared on undo. Holds the pre-vote rating snapshots so an undo restores both
--- caches (community + personal) in O(1) without a refit. quickbattle.undoLastVote
--- is the ONLY path that deletes from game_events - a deliberate, contained
--- exception to the append-only rule, scoped to a player retracting their own
--- last pick before the next refit folds it in.
+-- cleared on undo. If refit_at has changed, rebuild community ratings from
+-- the remaining events instead of reversing a live delta.
 CREATE TABLE IF NOT EXISTS battle_undo (
   user_id    TEXT PRIMARY KEY,
   event_id   INTEGER NOT NULL,
-  snapshot   TEXT NOT NULL,        -- JSON: ids + pre-vote community & personal ratings
+  snapshot   TEXT NOT NULL,        -- JSON: ids, live deltas and personal snapshots
+  refit_at   TEXT,
   created_at TEXT NOT NULL
 );
 
@@ -189,6 +187,7 @@ const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; type: string
   // (Glicko: confidence widens during inactivity). Nullable - a skin that has
   // never fought is already at full uncertainty, so NULL needs no backfill.
   { table: 'skin_ratings', column: 'last_battle_at', type: 'TEXT' },
+  { table: 'battle_undo', column: 'refit_at', type: 'TEXT' },
 ]
 
 // Wait up to 5 s for another connection's write lock (the image server opens

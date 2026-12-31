@@ -1,7 +1,7 @@
 // Quick Battle engine (server-only): the matchmaker, signed pair tokens,
 // rate limiting, and the vote write path.
 //
-// Reads never write: fetching pairs mints nothing and stores nothing - each
+// Fetching pairs mints no users and stores no matchups. Each
 // served pair is an HMAC-signed stateless token, and the user record, rating
 // rows, and event row are all created by the first actual pick. The signed
 // token also closes the obvious forgery hole (you can only vote on a pair
@@ -42,6 +42,7 @@ import {
   ratingEventCount,
   restorePersonalRating,
   reverseLiveUpdate,
+  runRefit,
   skinVoters,
   START_RATING,
   START_UNCERTAINTY,
@@ -548,8 +549,16 @@ function burnNonce(db: DatabaseSync, nonce: string): void {
       nonce,
       new Date().toISOString(),
     )
-  } catch {
-    throw new Error('This battle was already counted.')
+  } catch (err) {
+    // node:sqlite exposes the extended SQLite result in errcode.
+    if (!(err instanceof Error)) throw err
+    const e = err as Error & { code?: string; errcode?: number }
+    if (
+      e.errcode === 1555 || e.errcode === 2067 ||
+      e.code === 'SQLITE_CONSTRAINT_PRIMARYKEY' || e.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
+      /^UNIQUE constraint failed: battle_nonces\.nonce$/.test(e.message)
+    ) throw new Error('This battle was already counted.')
+    throw err
   }
 }
 
@@ -600,12 +609,22 @@ export function userBattleCounts(
 }
 
 export function communityBattleCount(db: DatabaseSync): number {
-  const row = db
-    .prepare(
-      `SELECT COUNT(*) AS c FROM game_events WHERE game = ? AND type = 'battle_voted'`,
-    )
-    .get(GAME) as { c: number }
-  return row.c
+  const count = getMeta(db, 'battle_voted_count')
+  if (count !== null) return Number(count)
+  // Bootstrap existing databases atomically, including a simultaneous first vote.
+  db.prepare(`INSERT OR IGNORE INTO catalog_meta (k, v)
+              SELECT 'battle_voted_count', COUNT(*) FROM game_events
+              WHERE game = ? AND type = 'battle_voted'`).run(GAME)
+  return Number(getMeta(db, 'battle_voted_count'))
+}
+
+// Called AFTER changing the event log, in the same write transaction. On
+// first use the bootstrap count already includes this change.
+function adjustBattleCount(db: DatabaseSync, delta: 1 | -1): void {
+  const result = db.prepare(
+    "UPDATE catalog_meta SET v = MAX(0, CAST(v AS INTEGER) + CAST(? AS INTEGER)) WHERE k = 'battle_voted_count'",
+  ).run(delta)
+  if (!result.changes) communityBattleCount(db)
 }
 
 function statsFor(
@@ -627,7 +646,7 @@ function statsFor(
 
 // ─── public surface (called from server functions) ──────────────────────────
 
-// Read-only (no user minted, nothing stored): deal a current pair plus a
+// Deal a current pair without minting a user, plus a
 // preload pair so the first pick has zero wait. The manual refit trigger
 // lives at POST /games-refit (routes/games-refit.ts), behind the admin secret.
 export async function quickBattleState(
@@ -686,21 +705,19 @@ export async function submitBattleVote(
   }
   const loserId = winnerId === claim.a ? claim.b : claim.a
 
-  enforceRateLimit(db, user)
-  burnNonce(db, claim.n)
-
   const weight = user.trustTier === 'member' ? MEMBER_WEIGHT : GUEST_WEIGHT
   const date = puzzleDay()
   const pairKey =
     claim.a < claim.b ? `${claim.a}|${claim.b}` : `${claim.b}|${claim.a}`
 
-  // Rank before the update, for the "↑3" part of the feedback.
-  const before = getSkinRating(db, winnerId)
-  const rankBefore = before.battles > 0 ? globalRank(db, before.rating) : null
-
   db.exec('BEGIN IMMEDIATE')
   let live
+  let rankBefore: number | null
   try {
+    enforceRateLimit(db, user)
+    burnNonce(db, claim.n)
+    const before = getSkinRating(db, winnerId)
+    rankBefore = before.battles > 0 ? globalRank(db, before.rating) : null
     live = applyLiveUpdate(db, winnerId, loserId, weight)
     const personalBefore = applyPersonalUpdate(db, user.id, winnerId, loserId)
     const eventId = appendEvent(db, {
@@ -721,13 +738,13 @@ export async function submitBattleVote(
       assetVersion,
       trustTier: user.trustTier,
     })
-    // Record just enough to undo this single pick: the event row to delete and
-    // the pre-vote snapshots to restore both caches in O(1). Overwrites any
-    // prior row - only the most recent pick is undoable.
+    adjustBattleCount(db, 1)
+    // Only the most recent pick is undoable.
     db.prepare(
-      `INSERT INTO battle_undo (user_id, event_id, snapshot, created_at)
-       VALUES (?, ?, ?, ?)
+      `INSERT INTO battle_undo (user_id, event_id, snapshot, refit_at, created_at)
+       VALUES (?, ?, ?, ?, ?)
        ON CONFLICT (user_id) DO UPDATE SET
+         refit_at = excluded.refit_at,
          event_id = excluded.event_id,
          snapshot = excluded.snapshot,
          created_at = excluded.created_at`,
@@ -738,15 +755,12 @@ export async function submitBattleVote(
         winnerId,
         loserId,
         type: claim.t,
-        // Community reversal composes via inverse-delta (survives concurrent
-        // votes/refits), so we store this vote's deltas + weight, not absolute
-        // pre-vote ratings. Personal reversal is per-user and can't interleave
-        // on the undoable (most-recent) pick, so its absolute snapshot is safe.
         weight,
         winnerDelta: live.winnerDelta,
         loserDelta: live.loserDelta,
         personalBefore,
       }),
+      getMeta(db, 'refit_at'),
       new Date().toISOString(),
     )
     db.exec('COMMIT')
@@ -805,8 +819,8 @@ export async function submitBattleVote(
   }
 }
 
-// Undo a player's most recent pick: restore both rating caches from the saved
-// pre-vote snapshot, delete the vote event (the one place we delete from the
+// Undo a player's most recent pick: restore their personal ratings, reverse
+// or refit community ratings, delete the vote event (the one delete from the
 // append-only log), and hand back the exact matchup to decide again. Returns
 // null when there's nothing to undo - no user, or the last pick was already
 // taken back. Only the single most recent pick is undoable.
@@ -819,42 +833,47 @@ export async function undoLastVote(
   if (!known?.user) return null
   const user = known.user
 
-  const row = db
-    .prepare(
-      'SELECT event_id AS eventId, snapshot FROM battle_undo WHERE user_id = ?',
-    )
-    .get(user.id) as { eventId: number; snapshot: string } | undefined
-  if (!row) return null
-
-  const snap = JSON.parse(row.snapshot) as {
-    winnerId: string
-    loserId: string
-    type: PairType
-    weight: number
-    winnerDelta: number
-    loserDelta: number
-    personalBefore: { winnerBefore: PersonalBefore; loserBefore: PersonalBefore }
-  }
-
-  // Resolve the matchup to re-present BEFORE mutating anything, so a missing
-  // catalog row can't leave the log half-reversed (the reversal is otherwise
-  // committed before the pair is rebuilt).
-  const aSkin = loadBattleSkin(db, snap.winnerId)
-  const bSkin = loadBattleSkin(db, snap.loserId)
-  if (!aSkin || !bSkin) throw new Error('Could not restore the matchup.')
-
+  let pair: BattlePair
   db.exec('BEGIN IMMEDIATE')
   try {
-    // Community: inverse-delta on the current rows (composes with concurrent
-    // votes/refits). Personal: absolute restore is safe (per-user, no interleave).
-    reverseLiveUpdate(
-      db,
-      snap.winnerId,
-      snap.loserId,
-      snap.winnerDelta,
-      snap.loserDelta,
-      snap.weight,
-    )
+    const row = db.prepare(
+      'SELECT event_id AS eventId, snapshot, refit_at FROM battle_undo WHERE user_id = ?',
+    ).get(user.id) as { eventId: number; snapshot: string; refit_at: string | null } | undefined
+    if (!row) {
+      db.exec('ROLLBACK')
+      return null
+    }
+
+    const deleted = db.prepare(
+      `DELETE FROM game_events WHERE id = ? AND user_id = ? AND game = ? AND type = 'battle_voted'`,
+    ).run(row.eventId, user.id, GAME)
+    if (deleted.changes !== 1) {
+      db.exec('ROLLBACK')
+      return null
+    }
+    adjustBattleCount(db, -1)
+    db.prepare('DELETE FROM battle_undo WHERE user_id = ? AND event_id = ?')
+      .run(user.id, row.eventId)
+
+    const snap = JSON.parse(row.snapshot) as {
+      winnerId: string
+      loserId: string
+      type: PairType
+      weight: number
+      winnerDelta: number
+      loserDelta: number
+      personalBefore: { winnerBefore: PersonalBefore; loserBefore: PersonalBefore }
+    }
+    const a = loadBattleSkin(db, snap.winnerId)
+    const b = loadBattleSkin(db, snap.loserId)
+    if (!a || !b) throw new Error('Could not restore the matchup.')
+    const [first, second] = Math.random() < 0.5 ? [a, b] : [b, a]
+    pair = {
+      token: signPair(db, first.skinId, second.skinId, snap.type),
+      a: first,
+      b: second,
+    }
+
     restorePersonalRating(
       db,
       user.id,
@@ -867,11 +886,6 @@ export async function undoLastVote(
       snap.loserId,
       snap.personalBefore.loserBefore,
     )
-    db.prepare('DELETE FROM game_events WHERE id = ? AND user_id = ?').run(
-      row.eventId,
-      user.id,
-    )
-    db.prepare('DELETE FROM battle_undo WHERE user_id = ?').run(user.id)
     // Marker so the day's rate-limit count doesn't drop when the vote row is
     // deleted — otherwise undo→re-vote loops would bypass the daily cap. The
     // refit and battle counts ignore this type (they filter on battle_voted).
@@ -885,18 +899,21 @@ export async function undoLastVote(
       assetVersion,
       trustTier: user.trustTier,
     })
+    if (row.refit_at !== getMeta(db, 'refit_at')) {
+      // The refit only upserts skins still in the log. Either of these two
+      // might have just lost its only appearance.
+      db.prepare('DELETE FROM skin_ratings WHERE skin_id IN (?, ?)')
+        .run(snap.winnerId, snap.loserId)
+      runRefit(db)
+    } else {
+      reverseLiveUpdate(
+        db, snap.winnerId, snap.loserId, snap.winnerDelta, snap.loserDelta, snap.weight,
+      )
+    }
     db.exec('COMMIT')
   } catch (err) {
     db.exec('ROLLBACK')
     throw err
-  }
-
-  // Re-shuffle sides so the retried matchup carries no positional hint.
-  const [first, second] = Math.random() < 0.5 ? [aSkin, bSkin] : [bSkin, aSkin]
-  const pair: BattlePair = {
-    token: signPair(db, first.skinId, second.skinId, snap.type),
-    a: first,
-    b: second,
   }
   return { pair, stats: statsFor(db, user) }
 }

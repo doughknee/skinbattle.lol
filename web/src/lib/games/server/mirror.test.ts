@@ -13,7 +13,7 @@ vi.mock('@tanstack/react-start/server', () => ({
   },
 }))
 
-const { mirrorState } = await import('./mirror')
+const { mirrorState, mirrorTierPage } = await import('./mirror')
 const token = 'a'.repeat(32)
 
 beforeEach(() => {
@@ -79,6 +79,37 @@ describe('mirrorState', () => {
       },
     ])
     expect(state.championTotals).toEqual({ Lux: 3 })
+  })
+
+  it('bounds a heavy profile and pages tied scores in stable order without losing skins', async () => {
+    const insert = db.prepare("INSERT INTO catalog_skins VALUES (?, 'Lux', 'Lux', 1, ?, '')")
+    const rate = db.prepare("INSERT INTO user_skin_ratings VALUES ('me', ?, 1520, 1)")
+    const ids = Array.from({ length: 503 }, (_, i) => `extra-${i}`)
+    for (const id of ids) {
+      insert.run(id, id)
+      rate.run(id)
+    }
+    db.exec('PRAGMA query_only = ON')
+    const state = await mirrorState(token)
+    expect(state.tiers.map((t) => t.total)).toEqual([1, 503, 0, 0, 1])
+    expect(state.skinsRated).toBe(505)
+    expect(state.mostRated.champion[0].rated).toBe(505)
+    expect(state.tiers[1].hasMore).toBe(true)
+    expect(state.tiers[1].skins).toHaveLength(24)
+    const seen = state.tiers[1].skins.map((s) => s.skinId)
+    for (let offset = 24; offset < ids.length; offset += 24) {
+      const page = mirrorTierPage('A', offset, token)
+      expect(page.total).toBe(ids.length)
+      expect(page.skins).toHaveLength(Math.min(24, ids.length - offset))
+      seen.push(...page.skins.map((s) => s.skinId))
+      expect(page.hasMore).toBe(seen.length < ids.length)
+    }
+    expect(seen).toEqual(ids.sort())
+    expect(mirrorTierPage('A', 999, token)).toMatchObject({ total: 503, skins: [], hasMore: false })
+    expect(mirrorTierPage('A', 0, 'b'.repeat(32))).toMatchObject({ total: 0, skins: [] })
+    for (const tier of ['S', 'D'] as const) {
+      expect(mirrorTierPage(tier, 0, token)).toEqual(state.tiers.find((t) => t.tier === tier))
+    }
   })
 
   it('keeps negative gaps consistent between the inspector and contrarian takes', async () => {

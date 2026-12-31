@@ -29,6 +29,8 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-12-31T02:00:00Z')) // still Dec 30 Central
   db = new DatabaseSync(':memory:')
   db.exec(`
+    CREATE TABLE catalog_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+    INSERT INTO catalog_meta VALUES ('battle_voted_count', '0');
     CREATE TABLE daily_puzzles (game TEXT, puzzle_date TEXT, payload TEXT);
     CREATE TABLE game_events (user_id TEXT, game TEXT, puzzle_date TEXT, type TEXT, payload TEXT);
     CREATE TABLE daily_results (user_id TEXT, game TEXT, puzzle_date TEXT, status TEXT, guesses TEXT);

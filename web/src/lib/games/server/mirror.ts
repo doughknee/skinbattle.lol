@@ -12,12 +12,14 @@ import type { DatabaseSync } from 'node:sqlite'
 import type {
   ChampionCompletion,
   ContrarianTake,
+  MirrorGroupPreview,
   MirrorSkin,
   MirrorState,
   MirrorTier,
   TasteEntry,
   TierName,
 } from '../types'
+import { MIRROR_PAGE_SIZE } from '../types'
 import { getDb } from './db'
 import { peekUserReadOnly } from './guests'
 import { globalRank } from './ratings'
@@ -72,10 +74,7 @@ interface RatedRow {
   communityBattles: number | null
 }
 
-function loadRatedRows(db: DatabaseSync, userId: string): RatedRow[] {
-  return db
-    .prepare(
-      `SELECT u.skin_id AS skinId, c.name AS name,
+const RATED_ROWS = `SELECT u.skin_id AS skinId, c.name AS name,
               c.champion_id AS championId, c.champion_name AS championName,
               c.splash_url AS splashUrl,
               u.rating AS personal, u.battles AS personalBattles,
@@ -83,9 +82,11 @@ function loadRatedRows(db: DatabaseSync, userId: string): RatedRow[] {
        FROM user_skin_ratings u
        JOIN catalog_skins c ON c.id = u.skin_id
        LEFT JOIN skin_ratings r ON r.skin_id = u.skin_id
-       WHERE u.user_id = ? AND u.battles > 0 AND c.num != 0
-       ORDER BY u.rating DESC`,
-    )
+       WHERE u.user_id = ? AND u.battles > 0 AND c.num != 0`
+
+function loadRatedRows(db: DatabaseSync, userId: string): RatedRow[] {
+  return db
+    .prepare(`${RATED_ROWS} ORDER BY u.rating DESC, u.skin_id`)
     .all(userId) as unknown as RatedRow[]
 }
 
@@ -114,16 +115,80 @@ function toMirrorSkin(r: RatedRow): MirrorSkin {
 // Bucket by fixed floors (not quantiles): a skin only changes tier when ITS
 // rating moves, so the list is stable under new battles elsewhere - and a
 // tier means the same thing for every user.
-function buildTiers(rows: RatedRow[]): MirrorTier[] {
-  return TIER_FLOORS.map(([tier, floor], i) => {
-    const ceil = i === 0 ? Infinity : TIER_FLOORS[i - 1][1]
-    return {
-      tier,
-      skins: rows
-        .filter((r) => r.personal >= floor && r.personal < ceil)
-        .map(toMirrorSkin),
+function tierFor(r: RatedRow): TierName {
+  return TIER_FLOORS.find(([, floor]) => r.personal >= floor)![0]
+}
+
+function toPick(r: RatedRow) {
+  return { ...toMirrorSkin(r), tier: tierFor(r) }
+}
+
+// Only enrich the visible skins and the six group covers. The highlights
+// still summarize the entire wardrobe, including skins on subsequent pages.
+function buildTiers(rows: RatedRow[], championTotals: Record<string, number>) {
+  const tiers = new Map<TierName, MirrorTier>(
+    TIER_FLOORS.map(([tier]) => [tier, { tier, skins: [], total: 0, hasMore: false }]),
+  )
+  type Group = Omit<MirrorGroupPreview, 'cover'> & { cover: RatedRow }
+  const groups = { champion: new Map<string, Group>(), line: new Map<string, Group>() }
+  function add(kind: Group['kind'], id: string, name: string, row: RatedRow, tier: TierName) {
+    let g = groups[kind].get(id)
+    if (!g) {
+      g = {
+        kind, id, name, cover: row, rated: 0, average: 0,
+        total: kind === 'champion' ? championTotals[id] : 0,
+        counts: { S: 0, A: 0, B: 0, C: 0, D: 0 },
+      }
+      groups[kind].set(id, g)
     }
-  })
+    g.rated++
+    g.counts[tier]++
+    g.average += Math.round(row.personal)
+  }
+  for (const row of rows) {
+    const tier = tierFor(row)
+    const bucket = tiers.get(tier)!
+    bucket.total++
+    if (bucket.total <= MIRROR_PAGE_SIZE) bucket.skins.push(toMirrorSkin(row))
+    else bucket.hasMore = true
+    add('champion', row.championId, row.championName, row, tier)
+    for (const line of skinSets(row.skinId)) add('line', line, line, row, tier)
+  }
+  const previews = (kind: Group['kind']) => [...groups[kind].values()]
+    .filter((g) => kind === 'champion' || g.rated >= 2)
+    .sort((a, b) => b.rated - a.rated || a.name.localeCompare(b.name, 'en'))
+    .slice(0, 3)
+    .map((g) => ({ ...g, average: g.average / g.rated, cover: toPick(g.cover) }))
+  const bottom = tiers.get('D')!.total
+  return {
+    tiers: [...tiers.values()],
+    lineNames: [...groups.line.values()].filter((g) => g.rated >= 2).map((g) => g.name),
+    mostRated: { champion: previews('champion'), line: previews('line') },
+    lowest: rows.slice(-Math.min(bottom || 6, 8)).reverse().map(toPick),
+  }
+}
+
+export function mirrorTierPage(
+  tier: TierName,
+  offset: number,
+  restoreToken?: string | null,
+  limit = MIRROR_PAGE_SIZE,
+): MirrorTier {
+  const db = getDb()
+  const user = peekUserReadOnly(db, restoreToken)
+  if (!user) return { tier, total: 0, skins: [], hasMore: false }
+  const i = TIER_FLOORS.findIndex(([name]) => name === tier)
+  const floor = TIER_FLOORS[i][1]
+  const ceiling = i === 0 ? Infinity : TIER_FLOORS[i - 1][1]
+  const rows = db.prepare(
+    `SELECT *, COUNT(*) OVER () AS total FROM (${RATED_ROWS})
+     WHERE personal >= ? AND personal < ?
+     ORDER BY personal DESC, skinId LIMIT ? OFFSET ?`,
+  ).all(user.id, floor, ceiling, limit, offset) as unknown as (RatedRow & { total: number })[]
+  const total = rows[0]?.total ?? Number(db.prepare(
+    `SELECT COUNT(*) AS n FROM (${RATED_ROWS}) WHERE personal >= ? AND personal < ?`,
+  ).get(user.id, floor, ceiling)?.n)
+  return { tier, total, skins: rows.map(toMirrorSkin), hasMore: offset + rows.length < total }
 }
 
 function buildContrarian(db: DatabaseSync, rows: RatedRow[]): ContrarianTake[] {
@@ -141,6 +206,7 @@ function buildContrarian(db: DatabaseSync, rows: RatedRow[]): ContrarianTake[] {
     )
     .slice(0, CONTRARIAN_LIMIT)
     .map((r) => ({
+      skin: toPick(r),
       skinId: r.skinId,
       slug: skinSlug(r.name, r.skinId),
       name: r.name,
@@ -278,6 +344,9 @@ export async function mirrorState(
     championsTotal: catalog.champions,
     championTotals: {},
     tiers: [],
+    lowest: [],
+    mostRated: { champion: [], line: [] },
+    lineNames: [],
     contrarian: [],
     tasteOver: [],
     tasteUnder: [],
@@ -297,7 +366,7 @@ export async function mirrorState(
     skinsRated: rows.length,
     championsTouched: Object.keys(completion.championTotals).length,
     championTotals: completion.championTotals,
-    tiers: buildTiers(rows),
+    ...buildTiers(rows, completion.championTotals),
     contrarian: buildContrarian(db, rows),
     tasteOver: taste.over,
     tasteUnder: taste.under,

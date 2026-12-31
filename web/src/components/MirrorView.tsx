@@ -38,7 +38,9 @@ import {
 import { useAuth } from '~/lib/useAuth'
 import { createSearcher } from '~/lib/search'
 import { toast } from '~/components/Toaster'
-import type { ContrarianTake, MirrorState, TasteEntry, TierName } from '~/lib/games/types'
+import { fetchMirrorTierPage } from '~/lib/games/serverFns'
+import { MIRROR_PAGE_SIZE as PAGE_SIZE } from '~/lib/games/types'
+import type { ContrarianTake, MirrorGroupPreview, MirrorState, TasteEntry, TierName } from '~/lib/games/types'
 import MirrorSkinModal from './mirror/MirrorSkinModal'
 import {
   copyText,
@@ -60,7 +62,6 @@ import {
 
 const KEEP_IT_BATTLES = 20
 const NAMES_KEY = 'sb:mirror-show-names'
-const PAGE_SIZE = 36
 const FULL_BOARD_LIMIT = 30
 const heroGlow = 'animate-fade-up overflow-hidden bg-radial-[ellipse_at_top] from-(--ab-gold)/15 to-transparent to-75%'
 const sectionCard = `${panelCard} p-5 sm:p-6`
@@ -79,6 +80,8 @@ const LENSES = [
 // The same navigation actions are available from every skin and board.
 const MirrorContext = createContext<{
   index: MirrorIndex
+  totals: Record<TierName, number>
+  requestRows: (count: number) => void
   navigate: (page: Page) => void
   inspect: (skin: Skin) => void
 } | null>(null)
@@ -149,11 +152,12 @@ function SkinCard({
   )
 }
 
-function GroupCard({ group: g, completion = false }: { group: Group; completion?: boolean }) {
+function GroupCard({ group: g, completion = false }: { group: Group | MirrorGroupPreview; completion?: boolean }) {
   const { navigate } = useMirror()
-  const cover = g.skins[0]
+  const cover = 'cover' in g ? g.cover : g.skins[0]
+  const rated = 'rated' in g ? g.rated : g.skins.length
   const champion = g.kind === 'champion'
-  const complete = champion && g.skins.length === g.total
+  const complete = champion && rated === g.total
   return (
     <button
       className={`${artCard} grid grid-cols-[29%_1fr] items-stretch gap-3`}
@@ -190,11 +194,11 @@ function GroupCard({ group: g, completion = false }: { group: Group; completion?
           className={`w-fit rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${complete ? 'bg-(--ab-gold)/10 text-(--ab-gold)' : 'bg-white/5 text-grey1'}`}
         >
           {champion
-            ? `${g.skins.length}/${g.total} rated${complete ? ' · 100%' : ''}`
-            : `${g.skins.length} rated · ${fmt(Math.round(g.average))} avg Elo`}
+            ? `${rated}/${g.total} rated${complete ? ' · 100%' : ''}`
+            : `${rated} rated · ${fmt(Math.round(g.average))} avg Elo`}
         </span>
         {completion ? (
-          <CompletionBar value={g.skins.length} max={g.total} />
+          <CompletionBar value={rated} max={g.total} />
         ) : (
           <span aria-hidden className="flex h-1.5 overflow-hidden rounded-full">
             {TIERS.map((t) => (
@@ -398,7 +402,8 @@ function Browser<T>({
   placeholder,
   render,
   empty,
-  paged = false,
+  total = items.length,
+  requestRows,
 }: {
   items: T[]
   keys: (keyof T & string)[]
@@ -406,28 +411,39 @@ function Browser<T>({
   placeholder: string
   render: (item: T) => ReactNode
   empty: string
-  paged?: boolean
+  total?: number
+  requestRows?: (count: number) => void
 }) {
+  const paged = !!requestRows
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState(Object.keys(sorts)[0])
-  const [limit, setLimit] = useState(PAGE_SIZE)
+  const [limit, setLimit] = useState<number>(PAGE_SIZE)
+  // Search and non-default sorts need the complete tier. Normal browsing
+  // only requests the visible page, preserving keyboard focus on expansion.
+  const needsAll = !!query || sort !== Object.keys(sorts)[0]
+  const target = needsAll ? total : Math.min(limit, total)
+  const loading = target > items.length && paged
+  useEffect(() => {
+    requestRows?.(target)
+  }, [requestRows, target])
   const results = useRef<HTMLDivElement>(null)
   const focusAfterLoad = useRef<number | null>(null)
   useEffect(() => {
     const firstNew = focusAfterLoad.current
-    if (firstNew === null) return
+    if (firstNew === null || loading) return
     focusAfterLoad.current = null
     const card = results.current?.children.item(firstNew)
     if (card instanceof HTMLElement) card.focus()
-  }, [limit])
+  }, [limit, loading])
   const searcher = useMemo(() => createSearcher(items, { keys }), [items, keys])
   const matches = useMemo(
     () => searcher.search(query).sort(sorts[sort]),
     [query, searcher, sort, sorts],
   )
   const shown = paged ? matches.slice(0, limit) : matches
-  const remaining = matches.length - shown.length
-  const counter = `Showing ${shown.length} of ${matches.length}`
+  const count = query ? matches.length : total
+  const remaining = count - shown.length
+  const counter = loading ? 'Loading skins…' : `Showing ${shown.length} of ${count}`
   const field =
     'min-h-11 min-w-0 w-full rounded-full border border-white/12 bg-[#0b1524] px-4 text-white transition-colors hover:border-(--ab-gold)/45 focus:border-(--ab-gold) sm:text-sm'
   if (!items.length) return <p className={`${sectionCard} text-grey1`}>{empty}</p>
@@ -465,12 +481,12 @@ function Browser<T>({
         </span>
         {paged && <HowTiersWork />}
       </div>
-      {!shown.length ? (
+      {loading && needsAll ? null : !shown.length ? (
         <p className={sectionCard}>No matches. Try another search.</p>
       ) : (
         <div ref={results} className={paged ? grid : shelves}>{shown.map(render)}</div>
       )}
-      {paged && shown.length > 0 && (
+      {paged && !loading && shown.length > 0 && (
         <div className="mt-5 grid justify-items-center gap-2 text-sm text-grey1">
           {counter}
           {remaining > 0 && (
@@ -516,7 +532,7 @@ function GroupLens({ kind, id }: { kind: Scope; id?: string }) {
 }
 
 function TierExplorer({ tier }: { tier: TierName }) {
-  const { index, navigate } = useMirror()
+  const { index, navigate, totals, requestRows } = useMirror()
   return (
     <>
       <h2 className={`${sectionTitleClass} mb-4`}>Browse by Tier</h2>
@@ -528,7 +544,7 @@ function TierExplorer({ tier }: { tier: TierName }) {
             onClick={() => navigate({ lens: 'tier', tier: t })}
             className={`flex min-h-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full border py-1 text-xs font-semibold tabular-nums hover:border-current sm:flex-row sm:gap-2 sm:text-sm ${TIER_STYLE[t].color} ${tier === t ? 'ab-tier-badge' : 'border-white/15 bg-[#0b1524]'}`}
           >
-            <b className="font-serif text-lg font-extrabold">{t}</b> ({index.tiers[t].length})
+            <b className="font-serif text-lg font-extrabold">{t}</b> ({totals[t]})
           </button>
         ))}
       </div>
@@ -537,7 +553,8 @@ function TierExplorer({ tier }: { tier: TierName }) {
         items={index.tiers[tier]}
         keys={skinKeys}
         sorts={skinSorts}
-        paged
+        total={totals[tier]}
+        requestRows={requestRows}
         placeholder="Search skin, champion, or skin line…"
         render={(s) => <SkinCard key={s.skinId} skin={s} detailed />}
         empty={`No skins in ${tier} tier yet. Pick another tier to explore.`}
@@ -547,11 +564,11 @@ function TierExplorer({ tier }: { tier: TierName }) {
 }
 
 function Highlights({ state }: { state: MirrorState }) {
-  const { index, navigate } = useMirror()
+  const { index, navigate, totals } = useMirror()
   const { S, D } = index.tiers
   const fame = S.length ? S.slice(0, 12) : index.all.slice(0, 8)
   const fallbackTier = index.all[0]?.tier ?? 'A'
-  const lowest = (D.length ? D.slice(-8) : index.all.slice(-6)).reverse()
+  const lowest = state.lowest
   return (
     <>
       {state.skinsRated <= FULL_BOARD_LIMIT ? (
@@ -574,7 +591,7 @@ function Highlights({ state }: { state: MirrorState }) {
                 className={btnChip}
                 onClick={() => navigate({ lens: 'tier', tier: S.length ? 'S' : fallbackTier })}
               >
-                {S.length ? `See all ${S.length} S-tier →` : `Browse ${fallbackTier}-tier →`}
+                {S.length ? `See all ${totals.S} S-tier →` : `Browse ${fallbackTier}-tier →`}
               </button>
             </div>
             <div className={grid}>
@@ -588,7 +605,7 @@ function Highlights({ state }: { state: MirrorState }) {
             <h2 className={`${sectionTitleClass} mt-1`}>Jump to a tier board</h2>
             {(['champion', 'line'] as const).map(
               (kind) =>
-                index[kind].length > 0 && (
+                state.mostRated[kind].length > 0 && (
                   <div key={kind} className="mt-4">
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <h3 className="font-sans text-lg font-bold tracking-tight text-white">
@@ -599,7 +616,7 @@ function Highlights({ state }: { state: MirrorState }) {
                       </button>
                     </div>
                     <div className={shelves}>
-                      {index[kind].slice(0, 3).map((g) => (
+                      {state.mostRated[kind].map((g) => (
                         <GroupCard key={g.id} group={g} />
                       ))}
                     </div>
@@ -615,7 +632,7 @@ function Highlights({ state }: { state: MirrorState }) {
               </div>
               {D.length > 8 && (
                 <button className={btnChip} onClick={() => navigate({ lens: 'tier', tier: 'D' })}>
-                  See all {D.length} D-tier →
+                  See all {totals.D} D-tier →
                 </button>
               )}
             </div>
@@ -633,7 +650,7 @@ function Highlights({ state }: { state: MirrorState }) {
 }
 
 function Distribution() {
-  const { index, navigate } = useMirror()
+  const { totals, navigate } = useMirror()
   const open = (tier: TierName) => navigate({ lens: 'tier', tier })
   return (
     <div>
@@ -645,7 +662,7 @@ function Distribution() {
         {TIERS.map((t) => (
           <span
             key={t}
-            style={{ flex: index.tiers[t].length }}
+            style={{ flex: totals[t] }}
             className={`bg-current shadow-[inset_0_2px_#fff4,inset_-1px_-2px_#050a1244] ${TIER_STYLE[t].color}`}
           />
         ))}
@@ -654,12 +671,12 @@ function Distribution() {
         {TIERS.map((t) => (
           <button
             key={t}
-            aria-label={`Browse ${t} tier (${index.tiers[t].length} skins)`}
+            aria-label={`Browse ${t} tier (${totals[t]} skins)`}
             className={`rounded-full ab-tier-badge flex min-h-11 cursor-pointer items-center justify-center gap-1 text-xs font-bold tabular-nums hover:brightness-125 sm:gap-2 sm:text-sm ${TIER_STYLE[t].color}`}
             onClick={() => open(t)}
           >
             <b className="font-serif text-base font-extrabold sm:text-lg">{t}</b>
-            <span className="text-white [text-shadow:none]">{index.tiers[t].length}</span>
+            <span className="text-white [text-shadow:none]">{totals[t]}</span>
           </button>
         ))}
       </div>
@@ -704,9 +721,8 @@ function DeltaBadge({ value, label }: { value: number; label?: string }) {
 }
 
 function TakeRow({ take }: { take: ContrarianTake }) {
-  const { index, inspect } = useMirror()
-  const skin = index.byId.get(take.skinId)
-  if (!skin) return null
+  const { inspect } = useMirror()
+  const skin = take.skin
   const hotter = take.gap > 0
   return (
     <li>
@@ -1133,8 +1149,43 @@ function KeepItBanner({ battles }: { battles: number }) {
 }
 
 function PopulatedMirror({ state }: { state: MirrorState }) {
-  const index = useMemo(() => indexMirror(state), [state])
   const [page, setPage] = useState<Page>({ lens: 'highlights' })
+  const [target, requestRows] = useState<number>(PAGE_SIZE)
+  const [failed, setFailed] = useState(false)
+  const [tiers, setTiers] = useState(state.tiers)
+  useEffect(() => {
+    setTiers(state.tiers)
+    setFailed(false)
+  }, [state.tiers])
+  const index = useMemo(() => indexMirror({ ...state, tiers }), [state, tiers])
+  const totals = Object.fromEntries(tiers.map((t) => [t.tier, t.total])) as Record<TierName, number>
+  // Group boards and their exports span tiers. Complete the index only
+  // when opening these lenses, or for a small unpaginated board.
+  const wholeBoard = page.lens === 'champion' || page.lens === 'line' ||
+    (page.lens === 'highlights' && state.skinsRated <= FULL_BOARD_LIMIT)
+  const pending = tiers.find((t) => t.hasMore && (wholeBoard ||
+    (page.lens === 'tier' && page.tier === t.tier && target > t.skins.length)))
+  useEffect(() => {
+    if (!pending || failed) return
+    let cancelled = false
+    const offset = pending.skins.length
+    const limit = wholeBoard ? 120 : Math.min(120, target - offset)
+    fetchMirrorTierPage({
+      data: { restoreToken: state.guestToken, tier: pending.tier, offset, limit },
+    }).then((result) => {
+      if (cancelled) return
+      const skins = [...pending.skins, ...result.skins]
+      if (result.total !== pending.total || new Set(skins.map((s) => s.skinId)).size !== skins.length) {
+        // The tier changed between pages. Discard inconsistent results.
+        setFailed(true)
+        return
+      }
+      setTiers((current) => current.map((t) => t === pending ? { ...result, skins } : t))
+    }).catch(() => {
+      if (!cancelled) setFailed(true)
+    })
+    return () => { cancelled = true }
+  }, [pending, failed, target, wholeBoard, state.guestToken])
   const [selected, setSelected] = useState<Skin | null>(null)
   const tabs = useRef<HTMLDivElement>(null)
   // Give the board's copy action priority when it shares the page with the hero.
@@ -1144,6 +1195,10 @@ function PopulatedMirror({ state }: { state: MirrorState }) {
   const navigate = (next: Page) => {
     setSelected(null)
     setPage(next)
+    setFailed(false)
+    if (page.lens !== 'tier' || next.lens !== 'tier' || page.tier !== next.tier) {
+      requestRows(PAGE_SIZE)
+    }
     // Tier switches inside the explorer should keep keyboard focus on the chosen tier.
     if (
       page.lens === 'tier' &&
@@ -1165,7 +1220,7 @@ function PopulatedMirror({ state }: { state: MirrorState }) {
     })
   }
   return (
-    <MirrorContext.Provider value={{ index, navigate, inspect: setSelected }}>
+    <MirrorContext.Provider value={{ index, totals, requestRows, navigate, inspect: setSelected }}>
       <MirrorHero state={state} boardOpen={boardOpen} />
       {state.tier === 'guest' && state.totalBattles >= KEEP_IT_BATTLES && (
         <KeepItBanner battles={state.totalBattles} />
@@ -1209,7 +1264,15 @@ function PopulatedMirror({ state }: { state: MirrorState }) {
         })}
       </div>
       <div role="tabpanel" id="mirror-panel" aria-labelledby={`lens-${page.lens}`}>
-        {page.lens === 'highlights' ? (
+        {failed && (
+          <div role="alert" className={sectionCard}>
+            Couldn’t load more skins.{' '}
+            <button className={btnChip} onClick={() => window.location.reload()}>Reload profile</button>
+          </div>
+        )}
+        {wholeBoard && pending ? (
+          !failed && <p role="status" className={sectionCard}>Loading skins…</p>
+        ) : page.lens === 'highlights' ? (
           <Highlights state={state} />
         ) : page.lens === 'tier' ? (
           <TierExplorer tier={page.tier} />
@@ -1220,7 +1283,7 @@ function PopulatedMirror({ state }: { state: MirrorState }) {
       {selected && (
         <MirrorSkinModal
           skin={selected}
-          lineNames={index.lineNames}
+          lineNames={new Set(state.lineNames)}
           navigate={navigate}
           dismiss={() => setSelected(null)}
         />
@@ -1231,5 +1294,5 @@ function PopulatedMirror({ state }: { state: MirrorState }) {
 
 export default function MirrorView({ state }: { state: MirrorState }) {
   if (state.totalBattles === 0 && state.skinsRated === 0) return <EmptyMirror state={state} />
-  return <PopulatedMirror state={state} />
+  return <PopulatedMirror key={state.guestToken} state={state} />
 }

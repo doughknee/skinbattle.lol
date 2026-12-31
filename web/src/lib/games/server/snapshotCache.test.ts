@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { allCatalogSkins, championRoster, ensureCatalog, refreshCatalog, setMeta } from './catalog'
+import { settleHubState } from './settle'
 import { homeArenaState, homeState } from './home'
 import { catalogEloIndex, rankingsIndex, rankingsState } from './rankings'
 import {
@@ -152,6 +153,50 @@ describe('database snapshots', () => {
     expect(await ensureCatalog(db)).toBe('1')
     expect(await refreshCatalog(db)).toBe('2')
     expect(allCatalogSkins(db)[0].name).toBe('Renamed')
+  })
+
+  it('normalizes ranking pages and reuses one sorted base across arbitrary offsets', async () => {
+    db.exec(`
+      INSERT INTO catalog_skins VALUES ('99007','Lux','Lux',7,'Elementalist Lux','/2.jpg','','','');
+      INSERT INTO skin_ratings VALUES ('1', 1450, 90, 1, 0, NULL), ('99007', 1550, 90, 1, 1, NULL);
+      INSERT INTO game_events VALUES
+        (1, 'g', 'quick-battle', 'battle_voted', '{"winnerId":"99007","loserId":"1"}', 'today');
+    `)
+    const spy = vi.spyOn(db, 'prepare')
+    const builds = () => spy.mock.calls.filter(([sql]) => sql.includes('battles, wins FROM skin_ratings'))
+    expect(await rankingsState('year-0000')).toBeNull()
+    expect(await rankingsState('year-2017')).toBeNull()
+    expect(builds()).toHaveLength(0)
+    const first = await rankingsState('all', -1, { limit: 0 })
+    expect(await rankingsState('all', 0.9, { limit: 1.5 })).toBe(first)
+    expect(first?.rows).toHaveLength(1)
+    const second = await rankingsState('all', 1)
+    expect(second?.rows[0]).toMatchObject({ rank: 2, skinId: '1', h2hBattles: 1 })
+    expect(second?.leaderVoters).toBe(first?.leaderVoters)
+    expect(await rankingsState('all', 1, { limit: 1000 })).toBe(second)
+    const past = await rankingsState('all', 100)
+    expect(await rankingsState('all', 200)).toBe(past)
+    expect(past?.rows).toEqual([])
+    expect(builds()).toHaveLength(1)
+    expect((await rankingsState('year-2016'))?.ratedCount).toBe(1)
+    spy.mockRestore()
+  })
+
+  it('shares the settle voter scan until the event version changes or 15 seconds elapse', async () => {
+    vi.useFakeTimers()
+    const spy = vi.spyOn(db, 'prepare')
+    const scans = () => spy.mock.calls.filter(([sql]) => sql.includes('GROUP BY v.skin_id'))
+    const first = await settleHubState()
+    expect(await settleHubState()).toBe(first)
+    expect(scans()).toHaveLength(1)
+    db.exec(`INSERT INTO game_events VALUES
+      (1, 'g', 'tier-list', 'tier_submitted', '{"tiers":{"S":["1"]}}', 'today')`)
+    const refreshed = await settleHubState()
+    expect(refreshed).not.toBe(first)
+    vi.advanceTimersByTime(15_000)
+    expect(await settleHubState()).not.toBe(refreshed)
+    expect(scans()).toHaveLength(3)
+    spy.mockRestore()
   })
 
   it('updates Home and rankings immediately, keeping compact and full pages separate', async () => {

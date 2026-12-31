@@ -177,3 +177,35 @@ describe('refit cadence counts both battle modes', () => {
     expect(meta?.v).toBe(String(ratingEventCount(db)))
   })
 })
+
+describe('tier evidence in live and refit ratings', () => {
+  it.each([0.5, 1])('scales the per-skin budget by trust %s in both paths', (trust) => {
+    const db = makeDb()
+    db.prepare("INSERT INTO game_users VALUES ('u1', ?)").run(trust === 1 ? 'sub' : null)
+    const bottom = Array.from({ length: 14 }, (_, i) => 'b' + i)
+    const budget = trust * TIER_SKIN_CAP
+    applyTierListUpdate(db, 'u1', [['top'], bottom], trust)
+    expect(getSkinRating(db, 'top').rating - START_RATING).toBeCloseTo(32 * budget, 6)
+    event(db, 'tier-list', 'tier_submitted', { tiers: { S: ['top'], D: bottom } }, 'today')
+    runRefit(db)
+    expect(getSkinRating(db, 'top').uncertainty).toBeCloseTo(350 / Math.sqrt(budget), 6)
+    db.close()
+  })
+
+  it('converges to the fixed phantom prior on an asymmetric board and centers once', () => {
+    const db = makeDb()
+    db.exec("INSERT INTO game_users VALUES ('u1','sub')")
+    event(db, 'tier-list', 'tier_submitted', { tiers: { S: ['a'], D: ['b', 'c'] } }, 'today')
+    expect(runRefit(db).iterations).toBeLessThan(500)
+    const [a, b, c] = ['a', 'b', 'c'].map((id) => getSkinRating(db, id).rating)
+    expect((a + b + c) / 3).toBeCloseTo(START_RATING, 8)
+    // Against two equal losers the top wins twice. At the optimum, real
+    // plus phantom expected wins equal observed wins plus one for each skin.
+    const ratio = 10 ** ((a - b) / 400)
+    const win = ratio / (1 + ratio)
+    const top = (3 - 2 * win) / (2 * win - 1)
+    const bottom = win / (2 - win)
+    expect(ratio).toBeCloseTo(top / bottom, 4)
+    db.close()
+  })
+})

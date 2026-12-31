@@ -14,6 +14,7 @@ import { missingConfidence } from '../answer'
 import type { SettleHubState, SettleRow } from '../types'
 import { allCatalogSkins, ensureCatalog } from './catalog'
 import { getDb } from './db'
+import { cachedSync, getCatalogVersion, getRatingVersion } from './snapshotCache'
 
 export interface HubSkin {
   id: string
@@ -131,6 +132,11 @@ export function needsYou(rows: SettleRow[]): SettleRow[] {
 export async function settleHubState(): Promise<SettleHubState> {
   const db = getDb()
   await ensureCatalog(db)
+  const version = `${getCatalogVersion(db)}:${getRatingVersion(db)}`
+  return cachedSync(db, 'settle-hub', version, 15_000, () => buildSettleHub(db))
+}
+
+function buildSettleHub(db: DatabaseSync): SettleHubState {
   const ratings = new Map(
     (
       db

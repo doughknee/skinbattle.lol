@@ -20,6 +20,7 @@ import type {
   GuessOption,
   LeaderboardsState,
   MirrorState,
+  MirrorTier,
   PriceCheckState,
   QuickBattleState,
   RankingsIndex,
@@ -153,6 +154,16 @@ export function parseGuestInput(d: unknown): GuestInput {
   if (v === undefined || v === '') return {}
   if (v === null) return { restoreToken: null }
   return { restoreToken: str(o, 'restoreToken', TOKEN_MAX) }
+}
+
+type MirrorPageInput = GuestInput & { tier: TierName; offset: number; limit?: number }
+
+export function parseMirrorTierPageInput(d: unknown): MirrorPageInput {
+  const o = plainObject(d)
+  const tier = optEnum(o, 'tier', TIER_NAMES)
+  const offset = optInt(o, 'offset', 0, OFFSET_MAX)
+  if (!tier || offset === undefined) fail('tier and offset are required')
+  return { ...parseGuestInput(o), tier, offset, limit: optInt(o, 'limit', 1, 120) }
 }
 
 function parseTiers(v: unknown, key: string): Partial<Record<TierName, string[]>> {
@@ -480,6 +491,13 @@ export const fetchMirror = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<MirrorState> => {
     const { mirrorState } = await import('./server/mirror')
     return mirrorState(data.restoreToken)
+  })
+
+export const fetchMirrorTierPage = createServerFn({ method: 'POST' })
+  .inputValidator((d: MirrorPageInput) => parseMirrorTierPageInput(d))
+  .handler(async ({ data }): Promise<MirrorTier> => {
+    const { mirrorTierPage } = await import('./server/mirror')
+    return mirrorTierPage(data.tier, data.offset, data.restoreToken, data.limit)
   })
 
 export const submitBattleVote = createServerFn({ method: 'POST' })

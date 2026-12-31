@@ -29,6 +29,8 @@ describe('#4 games database open', () => {
     const path = join(dir, 'games.db')
     const old = new DatabaseSync(path)
     old.exec('CREATE TABLE game_users (id TEXT PRIMARY KEY, created_at TEXT, last_seen_at TEXT)')
+    old.exec(`CREATE TABLE battle_undo (user_id TEXT PRIMARY KEY, event_id INTEGER, snapshot TEXT, created_at TEXT);
+      INSERT INTO battle_undo VALUES ('u', 3, '{}', 'today')`)
     old.close()
 
     const d = openGamesDb(path)
@@ -36,6 +38,8 @@ describe('#4 games database open', () => {
     expect((d.prepare('PRAGMA journal_mode').get() as { journal_mode: string }).journal_mode).toBe('wal')
     const cols = (d.prepare('PRAGMA table_info(game_users)').all() as Array<{ name: string }>).map((c) => c.name)
     expect(cols).toContain('username')
+    expect(d.prepare('SELECT event_id, refit_at FROM battle_undo').get())
+      .toEqual({ event_id: 3, refit_at: null })
     d.close()
     // Re-opening an up-to-date database must not trip on existing columns.
     openGamesDb(path).close()

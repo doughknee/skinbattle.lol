@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { getSkinRating, runRefit, skinVoters } from './ratings'
 
 // Minimal in-memory schema covering only the tables runRefit touches.
@@ -155,4 +155,22 @@ describe('skinVoters: how many people, not how much evidence', () => {
     tierSubmit(db, 'T', { S: ['S'], D: ['a'] })
     expect(skinVoters(db, 'S')).toEqual({ members: 1, guests: 0 })
   })
+})
+
+it('recomputes if a live vote commits between solving and acquiring the write lock', () => {
+  const db = makeDb()
+  member(db, 'M')
+  vote(db, 'M', 'a', 'b', 0)
+  const exec = db.exec.bind(db)
+  const spy = vi.spyOn(db, 'exec').mockImplementationOnce((sql) => {
+    expect(sql).toBe('BEGIN IMMEDIATE')
+    vote(db, 'M', 'b', 'a', 1)
+    exec(sql)
+  })
+  const summary = runRefit(db)
+  expect(spy).toHaveBeenCalled()
+  expect(summary.events).toBe(2)
+  expect(getSkinRating(db, 'a')).toMatchObject({ rating: 1500, wins: 1, battles: 2 })
+  spy.mockRestore()
+  db.close()
 })
