@@ -313,10 +313,10 @@ function ChampionPage() {
           <span>{wardrobe.length} {wardrobe.length === 1 ? 'skin' : 'skins'}</span>
           {drought && (
             <>
-              <span aria-hidden>·</span>
+              <span aria-hidden className="max-sm:hidden">·</span>
               <Link
                 to="/rankings/drought"
-                className="inline-flex min-h-11 items-center font-semibold text-(--ab-gold) transition-colors hover:text-white"
+                className="inline-flex min-h-11 items-center font-semibold text-(--ab-gold) transition-colors hover:text-white max-sm:basis-full max-sm:justify-center"
               >
                 Last skin {drought.days.toLocaleString('en-US')}d ago
               </Link>
@@ -330,7 +330,8 @@ function ChampionPage() {
         confidence={answer.confidence}
         champion={slug}
         battleSearch={battle.search}
-        ctaLabel={battle.label}
+        hideBadge={wardrobe.length <= 1}
+        ctaLabel={wardrobe.length > 0 ? battle.label : null}
         onVote={() => ctaClick('battle')}
         emptySplash={splash}
       />
@@ -341,27 +342,29 @@ function ChampionPage() {
         summaryStats={summaryStats}
         label="How ratings work"
       >
-        {wardrobe.length >= MIN_TIER_BOARD && (
-          <Link
-            to="/battle/tier-drop"
-            search={{ set: `champion:${champion.id}` }}
-            onClick={() => ctaClick('tier-drop')}
-            className={btnSecondarySm}
-          >
-            <FontAwesomeIcon icon={faLayerGroup} className="h-4" />
-            Rank in Tier Drop
-          </Link>
-        )}
-        <ShareRanking
-          title={name}
-          champion
-          top={rows.map((r) => r.name)}
-          state={rankingState}
-          battles={battles ?? 0}
-          path={championPath}
-          pageType="champion"
-          championSlug={slug}
-        />
+        <div className="flex basis-full justify-center gap-2 sm:contents max-sm:[&>*]:min-w-0! max-sm:[&>*]:flex-1 max-sm:[&>*]:px-3! max-sm:[&>*]:text-xs!">
+          {wardrobe.length >= MIN_TIER_BOARD && (
+            <Link
+              to="/battle/tier-drop"
+              search={{ set: `champion:${champion.id}` }}
+              onClick={() => ctaClick('tier-drop')}
+              className={btnSecondarySm}
+            >
+              <FontAwesomeIcon icon={faLayerGroup} className="h-4" />
+              Rank in Tier Drop
+            </Link>
+          )}
+          <ShareRanking
+            title={name}
+            champion
+            top={rows.map((r) => r.name)}
+            state={rankingState}
+            battles={battles ?? 0}
+            path={championPath}
+            pageType="champion"
+            championSlug={slug}
+          />
+        </div>
       </RankingSummary>
 
       <ChampionTake key={`take-${slug}`} slug={slug} name={name} />

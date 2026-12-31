@@ -186,7 +186,7 @@ export default function Verdict({
 
 export function LeaderBadge({ confidence }: { confidence: AnswerConfidence }) {
   return (
-    <span className="whitespace-nowrap rounded-full border border-(--ab-gold)/35 bg-[#050a12]/90 px-2.5 py-1.5 text-center text-[10px] leading-tight font-extrabold text-(--ab-gold) uppercase xl:text-[11px] xl:tracking-wide">
+    <span className="whitespace-nowrap rounded-full border border-(--ab-gold)/35 bg-[#050a12]/90 px-2.5 py-1.5 text-center text-[11px] leading-tight font-extrabold text-(--ab-gold) uppercase xl:tracking-wide">
       {TONE[confidence].label}
     </span>
   )
@@ -212,12 +212,12 @@ export function RankingSummary({
 }) {
   return (
     <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 py-3 text-center text-sm text-(--ab-dim)">
-      <p className="tabular-nums">
+      <p className="tabular-nums max-lg:basis-full">
         {summaryStats && `${summaryStats} · `}
         {rated.toLocaleString('en-US')} of {total.toLocaleString('en-US')} rated
       </p>
       {children}
-      <details className="min-w-0 open:basis-full">
+      <details className="min-w-0 open:basis-full max-sm:basis-full">
         <summary className="mx-auto w-fit cursor-pointer py-3 font-bold text-(--ab-gold) transition-colors hover:text-white">
           {label}
         </summary>

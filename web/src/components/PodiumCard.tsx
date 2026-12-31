@@ -31,7 +31,8 @@ export function RankingHeading({
 type PodiumProps = {
   rows: RankingRow[]
   confidence: AnswerConfidence
-  ctaLabel: string
+  ctaLabel: string | null
+  hideBadge?: boolean
   champion?: string
   battleSearch?: { champion?: string; skin?: number }
   onVote: () => void
@@ -42,12 +43,13 @@ export function VisualPodium({
   rows,
   confidence,
   ctaLabel,
+  hideBadge = false,
   champion,
   battleSearch = champion ? { champion: champion.toLowerCase() } : {},
   onVote,
   emptySplash,
 }: PodiumProps) {
-  const vote = (
+  const vote = ctaLabel && (
     <Link
       to="/battle"
       search={battleSearch}
@@ -69,7 +71,7 @@ export function VisualPodium({
             className="absolute inset-0 -z-10 size-full object-cover object-[50%_24%] opacity-45"
           />
         )}
-        <LeaderBadge confidence={confidence} />
+        {!hideBadge && <LeaderBadge confidence={confidence} />}
         {vote}
       </div>
     )
@@ -86,7 +88,7 @@ export function VisualPodium({
   return (
     <div className={`relative isolate grid items-end gap-2 min-[761px]:gap-2.5 ${layout}`}>
       {rows.slice(0, 3).map((row) => (
-        <PodiumCard key={row.skinId} row={row} confidence={confidence}>
+        <PodiumCard key={row.skinId} row={row} confidence={hideBadge ? undefined : confidence}>
           {row.rank === 1 && vote}
         </PodiumCard>
       ))}
@@ -139,7 +141,7 @@ export default function PodiumCard({
             : 'bg-[linear-gradient(0deg,#040913,#050812b0_29%,transparent_68%)]'}`}
         />
         <div className="mb-auto flex w-full flex-wrap items-start justify-between gap-1 pb-4">
-          <span className={`flex shrink-0 items-center gap-1 rounded-full bg-[#0a1220]/85 px-2 py-1 font-serif text-base font-extrabold tabular-nums lg:px-2.5 lg:text-lg ${first ? 'text-(--ab-gold)' : ''}`}>
+          <span className={`flex shrink-0 items-center gap-1 rounded-full bg-[#0a1220]/85 px-2 py-1 font-serif text-base font-extrabold tabular-nums min-[761px]:max-lg:px-1.5 min-[761px]:max-lg:text-sm lg:px-2.5 lg:text-lg ${first ? 'text-(--ab-gold)' : ''}`}>
             {first && <FontAwesomeIcon icon={faCrown} />}
             #{row.rank}
           </span>
