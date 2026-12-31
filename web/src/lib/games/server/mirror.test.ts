@@ -112,6 +112,29 @@ describe('mirrorState', () => {
     }
   })
 
+  it('clamps direct tier page inputs before slicing and computing hasMore', () => {
+    for (let i = 0; i < 25; i++) {
+      const id = `skin-${i}`
+      db.prepare("INSERT INTO catalog_skins VALUES (?, 'Lux', 'Lux', 1, ?, '')").run(id, id)
+      db.prepare("INSERT INTO user_skin_ratings VALUES ('me', ?, 1500, 1)").run(id)
+    }
+    const first = mirrorTierPage('B', 0, token)
+    expect(first.skins).toHaveLength(24)
+    expect(first.hasMore).toBe(true)
+    for (const limit of [-1, 0]) {
+      const page = mirrorTierPage('B', 0, token, limit)
+      expect(page.skins).toEqual(first.skins.slice(0, 1))
+      expect(page.hasMore).toBe(true)
+    }
+    for (const limit of [100000, NaN, Infinity]) {
+      expect(mirrorTierPage('B', -100, token, limit)).toEqual(first)
+      expect(mirrorTierPage('B', 1, token, limit).hasMore).toBe(false)
+    }
+    expect(mirrorTierPage('B', NaN, token)).toEqual(first)
+    expect(mirrorTierPage('B', 23.9, token, 1.9).hasMore).toBe(true)
+    expect(() => mirrorTierPage('X' as never, 0, token)).toThrow(RangeError)
+  })
+
   it('keeps negative gaps consistent between the inspector and contrarian takes', async () => {
     db.exec(`
       UPDATE user_skin_ratings SET rating = 1924.2 WHERE skin_id = '99007';

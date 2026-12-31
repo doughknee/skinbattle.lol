@@ -174,3 +174,34 @@ it('recomputes if a live vote commits between solving and acquiring the write lo
   spy.mockRestore()
   db.close()
 })
+
+it('converges on 500 independent wins alongside a disconnected balanced pair', () => {
+  const db = makeDb()
+  try {
+    for (let i = 0; i < 500; i++) {
+      member(db, String(i))
+      vote(db, String(i), 'A', 'B', i)
+    }
+    vote(db, '0', 'C', 'D', 500)
+    vote(db, '1', 'D', 'C', 501)
+    const fit = runRefit(db)
+    expect(fit.iterations).toBeLessThan(100)
+    const [a, b, c, d] = ['A', 'B', 'C', 'D'].map((id) => getSkinRating(db, id).rating)
+    expect(c).toBeCloseTo(d, 8)
+    expect(Math.abs((a + b) / 2 - c)).toBeLessThan(1)
+
+    // C and D have unit strength, so their Elo fixes the scale. Check the
+    // actual MM residual independently of the solver's stopping condition.
+    const pa = 10 ** ((a - c) / 400)
+    const pb = 10 ** ((b - c) / 400)
+    const shared = 500 / (pa + pb)
+    const nextA = 501 / (shared + 2 / (pa + 1))
+    const nextB = 1 / (shared + 2 / (pb + 1))
+    const maxShift = Math.max(Math.abs(Math.log(nextA / pa)), Math.abs(Math.log(nextB / pb)))
+    expect(maxShift).toBeLessThan(1e-7)
+    expect(pa).toBeCloseTo(23.32, 1)
+    expect(pb).toBeCloseTo(0.04288, 4)
+  } finally {
+    db.close()
+  }
+})

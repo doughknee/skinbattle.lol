@@ -174,21 +174,26 @@ export function mirrorTierPage(
   restoreToken?: string | null,
   limit = MIRROR_PAGE_SIZE,
 ): MirrorTier {
+  const start = Number.isFinite(offset) ? Math.max(0, Math.trunc(offset)) : 0
+  const size = Number.isFinite(limit)
+    ? Math.min(MIRROR_PAGE_SIZE, Math.max(1, Math.trunc(limit)))
+    : MIRROR_PAGE_SIZE
+  const i = TIER_FLOORS.findIndex(([name]) => name === tier)
+  if (i < 0) throw new RangeError('Invalid Mirror tier')
   const db = getDb()
   const user = peekUserReadOnly(db, restoreToken)
   if (!user) return { tier, total: 0, skins: [], hasMore: false }
-  const i = TIER_FLOORS.findIndex(([name]) => name === tier)
   const floor = TIER_FLOORS[i][1]
   const ceiling = i === 0 ? Infinity : TIER_FLOORS[i - 1][1]
   const rows = db.prepare(
     `SELECT *, COUNT(*) OVER () AS total FROM (${RATED_ROWS})
      WHERE personal >= ? AND personal < ?
      ORDER BY personal DESC, skinId LIMIT ? OFFSET ?`,
-  ).all(user.id, floor, ceiling, limit, offset) as unknown as (RatedRow & { total: number })[]
+  ).all(user.id, floor, ceiling, size, start) as unknown as (RatedRow & { total: number })[]
   const total = rows[0]?.total ?? Number(db.prepare(
     `SELECT COUNT(*) AS n FROM (${RATED_ROWS}) WHERE personal >= ? AND personal < ?`,
   ).get(user.id, floor, ceiling)?.n)
-  return { tier, total, skins: rows.map(toMirrorSkin), hasMore: offset + rows.length < total }
+  return { tier, total, skins: rows.map(toMirrorSkin), hasMore: start + rows.length < total }
 }
 
 function buildContrarian(db: DatabaseSync, rows: RatedRow[]): ContrarianTake[] {

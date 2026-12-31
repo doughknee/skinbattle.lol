@@ -1169,18 +1169,31 @@ function PopulatedMirror({ state }: { state: MirrorState }) {
     if (!pending || failed) return
     let cancelled = false
     const offset = pending.skins.length
-    const limit = wholeBoard ? 120 : Math.min(120, target - offset)
+    const limit = wholeBoard ? PAGE_SIZE : Math.min(PAGE_SIZE, target - offset)
     fetchMirrorTierPage({
       data: { restoreToken: state.guestToken, tier: pending.tier, offset, limit },
     }).then((result) => {
       if (cancelled) return
-      const skins = [...pending.skins, ...result.skins]
-      if (result.total !== pending.total || new Set(skins.map((s) => s.skinId)).size !== skins.length) {
-        // The tier changed between pages. Discard inconsistent results.
-        setFailed(true)
-        return
-      }
-      setTiers((current) => current.map((t) => t === pending ? { ...result, skins } : t))
+      // A live vote can move skins across page or tier boundaries. Prefer
+      // the newest data for an overlapping ID and use the server's new total.
+      const incoming = new Map(result.skins.map((skin) => [skin.skinId, skin]))
+      const merged = new Map(pending.skins.map((skin) => [skin.skinId, skin]))
+      for (const [id, skin] of incoming) merged.set(id, skin)
+      const skins = [...merged.values()]
+      // If shifting offsets left a gap at the end or made no progress,
+      // restart this tier at zero instead of repeating a stale offset.
+      const restart = skins.length > result.total ||
+        (skins.length < result.total && (!result.hasMore || skins.length === offset))
+      setTiers((current) => current.map((t) => {
+        if (t === pending) {
+          return restart
+            ? { ...result, skins: [], hasMore: result.total > 0 }
+            : { ...result, skins }
+        }
+        const remaining = t.skins.filter((skin) => !incoming.has(skin.skinId))
+        const moved = t.skins.length - remaining.length
+        return moved ? { ...t, skins: remaining, total: t.total - moved } : t
+      }))
     }).catch(() => {
       if (!cancelled) setFailed(true)
     })

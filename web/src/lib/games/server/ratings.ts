@@ -667,6 +667,61 @@ export function runRefit(db: DatabaseSync): RefitSummary {
   }
 }
 
+type Match = { i: string; j: string; n: number }
+
+// The phantom contributes a prior, not an edge between real opponents.
+function matchComponents(ids: string[], matches: Match[]): string[][] {
+  const neighbors = new Map(ids.map((id) => [id, [] as string[]]))
+  for (const { i, j } of matches) {
+    neighbors.get(i)!.push(j)
+    neighbors.get(j)!.push(i)
+  }
+  const components: string[][] = []
+  const seen = new Set<string>()
+  for (const id of ids) {
+    if (seen.has(id)) continue
+    const group = [id]
+    seen.add(id)
+    for (const skin of group) {
+      for (const other of neighbors.get(skin)!) {
+        if (seen.has(other)) continue
+        seen.add(other)
+        group.push(other)
+      }
+    }
+    components.push(group)
+  }
+  return components
+}
+
+// Scaling an entire connected component preserves every real matchup.
+// Maximize the fixed phantom likelihood along that direction. Its derivative
+// in log(scale), apart from BT_PRIOR, is sum((1 - x)/(1 + x)), x = scale * p.
+// It decreases strictly, and for two skins its root gives reciprocal strengths.
+function optimizeScale(group: string[], p: Map<string, number>): void {
+  let scale = 1
+  if (group.length === 2) {
+    scale = 1 / Math.sqrt(p.get(group[0])! * p.get(group[1])!)
+  } else {
+    for (let step = 0; step < 20; step++) {
+      let gradient = 0
+      let curvature = 0
+      for (const id of group) {
+        const x = scale * p.get(id)!
+        gradient += (1 - x) / (1 + x)
+        curvature += 2 * x / (1 + x) ** 2
+      }
+      const shift = gradient / curvature
+      if (Math.abs(shift) < 1e-12) break
+      // Bound the Newton step when strengths start far out in the tails.
+      scale *= Math.exp(Math.max(-1, Math.min(1, shift)))
+    }
+  }
+  if (scale !== 1) {
+    for (const id of group) p.set(id, p.get(id)! * scale)
+  }
+}
+
 function solveRefit(db: DatabaseSync) {
   // Weigh by the voter's CURRENT trust tier, not the tier recorded at vote
   // time - this is what makes guest→member conversion retroactive.
@@ -804,6 +859,11 @@ function solveRefit(db: DatabaseSync) {
   }
 
   const ids = [...games.keys()]
+  const matches = Array.from(pairs, ([key, n]) => {
+    const sep = key.indexOf('|')
+    return { i: key.slice(0, sep), j: key.slice(sep + 1), n }
+  })
+  const components = matchComponents(ids, matches)
   const p = new Map(ids.map((id) => [id, 1]))
   let iterations = 0
   for (let iter = 0; ids.length && iter < 500; iter++) {
@@ -812,10 +872,7 @@ function solveRefit(db: DatabaseSync) {
     const denom = new Map(
       ids.map((id) => [id, (2 * BT_PRIOR) / (p.get(id)! + 1)]),
     )
-    for (const [key, n] of pairs) {
-      const sep = key.indexOf('|')
-      const i = key.slice(0, sep)
-      const j = key.slice(sep + 1)
+    for (const { i, j, n } of matches) {
       const s = n / (p.get(i)! + p.get(j)!)
       denom.set(i, denom.get(i)! + s)
       denom.set(j, denom.get(j)! + s)
@@ -826,6 +883,8 @@ function solveRefit(db: DatabaseSync) {
       maxShift = Math.max(maxShift, Math.abs(Math.log(next / p.get(id)!)))
       p.set(id, next)
     }
+    // Check the unaccelerated MM residual so scaling cannot mask a bad fit.
+    for (const group of components) optimizeScale(group, p)
     if (maxShift < 1e-7) break
   }
 
