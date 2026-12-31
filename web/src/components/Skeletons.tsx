@@ -199,7 +199,7 @@ export function ChampionDetailSkeleton({ quip }: { quip: string }) {
 export function AccountTabSkeleton() {
   return (
     <div
-      className={`${panelCard} animate-fade-in w-full max-w-md p-8`}
+      className={`${panelCard} animate-fade-in w-full max-w-3xl p-5 sm:p-7`}
       aria-hidden
     >
       <div className="mb-5 space-y-2">

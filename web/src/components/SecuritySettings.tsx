@@ -5,7 +5,7 @@
 // email code) per Logto's verification model. Passkeys and 2FA stay on the
 // hosted security page for now.
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faArrowUpRightFromSquare } from '@fortawesome/free-solid-svg-icons'
 import { Spinner } from '~/components/Skeletons'
@@ -27,10 +27,50 @@ import {
 // Shared controls for the identity and security sections of the Account card.
 export const sectionLabel = `${eyebrowClass} mb-3`
 export const accountButton = `${btnSecondarySm} max-w-full shrink-0 py-2 wrap-anywhere focus-visible:border-(--ab-gold)`
+export const dangerButton =
+  'inline-flex min-h-11 min-w-11 max-w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border border-danger-border/60 bg-[#0b1524] px-5 text-sm font-bold text-danger transition-colors duration-150 hover:border-danger-border hover:bg-danger-surface/60 disabled:cursor-not-allowed disabled:opacity-50'
 const submitButton = `${btnPrimarySm} max-w-full shrink-0 py-2 wrap-anywhere normal-case! tracking-normal!`
 export const inputClass =
-  'min-h-11 min-w-0 w-full rounded-full border border-white/12 bg-[#0a1220] px-4 text-base text-white placeholder:text-(--ab-dim) focus:border-(--ab-gold)/60 focus:ring-1 focus:ring-(--ab-gold) sm:text-sm'
-const proofPanel = `${panelCard} mt-3 p-3 wrap-anywhere sm:p-4`
+  'min-h-11 min-w-0 w-full rounded-full border border-white/12 bg-[#060b14] px-4 text-base text-white transition-colors placeholder:text-(--ab-dim) hover:border-white/20 focus:border-(--ab-gold)/70 focus:ring-2 focus:ring-(--ab-gold)/35 disabled:opacity-60 sm:text-sm'
+
+// One settings card on the Account tab (Profile, Sign-in & security,
+// Session). Each opens with a SettingsHeader.
+export const settingsSection = `${panelCard} min-w-0 p-5 wrap-anywhere sm:p-7`
+
+export function SettingsHeader({
+  id,
+  title,
+  description,
+}: {
+  id: string
+  title: string
+  description: string
+}) {
+  return (
+    <header className="mb-5 border-b border-white/[0.08] pb-4">
+      <h2 id={id} className="font-serif text-lg font-bold text-white sm:text-xl">
+        {title}
+      </h2>
+      <p className="mt-1 text-sm text-(--ab-dim)">{description}</p>
+    </header>
+  )
+}
+
+function SecurityShell({ children }: { children: ReactNode }) {
+  return (
+    <section aria-labelledby="settings-security" className={settingsSection}>
+      <SettingsHeader
+        id="settings-security"
+        title="Sign-in & security"
+        description="Email, password and the accounts you sign in with."
+      />
+      {children}
+    </section>
+  )
+}
+// Nested inside a settings card, so one step darker than the card itself.
+const insetPanel = 'rounded-lg border border-white/10 bg-[#060b14]'
+const proofPanel = `${insetPanel} mt-3 p-3 wrap-anywhere sm:p-4`
 
 // Identity-proof records live ~10 minutes server-side; reuse one across
 // operations but refresh comfortably before the edge.
@@ -49,8 +89,14 @@ export default function SecuritySettings() {
     'loading',
   )
   const [connectors, setConnectors] = useState<SocialConnector[]>([])
-  // Which row's flow is expanded; one at a time keeps the card calm.
+  // Which row's flow is expanded - an editor ('email', 'password',
+  // 'social:<target>') or a disconnect confirm ('confirm:<target>'). One at a
+  // time keeps the card calm.
   const [open, setOpen] = useState<string | null>(null)
+  // Open `key`, or close it only if it is still the open one - closing a
+  // stale panel never clears an unrelated editor.
+  const toggle = (key: string) => (v: boolean) =>
+    setOpen((cur) => (v ? key : cur === key ? null : cur))
   const proofRef = useRef<Proof | null>(null)
 
   const reload = useCallback(async () => {
@@ -89,13 +135,12 @@ export default function SecuritySettings() {
 
   if (status === 'loading') {
     return (
-      <div className="mb-6 border-b border-(--ab-line) pb-6">
-        <div className={sectionLabel}>Sign-in & security</div>
-        <div className="flex items-center gap-3 py-2 text-sm text-grey1">
+      <SecurityShell>
+        <div className="flex items-center gap-3 py-2 text-sm text-(--ab-dim)">
           <Spinner className="h-4 w-4" />
           Loading…
         </div>
-      </div>
+      </SecurityShell>
     )
   }
 
@@ -109,60 +154,62 @@ export default function SecuritySettings() {
   const staleGrant = account.identities === undefined
 
   return (
-    <div className="mb-6 border-b border-(--ab-line) pb-6">
-      <div className={sectionLabel}>Sign-in & security</div>
-
-      {'primaryEmail' in account && (
-        <EmailRow
-          account={account}
-          open={open === 'email'}
-          setOpen={(v) => setOpen(v ? 'email' : null)}
-          getToken={getAccountToken}
-          cachedProof={cachedProof}
-          storeProof={storeProof}
-          onDone={reload}
-        />
-      )}
-
-      {account.hasPassword !== undefined && (
-        <PasswordRow
-          account={account}
-          open={open === 'password'}
-          setOpen={(v) => setOpen(v ? 'password' : null)}
-          getToken={getAccountToken}
-          cachedProof={cachedProof}
-          storeProof={storeProof}
-          onDone={reload}
-        />
-      )}
-
-      <div className="mt-4">
-        <div className="mb-2 text-sm text-grey1">Connected accounts</div>
-        {staleGrant ? (
-          <p className="text-sm text-grey1">
-            Sign out and back in to manage connected accounts.
-          </p>
-        ) : connectors.length === 0 ? (
-          <p className="text-sm text-grey1">No social connectors available.</p>
-        ) : (
-          connectors.map((c) => (
-            <SocialRow
-              key={c.id}
-              connector={c}
-              account={account}
-              open={open === `social:${c.target}`}
-              setOpen={(v) => setOpen(v ? `social:${c.target}` : null)}
-              getToken={getAccountToken}
-              cachedProof={cachedProof}
-              storeProof={storeProof}
-              onDone={reload}
-            />
-          ))
+    <SecurityShell>
+      <div className="divide-y divide-white/[0.08]">
+        {'primaryEmail' in account && (
+          <EmailRow
+            account={account}
+            open={open === 'email'}
+            setOpen={toggle('email')}
+            getToken={getAccountToken}
+            cachedProof={cachedProof}
+            storeProof={storeProof}
+            onDone={reload}
+          />
         )}
+
+        {account.hasPassword !== undefined && (
+          <PasswordRow
+            account={account}
+            open={open === 'password'}
+            setOpen={toggle('password')}
+            getToken={getAccountToken}
+            cachedProof={cachedProof}
+            storeProof={storeProof}
+            onDone={reload}
+          />
+        )}
+
+        <div className="py-4 first:pt-0">
+          <div className="mb-3 text-sm font-semibold text-(--ab-dim)">Connected accounts</div>
+          {staleGrant ? (
+            <p className="text-sm text-(--ab-dim)">
+              Sign out and back in to manage connected accounts.
+            </p>
+          ) : connectors.length === 0 ? (
+            <p className="text-sm text-(--ab-dim)">No social connectors available.</p>
+          ) : (
+            connectors.map((c) => (
+              <SocialRow
+                key={c.id}
+                connector={c}
+                account={account}
+                open={open === `social:${c.target}`}
+                setOpen={toggle(`social:${c.target}`)}
+                confirming={open === `confirm:${c.target}`}
+                setConfirming={toggle(`confirm:${c.target}`)}
+                getToken={getAccountToken}
+                cachedProof={cachedProof}
+                storeProof={storeProof}
+                onDone={reload}
+              />
+            ))
+          )}
+        </div>
       </div>
 
       <HostedSecurityLink />
-    </div>
+    </SecurityShell>
   )
 }
 
@@ -197,7 +244,7 @@ function VerifyIdentityPanel({
     // Nothing to verify against. Setting a password is allowed without
     // proof in exactly this state, so point there.
     return (
-      <p className="mt-2 text-sm text-grey1">
+      <p className="mt-2 text-sm text-(--ab-dim)">
         Set a password first - with no password or email on the account,
         there's nothing to verify you with yet.
       </p>
@@ -264,7 +311,7 @@ function VerifyIdentityPanel({
 
   return (
     <div className={proofPanel}>
-      <p className="mb-3 text-sm text-grey1">
+      <p className="mb-3 text-sm text-(--ab-dim)">
         First, let's verify it's you.
       </p>
 
@@ -405,10 +452,10 @@ function EmailRow({
   onDone,
 }: RowProps) {
   return (
-    <div className="mb-4">
-      <div className="flex items-center justify-between gap-3">
+    <div className="py-4 first:pt-0">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-sm text-grey1">Email</div>
+          <div className="text-sm text-(--ab-dim)">Email</div>
           <div className="text-base font-semibold wrap-anywhere text-white">
             {account.primaryEmail ?? 'Not set'}
           </div>
@@ -527,7 +574,7 @@ function EmailEditor({
         </div>
       ) : (
         <div>
-          <p className="mb-2 text-sm text-grey1">
+          <p className="mb-2 text-sm text-(--ab-dim)">
             We sent a code to <span className="text-white">{trimmed}</span>.
           </p>
           <div className="flex flex-wrap items-center gap-2 sm:[&>input]:flex-1">
@@ -585,10 +632,10 @@ function PasswordRow({
   )
 
   return (
-    <div className="mb-4">
-      <div className="flex items-center justify-between gap-3">
+    <div className="py-4 first:pt-0">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="text-sm text-grey1">Password</div>
+          <div className="text-sm text-(--ab-dim)">Password</div>
           <div className="text-base font-semibold text-white">
             {hasPassword ? '••••••••' : 'Not set'}
           </div>
@@ -697,9 +744,18 @@ function SocialRow({
   cachedProof,
   storeProof,
   onDone,
-}: RowProps & { connector: SocialConnector }) {
+  confirming,
+  setConfirming,
+}: RowProps & {
+  connector: SocialConnector
+  // Disconnecting asks first, inline: confirm -> identity proof -> unlink.
+  // Lives in the parent's shared `open` so only one panel shows at a time.
+  confirming: boolean
+  setConfirming: (confirming: boolean) => void
+}) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const linked = !!account.identities?.[connector.target]
 
   const start = async (proofId: string) => {
@@ -710,14 +766,8 @@ function SocialRow({
       const token = await getToken()
       if (!token) throw new Error('Please sign in again.')
       if (linked) {
-        if (
-          !window.confirm(
-            `Disconnect ${connector.name}? You'll no longer be able to sign in with it.`,
-          )
-        ) {
-          setOpen(false)
-          return
-        }
+        // The inline confirm panel already got an explicit yes before the
+        // proof gate opened.
         await accountApi.unlinkIdentity(token, connector.target, proofId)
         toast(`${connector.name} disconnected`, 'success')
         setOpen(false)
@@ -757,7 +807,7 @@ function SocialRow({
 
   return (
     <div className="mb-2">
-      <div className={`${panelCard} flex items-center justify-between gap-3 px-3 py-2`}>
+      <div className={`${insetPanel} flex items-center justify-between gap-3 px-3 py-2`}>
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           {connector.logo && (
             <img src={connector.logo} alt="" className="h-5 w-5 rounded-md" />
@@ -770,13 +820,25 @@ function SocialRow({
           )}
         </div>
         <button
-          onClick={() => setOpen(!open)}
+          ref={triggerRef}
+          onClick={() => {
+            setError('')
+            if (open || confirming) {
+              setConfirming(false)
+              setOpen(false)
+            } else if (linked) {
+              setConfirming(true)
+            } else {
+              setOpen(true)
+            }
+          }}
           disabled={busy}
+          aria-expanded={open || confirming}
           className={accountButton}
         >
           {busy ? (
             <Spinner className="h-4 w-4" />
-          ) : open ? (
+          ) : open || confirming ? (
             'Close'
           ) : linked ? (
             'Disconnect'
@@ -785,6 +847,19 @@ function SocialRow({
           )}
         </button>
       </div>
+      {confirming && !open && (
+        <InlineConfirm
+          title={`Disconnect ${connector.name}?`}
+          body={`You'll no longer be able to sign in with ${connector.name}.`}
+          confirmLabel="Disconnect"
+          onConfirm={() => setOpen(true)}
+          onCancel={() => {
+            setConfirming(false)
+            // Hand focus back to the row's Disconnect trigger.
+            requestAnimationFrame(() => triggerRef.current?.focus())
+          }}
+        />
+      )}
       {open && (
         <ProofGate
           account={account}
@@ -810,7 +885,7 @@ function StartOnProof({ run }: { run: () => void }) {
     run()
   }, [run])
   return (
-    <div className="mt-2 flex items-center gap-3 py-1 text-sm text-grey1">
+    <div className="mt-2 flex items-center gap-3 py-1 text-sm text-(--ab-dim)">
       <Spinner className="h-4 w-4" />
       Working…
     </div>
@@ -818,6 +893,59 @@ function StartOnProof({ run }: { run: () => void }) {
 }
 
 // ─── shared bits ────────────────────────────────────────────────────────────
+
+// Two-step inline confirmation used instead of window.confirm: the panel
+// states the consequence, then offers an explicit confirm and a cancel.
+export function InlineConfirm({
+  title,
+  body,
+  confirmLabel,
+  onConfirm,
+  onCancel,
+  busy = false,
+  className = 'mt-3',
+}: {
+  title: string
+  body: string
+  confirmLabel: string
+  onConfirm: () => void
+  onCancel: () => void
+  busy?: boolean
+  className?: string
+}) {
+  const bodyId = useId()
+  return (
+    <div
+      role="group"
+      aria-label={title}
+      aria-describedby={bodyId}
+      className={`${className} rounded-lg border border-danger-border/50 bg-danger-surface/25 p-4 wrap-anywhere`}
+    >
+      <p className="font-bold text-white">{title}</p>
+      <p id={bodyId} className="mt-1 text-sm text-(--ab-dim)">{body}</p>
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+        <button
+          type="button"
+          onClick={onConfirm}
+          disabled={busy}
+          className={dangerButton}
+        >
+          {busy ? <Spinner className="h-4 w-4" /> : confirmLabel}
+        </button>
+        {/* Focus lands on the safe choice, never the destructive one. */}
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={busy}
+          autoFocus
+          className={accountButton}
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  )
+}
 
 interface RowProps {
   account: AccountInfo
@@ -839,7 +967,7 @@ function HostedSecurityLink() {
       href={`${endpoint.replace(/\/$/, '')}/account/security`}
       target="_blank"
       rel="noopener noreferrer"
-      className={`${accountButton} mt-4 w-full`}
+      className={`${accountButton} mt-2 w-full`}
     >
       Passkeys &amp; two-step verification
       <FontAwesomeIcon icon={faArrowUpRightFromSquare} className="h-3" />
@@ -854,9 +982,8 @@ function HostedFallback() {
   const endpoint = getPublicConfig().logtoEndpoint
   if (!endpoint) return null
   return (
-    <div className="mb-6 border-b border-(--ab-line) pb-6">
-      <div className={sectionLabel}>Sign-in & security</div>
-      <p className="mb-3 text-sm text-grey1">
+    <SecurityShell>
+      <p className="mb-4 text-sm text-(--ab-dim)">
         Password, passkeys, and two-step verification are managed on our
         sign-in service.
       </p>
@@ -869,6 +996,6 @@ function HostedFallback() {
         Manage sign-in &amp; security
         <FontAwesomeIcon icon={faArrowUpRightFromSquare} className="h-3" />
       </a>
-    </div>
+    </SecurityShell>
   )
 }

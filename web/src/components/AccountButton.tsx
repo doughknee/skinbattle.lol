@@ -80,42 +80,59 @@ export default function AccountButton() {
   // auth state is unknown - render a placeholder instead of flashing
   // "Sign in" at a signed-in user on every page load.
   if (isLoading) {
+    // A cached profile means a returning signed-in user: size the skeleton
+    // like the avatar (not the Sign in pill) so it doesn't shift on resolve.
+    const likelySignedIn = Boolean(profile.username || profile.avatarChampionId)
     return (
       <div
         aria-hidden
-        className="h-11 w-11 animate-pulse rounded-full border border-white/10 bg-white/[0.05] xl:w-28"
+        className={
+          likelySignedIn
+            ? 'h-11 w-11 shrink-0 animate-pulse rounded-full border border-white/10 bg-white/[0.05] lg:w-28'
+            : 'h-11 w-11 shrink-0 animate-pulse rounded-full border border-white/10 bg-white/[0.05] min-[380px]:w-[4.5rem] lg:w-28'
+        }
       />
     )
   }
 
-  const label = isAuthenticated ? (profile.username ?? 'Account') : 'Sign in'
+  if (!isAuthenticated) {
+    // A labelled gold pill from 380px up, so it never reads as a mystery
+    // icon next to Search and Menu. The icon carries it below 380px.
+    return (
+      <button
+        onClick={() => login()}
+        type="button"
+        aria-label="Sign in"
+        title="Sign in"
+        className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border border-(--ab-gold)/55 bg-(--ab-gold)/14 text-xs font-extrabold whitespace-nowrap text-[#f0d27a] transition-colors duration-150 hover:border-(--ab-gold) hover:bg-(--ab-gold) hover:text-(--ab-base) min-[380px]:px-3.5 xl:px-4"
+      >
+        <FontAwesomeIcon
+          icon={faRightToBracket}
+          className="h-4! min-[380px]:max-xl:hidden!"
+        />
+        <span className="hidden min-[380px]:inline">Sign in</span>
+      </button>
+    )
+  }
+
+  const label = profile.username ?? 'Account'
 
   return (
     <button
-      onClick={() => {
-        if (isAuthenticated) {
-          navigate({ to: '/profile' })
-        } else {
-          login()
-        }
-      }}
+      onClick={() => navigate({ to: '/profile' })}
       type="button"
-      aria-label={isAuthenticated ? `Profile: ${label}` : 'Sign in'}
-      title={isAuthenticated ? 'Your profile' : 'Sign in'}
-      className={`flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-full border transition-all duration-150 ${
-        isAuthenticated
-          ? 'border-white/12 bg-white/[0.05] text-sm font-bold text-white hover:border-(--ab-gold)/50 xl:pl-1.5 xl:pr-3.5'
-          : 'border-(--ab-gold)/50 bg-(--ab-gold)/14 text-xs font-extrabold uppercase tracking-[0.08em] text-white hover:border-(--ab-gold) hover:bg-(--ab-gold) hover:text-(--ab-base) xl:px-4'
-      }`}
+      aria-label={`Profile: ${label}`}
+      title="Your profile"
+      className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border border-white/12 bg-[#0a1220] text-sm font-bold text-white ring-(--ab-gold)/25 transition-[border-color,box-shadow,color] duration-150 hover:border-(--ab-gold)/60 hover:text-(--ab-gold) hover:ring-2 lg:pr-3.5 lg:pl-1.5"
     >
-      {isAuthenticated && profile.avatarChampionId ? (
+      {profile.avatarChampionId ? (
         <AccountAvatar championId={profile.avatarChampionId} />
-      ) : isAuthenticated ? (
-        accountIcon
       ) : (
-        <FontAwesomeIcon icon={faRightToBracket} className="h-4!" />
+        accountIcon
       )}
-      <span className="hidden max-w-[9rem] truncate xl:inline">{label}</span>
+      <span className="hidden max-w-[6.5rem] truncate lg:inline xl:max-w-[9rem]">
+        {label}
+      </span>
     </button>
   )
 }

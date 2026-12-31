@@ -228,8 +228,8 @@ export const SITE_SECTIONS: SiteSection[] = [
 ]
 
 // ─── Footer columns - the full sitemap, curated by intent ───────────────────
-// Rendered by Footer.tsx. The Explore column also gets a Search button (a ⌘K
-// action, not a page), appended in the component.
+// Rendered by Footer.tsx. Search (a Ctrl K action, not a page) rides in the
+// footer's brand column instead of a sitemap column.
 
 export const FOOTER_COLUMNS: { title: string; pages: SitePage[] }[] = [
   {

@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { faLink, faLinkSlash } from '@fortawesome/free-solid-svg-icons'
+import { StatePanel } from '~/components/EmptyState'
 import { Spinner } from '~/components/Skeletons'
 import { toast } from '~/components/Toaster'
 import { useAuth } from '~/lib/useAuth'
 import { accountApi, type AccountApiError } from '~/lib/accountApi'
 import { clearSocialLinkStash, loadSocialLinkStash } from '~/lib/socialLink'
-import { btnChip } from '~/lib/ui'
+import { btnPrimarySm, btnSecondarySm } from '~/lib/ui'
 
 // Where Discord/Google land after the user approves connecting their
 // account (the redirectUri SecuritySettings registered with Logto's social
@@ -92,29 +94,41 @@ function SocialCallback() {
     })()
   }, [isLoading, isAuthenticated, getAccountToken, navigate])
 
+  const back = () => navigate({ to: '/profile', search: { tab: 'account' } })
+
+  // __root already wraps every route in the page main element, so this is a
+  // section.
   return (
-    <main className="flex min-h-[60vh] flex-col items-center justify-center gap-6 px-6 text-center">
+    <section
+      aria-live="polite"
+      className="mx-auto flex min-h-[70vh] max-w-2xl items-center px-4 pt-28 pb-16 sm:px-6"
+    >
       {error ? (
-        <>
-          <h1 className="font-serif text-2xl font-bold text-white">
-            Connection failed
-          </h1>
-          <p className="max-w-md text-sm text-(--ab-dim)">{error}</p>
-          <button
-            onClick={() =>
-              navigate({ to: '/profile', search: { tab: 'account' } })
-            }
-            className={btnChip}
-          >
-            Back to profile
-          </button>
-        </>
+        <StatePanel icon={faLinkSlash} danger>
+          <h1 className="ab-page-title">Connection failed</h1>
+          <p className="mt-3 mb-8 max-w-md text-(--ab-dim) sm:text-lg">{error}</p>
+          <div className="flex w-full flex-col justify-center gap-3 sm:flex-row">
+            <button type="button" onClick={back} className={btnPrimarySm}>
+              Back to Account settings
+            </button>
+            <Link to="/" className={btnSecondarySm}>
+              Go home
+            </Link>
+          </div>
+        </StatePanel>
       ) : (
-        <>
-          <Spinner className="h-8 w-8" />
-          <p className="text-sm text-(--ab-gold)">Connecting your account…</p>
-        </>
+        <StatePanel icon={faLink}>
+          <div className="flex flex-col items-center gap-4" role="status">
+            <Spinner className="h-8 w-8" />
+            <p className="font-serif text-xl font-bold text-white">
+              Connecting your account…
+            </p>
+            <p className="text-sm text-(--ab-dim)">
+              Hang tight - this only takes a moment.
+            </p>
+          </div>
+        </StatePanel>
       )}
-    </main>
+    </section>
   )
 }

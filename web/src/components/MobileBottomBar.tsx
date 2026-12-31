@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useRouter, useRouterState } from '@tanstack/react-router'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { activeDoor, HOME, PRIMARY_NAV } from '~/lib/siteMap'
-import { NavMenu } from './Navbar'
+import { NavMenu, navMenuPanel } from './Navbar'
 
 const tabs = [{ ...HOME, id: 'home' }, ...PRIMARY_NAV] as const
 
@@ -58,7 +58,7 @@ export default function MobileBottomBar() {
   return (
     <nav
       aria-label="Quick navigation"
-      className="fixed inset-x-0 bottom-0 z-50 bg-[#060b14] pb-[env(safe-area-inset-bottom)] font-sans before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-linear-to-r before:from-transparent before:via-[#d6b66f]/40 before:to-transparent md:hidden"
+      className="fixed inset-x-0 bottom-0 z-50 bg-[#050a12] pb-[env(safe-area-inset-bottom)] font-sans shadow-[0_-10px_30px_#00000060] before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-linear-to-r before:from-transparent before:via-[#d6b66f]/45 before:to-transparent md:hidden"
     >
       <div className="grid h-16 grid-cols-5">
         {tabs.map((tab) => {
@@ -70,7 +70,13 @@ export default function MobileBottomBar() {
           }`
           const content = (
             <>
-              <span className={`grid place-items-center rounded-full px-4 py-1 ${current ? 'bg-[#d6b66f]/16' : ''}`}>
+              <span
+                className={`grid place-items-center rounded-full px-4 py-1 transition-colors ${
+                  current
+                    ? 'bg-(--ab-gold)/16 inset-ring inset-ring-(--ab-gold)/30'
+                    : ''
+                }`}
+              >
                 <FontAwesomeIcon icon={tab.icon} className="h-5! text-lg" />
               </span>
               {tab.id === 'daily' ? 'Dailies' : tab.label}
@@ -112,7 +118,7 @@ export default function MobileBottomBar() {
                 className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-transparent p-0 backdrop:bg-transparent"
               >
                 {open && (
-                  <div className="absolute inset-x-3 bottom-[var(--ab-bottom-height)] z-10 mx-auto max-h-[calc(100dvh-var(--ab-bottom-height)-1rem)] max-w-sm overflow-y-auto overscroll-contain rounded-xl border border-white/12 bg-[#0b1322] p-2 shadow-2xl motion-safe:animate-fade-up motion-safe:[animation-duration:180ms]">
+                  <div className={`${navMenuPanel} absolute inset-x-3 bottom-[calc(var(--ab-bottom-height)+0.5rem)] z-10 mx-auto max-h-[calc(100dvh-var(--ab-bottom-height)-1.5rem)] max-w-sm overflow-y-auto overscroll-contain p-2 motion-safe:animate-fade-up motion-safe:[animation-duration:180ms]`}>
                     <NavMenu door={tab} dismiss={dismiss} />
                   </div>
                 )}

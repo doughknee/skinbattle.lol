@@ -84,3 +84,31 @@ export type SemanticToken = keyof typeof SEMANTIC
 // The OG cards render outside the browser and can't read the danger token, so
 // they reference the same value here directly.
 export const OG_RED = SEMANTIC.danger
+
+// ─── Arena Hub (A+B · Forged Modern Hextech) ────────────────────────────────
+// The locked site palette the app chrome now renders in (globals.css :root
+// --ab-* vars and the obsidian/gold literals in lib/ui.ts). PALETTE above
+// stays as-is because the @theme tokens and OG cards still read it; ARENA_HUB
+// is what the hosted Logto sign-in CSS mirrors, and brand.test.ts asserts
+// logto-signin-custom.css carries exactly these values.
+export const ARENA_HUB = {
+  obsidian: '#050a12',
+  surface: '#0a1220',
+  elevated: '#0e1729',
+  gold: '#d6b66f',
+  goldBright: '#f0d27a',
+  goldHover: '#e5c882',
+  goldPressed: '#b89448',
+  goldMuted: '#785a28',
+  goldBorder: '#463714',
+  textPrimary: '#f4f6fb',
+  textSecondary: '#b5bfd1',
+  textMuted: '#7a8499',
+  live: '#0ac8b9',
+} as const
+
+export type ArenaHubToken = keyof typeof ARENA_HUB
+
+// ARENA_HUB.gold as an rgb triplet, for the forged-gold rgba() glows, borders
+// and focus rings in the Logto CSS (its --sb-glow property).
+export const ARENA_GLOW_RGB = '214, 182, 111'

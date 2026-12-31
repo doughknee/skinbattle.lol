@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
-import { PALETTE, SEMANTIC, GLOW_RGB, GOLD_HOVER } from './brand'
+import { PALETTE, SEMANTIC, GLOW_RGB, ARENA_HUB, ARENA_GLOW_RGB } from './brand'
 
 // Drift guard for the brand palette. brand.ts is canonical; the two files
 // below carry literal copies because they can't import TS at runtime (Tailwind
@@ -30,36 +30,36 @@ describe('globals.css semantic tokens match brand.ts', () => {
   }
 })
 
-describe('logto-signin-custom.css matches brand.ts', () => {
-  // Each Logto semantic var maps to one brand value. Keeping this table here
-  // (rather than scattered in the CSS) means a palette change surfaces as a
-  // single failing assertion pointing at the var that drifted.
+describe('logto-signin-custom.css matches ARENA_HUB', () => {
+  // Each Logto semantic var maps to one Arena Hub value. Keeping this table
+  // here (rather than scattered in the CSS) means a palette change surfaces as
+  // a single failing assertion pointing at the var that drifted.
   const HEX: Record<string, string> = {
-    'bg-body': PALETTE.gradientTop,
-    'bg-body-base': PALETTE.gradientTop,
-    'bg-body-overlay': PALETTE.blue7,
-    'bg-float': PALETTE.blue7,
-    'bg-float-base': PALETTE.blue6,
-    'bg-float-overlay': PALETTE.blue5,
-    'bg-layer-1': PALETTE.blue6,
-    'bg-layer-2': PALETTE.blue5,
-    'bg-toast': PALETTE['grey-cool'],
-    'bg-state-unselected': PALETTE.grey3,
-    'bg-state-disabled': PALETTE.grey3,
-    'brand-30': PALETTE.gold6,
-    'brand-40': PALETTE.gold5,
-    'brand-50': PALETTE.gold4,
-    'brand-60': PALETTE.gold2,
-    'brand-70': PALETTE.gold1,
-    'brand-default': PALETTE.gold2,
-    'brand-hover': GOLD_HOVER,
-    'brand-pressed': PALETTE.gold4,
-    'brand-loading': PALETTE.gold5,
-    'type-primary': PALETTE.gold1,
-    'type-secondary': PALETTE.grey1,
-    'type-disabled': PALETTE['grey1-5'],
-    'type-link': PALETTE.gold2,
-    'line-border': PALETTE.gold6,
+    'bg-body': ARENA_HUB.obsidian,
+    'bg-body-base': ARENA_HUB.obsidian,
+    'bg-body-overlay': ARENA_HUB.surface,
+    'bg-float': ARENA_HUB.surface,
+    'bg-float-base': ARENA_HUB.obsidian,
+    'bg-float-overlay': ARENA_HUB.elevated,
+    'bg-layer-1': ARENA_HUB.surface,
+    'bg-layer-2': ARENA_HUB.elevated,
+    'bg-toast': ARENA_HUB.elevated,
+    'bg-state-unselected': ARENA_HUB.elevated,
+    'bg-state-disabled': ARENA_HUB.elevated,
+    'brand-30': ARENA_HUB.goldBorder,
+    'brand-40': ARENA_HUB.goldMuted,
+    'brand-50': ARENA_HUB.goldPressed,
+    'brand-60': ARENA_HUB.gold,
+    'brand-70': ARENA_HUB.goldBright,
+    'brand-default': ARENA_HUB.gold,
+    'brand-hover': ARENA_HUB.goldHover,
+    'brand-pressed': ARENA_HUB.goldPressed,
+    'brand-loading': ARENA_HUB.goldMuted,
+    'type-primary': ARENA_HUB.textPrimary,
+    'type-secondary': ARENA_HUB.textSecondary,
+    'type-disabled': ARENA_HUB.textMuted,
+    'type-link': ARENA_HUB.gold,
+    'line-border': ARENA_HUB.goldBorder,
   }
 
   for (const [name, hex] of Object.entries(HEX)) {
@@ -69,9 +69,9 @@ describe('logto-signin-custom.css matches brand.ts', () => {
   }
 
   // The gold glow is deduped behind the file's own --sb-glow custom property,
-  // which must hold GLOW_RGB; the overlay vars then reference it.
-  it('--sb-glow holds GLOW_RGB', () => {
-    expect(logtoCss).toContain(`--sb-glow: ${GLOW_RGB};`)
+  // which must hold ARENA_GLOW_RGB; the overlay vars then reference it.
+  it('--sb-glow holds ARENA_GLOW_RGB', () => {
+    expect(logtoCss).toContain(`--sb-glow: ${ARENA_GLOW_RGB};`)
   })
   const GLOW: Record<string, string> = {
     'line-divider': '0.18',
@@ -86,6 +86,62 @@ describe('logto-signin-custom.css matches brand.ts', () => {
       )
     })
   }
+
+  it('drops the legacy hextech literals', () => {
+    for (const legacy of ['#030912', '#0a1428', '#c8aa6e', '#f0e6d2', '#a09b8c', '200, 170, 110']) {
+      expect(logtoCss).not.toContain(legacy)
+    }
+  })
+
+  it('renders the forged gold primary pill', () => {
+    const submit = logtoCss.match(/button\[type=submit\] \{([^}]+)\}/)?.[1] ?? ''
+    expect(submit).toContain('border-radius: 9999px')
+    expect(submit).toContain(`background: ${ARENA_HUB.gold}`)
+    expect(submit).toContain(`color: ${ARENA_HUB.obsidian}`)
+    expect(submit).toContain('font-weight: 800')
+    expect(submit).toContain('letter-spacing: 0.05em')
+    expect(logtoCss).toMatch(new RegExp(`button\\[type=submit\\]:hover \\{[^}]*${ARENA_HUB.goldHover}`))
+  })
+
+  it('keeps both embedded font placeholders and the two-family stack', () => {
+    expect(logtoCss).toContain('<EMBEDDED_CINZEL_WOFF2_B64>')
+    expect(logtoCss).toContain('<EMBEDDED_PLUS_JAKARTA_SANS_WOFF2_B64>')
+    expect(logtoCss).toContain("'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif")
+  })
+
+  it('carries the CrownMark lockup and stays clipped horizontally', () => {
+    expect(logtoCss).toContain('data:image/svg+xml')
+    expect(logtoCss).toContain("content: 'SKINBATTLE.LOL'")
+    expect(logtoCss).toContain('overflow-x: hidden')
+  })
+
+  it('styles text-field containers only, never checkboxes or radios', () => {
+    const field = '[class*=container]:has(> input:not([type=checkbox]):not([type=radio]))'
+    expect(logtoCss).toContain(`[class*=inputField], ${field} {`)
+    expect(logtoCss).toContain(`${field}:hover {`)
+    expect(logtoCss).toContain(`${field}:focus-within {`)
+    expect(logtoCss).not.toContain('[class*=_input] > div')
+    expect(logtoCss).not.toContain(':has(> input)')
+  })
+
+  it('caps the desktop card at 460px', () => {
+    const desktop = logtoCss.slice(logtoCss.indexOf('@media (min-width: 641px)'))
+    const viewBox = desktop.match(/\[class\*=viewBox\] \{([^}]+)\}/)?.[1] ?? ''
+    expect(viewBox).toContain('width: min(100%, 460px) !important')
+    expect(viewBox).toContain('max-width: 460px !important')
+    expect(viewBox).toContain('margin-inline: auto')
+    expect(viewBox).toContain('box-sizing: border-box')
+  })
+})
+
+describe('ARENA_GLOW_RGB tracks ARENA_HUB.gold', () => {
+  it('is gold as an rgb triplet', () => {
+    const hex = ARENA_HUB.gold.replace('#', '')
+    const rgb = [0, 2, 4]
+      .map((i) => parseInt(hex.slice(i, i + 2), 16))
+      .join(', ')
+    expect(rgb).toBe(ARENA_GLOW_RGB)
+  })
 })
 
 describe('glow tracks gold2', () => {

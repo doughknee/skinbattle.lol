@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useHandleSignInCallback, useLogto } from '@logto/react'
 import { whenPostHogReady } from '~/lib/posthog'
 import { useAuth, sessionExpiredStore } from '~/lib/useAuth'
 import { Spinner } from '~/components/Skeletons'
-import { btnPrimarySm, btnSecondarySm } from '~/lib/ui'
+import { CrownMark, Wordmark } from '~/components/Brand'
+import { btnPrimarySm, btnSecondarySm, panelCardGold } from '~/lib/ui'
 
 export const Route = createFileRoute('/callback')({
   // SSR is meaningless for an OIDC redirect handler - render only on the client.
@@ -16,17 +17,39 @@ export const Route = createFileRoute('/callback')({
   pendingComponent: Reconnecting,
 })
 
+// Full-screen Arena Hub frame for both callback states: obsidian backdrop,
+// a low gold aura, the brand lockup, and one centered gold panel.
+function CallbackFrame({ children }: { children: ReactNode }) {
+  return (
+    <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center overflow-y-auto bg-[#050a12] px-4 py-10 text-center">
+      <div
+        aria-hidden
+        className="ab-aura absolute top-1/2 left-1/2 size-[min(90vw,560px)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(214,182,111,0.28)_0%,transparent_65%)]"
+      />
+      <div className="relative flex w-full max-w-md flex-col items-center">
+        <p className="mb-6 flex items-center gap-2.5" aria-label="SkinBattle">
+          <CrownMark className="h-9 w-9" />
+          <Wordmark />
+        </p>
+        <div className={`${panelCardGold} w-full px-6 py-9 shadow-[0_24px_70px_#000000aa] sm:px-9`}>
+          {children}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function Reconnecting() {
   return (
-    <div className="fixed inset-0 flex flex-col items-center justify-center gap-6 bg-linear-220 from-gradientTop via-blue7 to-gradientBottom">
-      <Spinner className="h-10 w-10" />
-      <p
-        className="animate-pulse font-serif text-3xl font-bold text-white"
-        role="status"
-      >
-        Reconnecting to the Rift...
-      </p>
-    </div>
+    <CallbackFrame>
+      <div className="flex flex-col items-center gap-5" role="status">
+        <Spinner className="h-10 w-10" />
+        <p className="font-serif text-2xl font-bold text-balance text-white motion-safe:animate-pulse">
+          Reconnecting to the Rift...
+        </p>
+        <p className="text-sm text-(--ab-dim)">Finishing your sign-in.</p>
+      </div>
+    </CallbackFrame>
   )
 }
 
@@ -82,15 +105,15 @@ function CallbackPage() {
   // strand the user on the spinner forever - give them a way out.
   if (error || stranded) {
     return (
-      <div className="fixed inset-0 flex flex-col items-center justify-center gap-6 bg-linear-220 from-gradientTop via-blue7 to-gradientBottom px-6 text-center">
-        <p className="font-serif text-3xl font-bold text-white">
+      <CallbackFrame>
+        <h1 className="font-serif text-2xl font-bold text-balance text-white sm:text-3xl">
           Sign-in didn&apos;t complete
-        </p>
-        <p className="max-w-md text-sm text-(--ab-dim)">
+        </h1>
+        <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-(--ab-dim)">
           This can happen if the page was refreshed mid-login or the link
           expired. Trying again usually fixes it.
         </p>
-        <div className="flex flex-wrap justify-center gap-4">
+        <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
           <button type="button" onClick={login} className={btnPrimarySm}>
             Try again
           </button>
@@ -102,7 +125,7 @@ function CallbackPage() {
             Go home
           </button>
         </div>
-      </div>
+      </CallbackFrame>
     )
   }
 

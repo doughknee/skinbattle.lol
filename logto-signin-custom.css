@@ -1,17 +1,28 @@
 /*
  * Logto sign-in experience custom CSS for auth.skinbattle.lol.
- * Deployed copy lives in Logto (PATCH /api/sign-in-exp -> customCss via the
- * Management API); this file is the editable source of truth.
+ * Theme: A+B Arena Hub / Forged Modern Hextech (obsidian + forged gold),
+ * matching the app chrome on skinbattle.lol.
  *
- * <EMBEDDED_CINZEL_WOFF2_B64> is a placeholder: before applying, replace it
- * with the base64 of the Cinzel variable woff2 (latin subset) from Google
- * Fonts. It is embedded as a data: URI so the font loads without a
- * cross-origin request.
+ * Deployment:
+ * - The deployed copy lives in Logto (PATCH /api/sign-in-exp -> customCss via
+ *   the Management API); this file is the editable source of truth.
+ * - <EMBEDDED_CINZEL_WOFF2_B64> is a REQUIRED placeholder: before applying,
+ *   replace it with the base64 of the Cinzel variable woff2 (latin subset)
+ *   from Google Fonts. It is embedded as a data: URI so the font loads
+ *   without a cross-origin request.
+ * - <EMBEDDED_PLUS_JAKARTA_SANS_WOFF2_B64> is OPTIONAL: replace it with the
+ *   base64 of the Plus Jakarta Sans variable woff2 (latin subset) to match
+ *   the site's body font exactly. Left as-is, that @font-face fails quietly
+ *   and the body falls back to ui-sans-serif / system-ui.
+ * - Only two families are used, as on the site: Cinzel for display, Plus
+ *   Jakarta Sans for everything else.
  *
  * Styling notes:
  * - Colors override Logto's semantic CSS custom properties (stable across
  *   upgrades); layout hooks use Logto's public logto_* classes where
  *   possible and [class*=...] suffix matches otherwise.
+ * - Every hex below mirrors ARENA_HUB in web/src/lib/brand.ts and --sb-glow
+ *   mirrors ARENA_GLOW_RGB; brand.test.ts fails if they drift.
  * - Logto picks mobile vs desktop layout by USER-AGENT, not viewport width.
  */
 
@@ -23,36 +34,44 @@
   src: url(data:font/woff2;base64,<EMBEDDED_CINZEL_WOFF2_B64>) format('woff2');
 }
 
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url(data:font/woff2;base64,<EMBEDDED_PLUS_JAKARTA_SANS_WOFF2_B64>) format('woff2');
+}
+
 :root, body {
   color-scheme: dark;
-  /* gold2 (#c8aa6e) as an rgb triplet — the signature glow. Defined once so
-     the rgbas below don't repeat the literal. Keep in sync with GLOW_RGB in
-     web/src/lib/brand.ts (asserted by brand.test.ts). */
-  --sb-glow: 200, 170, 110;
-  --color-bg-body: #030912 !important;
-  --color-bg-body-base: #030912 !important;
-  --color-bg-body-overlay: #0a1428 !important;
-  --color-bg-float: #0a1428 !important;
-  --color-bg-float-base: #091428 !important;
-  --color-bg-float-overlay: #0a323c !important;
-  --color-bg-layer-1: #091428 !important;
-  --color-bg-layer-2: #0a323c !important;
-  --color-bg-toast: #1e282d !important;
-  --color-bg-state-unselected: #1e2328 !important;
-  --color-bg-state-disabled: #1e2328 !important;
+  /* ARENA_HUB.gold (#d6b66f) as an rgb triplet - the forged gold glow.
+     Defined once so the rgbas below don't repeat the literal. Keep in sync
+     with ARENA_GLOW_RGB in web/src/lib/brand.ts (asserted by brand.test.ts). */
+  --sb-glow: 214, 182, 111;
+  --color-bg-body: #050a12 !important;
+  --color-bg-body-base: #050a12 !important;
+  --color-bg-body-overlay: #0a1220 !important;
+  --color-bg-float: #0a1220 !important;
+  --color-bg-float-base: #050a12 !important;
+  --color-bg-float-overlay: #0e1729 !important;
+  --color-bg-layer-1: #0a1220 !important;
+  --color-bg-layer-2: #0e1729 !important;
+  --color-bg-toast: #0e1729 !important;
+  --color-bg-state-unselected: #0e1729 !important;
+  --color-bg-state-disabled: #0e1729 !important;
   --color-brand-30: #463714 !important;
   --color-brand-40: #785a28 !important;
-  --color-brand-50: #c8983c !important;
-  --color-brand-60: #c8aa6e !important;
-  --color-brand-70: #f0e6d2 !important;
-  --color-brand-default: #c8aa6e !important;
-  --color-brand-hover: #d9bb80 !important;
-  --color-brand-pressed: #c8983c !important;
+  --color-brand-50: #b89448 !important;
+  --color-brand-60: #d6b66f !important;
+  --color-brand-70: #f0d27a !important;
+  --color-brand-default: #d6b66f !important;
+  --color-brand-hover: #e5c882 !important;
+  --color-brand-pressed: #b89448 !important;
   --color-brand-loading: #785a28 !important;
-  --color-type-primary: #f0e6d2 !important;
-  --color-type-secondary: #a09b8c !important;
-  --color-type-disabled: #5b5a56 !important;
-  --color-type-link: #c8aa6e !important;
+  --color-type-primary: #f4f6fb !important;
+  --color-type-secondary: #b5bfd1 !important;
+  --color-type-disabled: #7a8499 !important;
+  --color-type-link: #d6b66f !important;
   --color-line-border: #463714 !important;
   --color-line-divider: rgba(var(--sb-glow), 0.18) !important;
   --color-overlay-brand-hover: rgba(var(--sb-glow), 0.12) !important;
@@ -60,11 +79,18 @@
   --color-overlay-brand-pressed: rgba(var(--sb-glow), 0.20) !important;
 }
 
+html, body { overflow-x: hidden; }
+
 body {
+  font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif !important;
+  font-weight: 500;
+  color: #f4f6fb;
   background:
-    linear-gradient(180deg, rgba(3, 9, 18, 0.72) 0%, rgba(3, 9, 18, 0.42) 42%, rgba(9, 20, 40, 0.90) 100%),
+    radial-gradient(ellipse 70% 55% at 50% 38%, rgba(var(--sb-glow), 0.10) 0%, transparent 70%),
+    radial-gradient(ellipse 120% 90% at 50% 50%, transparent 35%, rgba(5, 10, 18, 0.92) 100%),
+    linear-gradient(180deg, rgba(5, 10, 18, 0.78) 0%, rgba(5, 10, 18, 0.55) 42%, rgba(5, 10, 18, 0.96) 100%),
     url('https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Jhin_0.jpg') center 22% / cover no-repeat fixed,
-    #030912 !important;
+    #050a12 !important;
 }
 
 /* Shrink the card to its content everywhere. */
@@ -81,76 +107,165 @@ body {
   flex: 0 0 0 !important; height: 0 !important; min-height: 0 !important;
 }
 
-/* Wordmark in place of the Logto logo */
+/* Brand lockup: CrownMark emblem over the SKINBATTLE.LOL wordmark, in place
+   of the Logto logo. The emblem is the site's CrownMark path, inlined. */
 [class*=_logo] { display: none !important; }
 .logto_branding-header::before {
   content: 'SKINBATTLE.LOL';
   display: block;
+  padding-top: 50px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 44' fill='%23f0d27a'%3E%3Cpath d='M0 4l16 5 6 12L7 14zm8 14 12 6 4 8 4-8 12-6-16 25zM48 4L32 9l-6 12 15-7zM24 0l5 7-5 10-5-10z'/%3E%3Cpath d='M0 15l7 3 9 15L4 22zm48 0-7 3-9 15 12-11z'/%3E%3C/svg%3E") top center / 44px 40px no-repeat;
   font-family: 'Cinzel', Georgia, serif;
   font-weight: 700;
   font-size: clamp(17px, 5.2vw, 26px);
   letter-spacing: 0.14em;
-  color: #c8aa6e;
+  line-height: 1.1;
+  color: #f0d27a;
   text-align: center;
   white-space: nowrap;
-  text-shadow: 0 2px 18px rgba(var(--sb-glow), 0.25);
+  text-shadow: 0 0 18px rgba(var(--sb-glow), 0.35), 0 2px 6px rgba(5, 10, 18, 0.8);
+  filter: drop-shadow(0 0 10px rgba(255, 204, 81, 0.22));
 }
 .logto_branding-header::after {
   content: '';
   display: block;
-  width: 130px;
+  width: 140px;
   height: 1px;
-  margin: 14px auto 0;
-  background: linear-gradient(90deg, transparent, rgba(var(--sb-glow), 0.6), transparent);
+  margin: 16px auto 0;
+  background: linear-gradient(90deg, transparent, rgba(var(--sb-glow), 0.65), transparent);
 }
 [class*=headline] {
   font-family: 'Cinzel', Georgia, serif !important;
   font-size: 14px !important;
   letter-spacing: 0.06em;
-  color: #f0e6d2 !important;
+  color: #f4f6fb !important;
 }
 [class*=_title], h1 {
   font-family: 'Cinzel', Georgia, serif !important;
-  letter-spacing: 0.04em;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #f4f6fb;
 }
+[class*=description], [class*=_desc] { color: #b5bfd1 !important; }
+a { color: #d6b66f; }
+a:hover { color: #e5c882; }
 
-/* Primary button: hextech gold */
+/* Primary button: forged gold pill */
 button[type=submit] {
-  background: linear-gradient(180deg, #dcc18a 0%, #c8aa6e 55%, #b08d49 100%) !important;
-  color: #0a1428 !important;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  border-radius: 9999px !important;
+  background: #d6b66f !important;
+  color: #050a12 !important;
+  font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif !important;
+  font-weight: 800;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   font-size: 13px !important;
-  border: 1px solid #785a28 !important;
-  box-shadow: 0 4px 18px rgba(var(--sb-glow), 0.25);
+  min-height: 48px;
+  border: 1px solid #b89448 !important;
+  box-shadow: inset 0 1px rgba(255, 246, 214, 0.45), 0 6px 20px rgba(var(--sb-glow), 0.22) !important;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
 }
-button[type=submit]:hover { filter: brightness(1.07); }
+button[type=submit]:hover {
+  background: #e5c882 !important;
+  box-shadow: inset 0 1px rgba(255, 246, 214, 0.55), 0 8px 26px rgba(var(--sb-glow), 0.32) !important;
+}
+button[type=submit]:active { background: #b89448 !important; }
+button[type=submit]:focus-visible {
+  outline: 2px solid #f0d27a !important;
+  outline-offset: 3px !important;
+}
 
-input { color: #f0e6d2 !important; caret-color: #c8aa6e; }
+/* Inputs: obsidian fill, hairline border, gold focus ring */
+input {
+  color: #f4f6fb !important;
+  caret-color: #d6b66f;
+  font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif !important;
+}
+input::placeholder { color: #7a8499 !important; }
+/* Text fields only: checkboxes and radios keep Logto's own styling. */
+[class*=inputField], [class*=container]:has(> input:not([type=checkbox]):not([type=radio])) {
+  background: #050a12 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 9999px !important;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+[class*=inputField]:hover, [class*=container]:has(> input:not([type=checkbox]):not([type=radio])):hover {
+  border-color: rgba(var(--sb-glow), 0.45) !important;
+}
+[class*=inputField]:focus-within, [class*=container]:has(> input:not([type=checkbox]):not([type=radio])):focus-within {
+  border-color: #d6b66f !important;
+  box-shadow: 0 0 0 3px rgba(var(--sb-glow), 0.18) !important;
+}
 
-.logto_signature { margin-top: 18px !important; opacity: 0.75; }
+/* Social connectors (Discord / Google): obsidian pills with gold hover */
+.logto_social-link-button, button[class*=socialLinkButton], [class*=socialLinkList] button {
+  background: #0a1220 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 9999px !important;
+  color: #f4f6fb !important;
+  font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif !important;
+  font-weight: 700;
+  min-height: 48px;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.logto_social-link-button:hover, button[class*=socialLinkButton]:hover, [class*=socialLinkList] button:hover {
+  background: #0e1729 !important;
+  border-color: rgba(var(--sb-glow), 0.5) !important;
+}
+.logto_social-link-button:focus-visible, button[class*=socialLinkButton]:focus-visible, [class*=socialLinkList] button:focus-visible {
+  outline: 2px solid #d6b66f !important;
+  outline-offset: 2px !important;
+}
+[class*=divider] { color: #7a8499 !important; }
 
-/* Desktop: glass card with gold trim */
+.logto_signature { margin-top: 18px !important; opacity: 0.7; }
+
+/* Desktop: obsidian card with forged gold trim */
 @media (min-width: 641px) {
   [class*=viewBox] {
-    background: rgba(7, 16, 32, 0.80) !important;
+    position: relative;
+    /* A focused 460px auth card instead of edge-to-edge. */
+    width: min(100%, 460px) !important;
+    max-width: 460px !important;
+    margin-inline: auto;
+    box-sizing: border-box;
+    background: rgba(10, 18, 32, 0.92) !important;
     -webkit-backdrop-filter: blur(14px) saturate(1.1);
     backdrop-filter: blur(14px) saturate(1.1);
-    border: 1px solid rgba(var(--sb-glow), 0.35) !important;
-    border-radius: 16px !important;
-    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6) !important;
+    border: 1px solid rgba(214, 182, 111, 0.36) !important;
+    border-radius: 8px !important;
+    box-shadow:
+      0 1px 0 rgba(255, 246, 214, 0.06) inset,
+      0 28px 80px rgba(0, 0, 0, 0.65),
+      0 0 0 1px rgba(5, 10, 18, 0.6) !important;
     overflow: hidden;
+  }
+  /* Forged gold top accent hairline */
+  [class*=viewBox]::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 12%;
+    right: 12%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, #f0d27a, transparent);
+    opacity: 0.8;
+    pointer-events: none;
   }
   .logto_main-content { padding: 44px 44px 28px !important; }
 }
 
-/* Mobile: full-bleed; only nudge vertical rhythm, keep Logto's side padding */
+/* Mobile: full-bleed obsidian; only nudge vertical rhythm, keep Logto's
+   side padding. */
 @media (max-width: 640px) {
+  body { background-attachment: scroll !important; }
   .logto_main-content {
-    padding-top: 9vh !important;
+    padding-top: 7vh !important;
     padding-bottom: 24px !important;
+    max-width: 100vw;
+  }
+  .logto_branding-header::before {
+    padding-top: 44px;
+    background-size: 38px 35px;
   }
 }
-
-html, body { overflow-x: hidden; }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faPen, faUser } from '@fortawesome/free-solid-svg-icons'
 import LogoutButton from '~/components/LogoutButton'
@@ -6,12 +6,13 @@ import DeleteAccountButton from '~/components/DeleteAccountButton'
 import SecuritySettings, {
   accountButton,
   inputClass,
-  sectionLabel,
+  settingsSection,
+  SettingsHeader,
 } from '~/components/SecuritySettings'
 import { Spinner } from '~/components/Skeletons'
 import { toast } from '~/components/Toaster'
 import { api } from '~/lib/api'
-import { btnPrimarySm, panelCard } from '~/lib/ui'
+import { btnPrimarySm } from '~/lib/ui'
 import { useAuth } from '~/lib/useAuth'
 import { championIconUrl, useDDragonVersion } from '~/lib/ddragon'
 import { announceProfileUpdate } from '~/lib/profileCache'
@@ -24,10 +25,10 @@ const USERNAME_RE = /^[A-Za-z_][A-Za-z0-9_]{2,29}$/
 const USERNAME_HINT =
   '3-30 characters: letters, numbers, underscores. Cannot start with a number.'
 
-// The whole Account card: avatar, username, sign-in & security (email,
-// password, connected accounts - native via the Account API), logout, and
-// the danger zone. `me` is null when /me failed - the card then just shows
-// less, same as before.
+// The Account tab: three cards - Profile (avatar, username), Sign-in &
+// security (email, password, connected accounts - native via the Account
+// API), and Session (logout, then the danger zone last). `me` is null when
+// /me failed - the Profile card then just doesn't render.
 export default function AccountSettings({
   me,
   onChange,
@@ -50,23 +51,68 @@ export default function AccountSettings({
   }
 
   return (
-    <div className={`${panelCard} animate-fade-up w-full max-w-lg p-6 wrap-anywhere sm:p-8`}>
-      {me && <AvatarSection me={me} save={saveProfile} />}
-      {me?.username && <UsernameSection me={me} save={saveProfile} />}
+    <div className="animate-fade-up grid w-full max-w-3xl min-w-0 gap-5">
+      {me && (
+        <section aria-labelledby="settings-profile" className={settingsSection}>
+          <SettingsHeader
+            id="settings-profile"
+            title="Profile"
+            description="How you show up on leaderboards and across the site."
+          />
+          <div className="divide-y divide-white/[0.08]">
+            <AvatarSection me={me} save={saveProfile} />
+            {me.username && <UsernameSection me={me} save={saveProfile} />}
+          </div>
+        </section>
+      )}
 
       <SecuritySettings />
 
-      <LogoutButton />
+      <section aria-labelledby="settings-session" className={settingsSection}>
+        <SettingsHeader
+          id="settings-session"
+          title="Session"
+          description="Sign out here, or remove your account for good."
+        />
+        <SettingsRow
+          label="Sign out"
+          hint="Ends your session on this device."
+        >
+          <LogoutButton />
+        </SettingsRow>
 
-      <div className="mt-6 border-t border-danger-border/40 pt-6 [&_button]:rounded-full">
-        <p className="mb-1 text-xs font-semibold uppercase tracking-widest text-danger">
-          Danger zone
-        </p>
-        <p className="mb-4 text-sm text-grey1">
-          Deleting your account is permanent and can't be undone.
-        </p>
-        <DeleteAccountButton />
+        <div className="mt-6 rounded-lg border border-danger-border/40 bg-danger-surface/15 p-4 sm:p-5">
+          <p className="text-xs font-bold uppercase tracking-[0.22em] text-danger">
+            Danger zone
+          </p>
+          <p className="mt-1 mb-4 text-sm text-(--ab-dim)">
+            Deleting your account is permanent and can&apos;t be undone.
+          </p>
+          <DeleteAccountButton />
+        </div>
+      </section>
+    </div>
+  )
+}
+
+// A labelled row inside a settings card: label + hint on the left from sm,
+// controls on the right; stacked on phones.
+function SettingsRow({
+  label,
+  hint,
+  children,
+}: {
+  label: string
+  hint?: string
+  children: ReactNode
+}) {
+  return (
+    <div className="grid min-w-0 gap-3 py-5 first:pt-0 last:pb-0 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-6">
+      <div>
+        <p className="text-sm font-bold text-white">{label}</p>
+        {hint && <p className="mt-0.5 text-xs leading-snug text-(--ab-dim)">{hint}</p>}
       </div>
+      <div className="min-w-0">{children}</div>
     </div>
   )
 }
@@ -115,8 +161,7 @@ function UsernameSection({
   }
 
   return (
-    <div className="mb-6 border-b border-(--ab-line) pb-6">
-      <div className={sectionLabel}>Username</div>
+    <SettingsRow label="Username" hint="Shown on leaderboards.">
       {editing ? (
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -149,7 +194,7 @@ function UsernameSection({
             </button>
           </div>
           <p
-            className={`mt-2 text-xs ${showHint ? 'text-danger' : 'text-grey1'}`}
+            className={`mt-2 text-xs ${showHint ? 'text-danger' : 'text-(--ab-dim)'}`}
           >
             {USERNAME_HINT}
           </p>
@@ -167,7 +212,7 @@ function UsernameSection({
           </button>
         </div>
       )}
-    </div>
+    </SettingsRow>
   )
 }
 
@@ -237,8 +282,7 @@ function AvatarSection({
     champions?.filter((c) => !q || c.name.toLowerCase().includes(q)) ?? []
 
   return (
-    <div className="mb-6 border-b border-(--ab-line) pb-6">
-      <div className={sectionLabel}>Avatar</div>
+    <SettingsRow label="Avatar" hint="A champion icon for your profile.">
       <div className="flex items-center gap-4">
         {avatarUrl ? (
           <img
@@ -247,8 +291,8 @@ function AvatarSection({
             className="size-16 shrink-0 rounded-md border border-(--ab-gold)/45 object-cover"
           />
         ) : (
-          <div className="flex size-16 shrink-0 items-center justify-center rounded-md border border-white/10 bg-[#0a1220]">
-            <FontAwesomeIcon icon={faUser} className="h-6 text-grey1" />
+          <div className="flex size-16 shrink-0 items-center justify-center rounded-md border border-white/10 bg-[#060b14]">
+            <FontAwesomeIcon icon={faUser} className="h-6 text-(--ab-dim)" />
           </div>
         )}
         <div className="flex flex-wrap gap-2">
@@ -271,7 +315,7 @@ function AvatarSection({
       </div>
 
       {pickerOpen && (
-        <div className={`${panelCard} mt-4 p-3 sm:p-4`}>
+        <div className="mt-4 rounded-lg border border-white/10 bg-[#060b14] p-3 sm:p-4">
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -284,12 +328,12 @@ function AvatarSection({
               Couldn't load the champion list. Try again in a moment.
             </p>
           ) : !champions || !ddVersion ? (
-            <div className="flex items-center gap-3 py-4 text-sm text-grey1">
+            <div className="flex items-center gap-3 py-4 text-sm text-(--ab-dim)">
               <Spinner className="h-4 w-4" />
               Loading champions…
             </div>
           ) : filtered.length === 0 ? (
-            <p className="py-4 text-sm text-grey1">No champions match.</p>
+            <p className="py-4 text-sm text-(--ab-dim)">No champions match.</p>
           ) : (
             <div className="grid max-h-64 grid-cols-[repeat(auto-fill,minmax(44px,1fr))] gap-2 overflow-y-auto sm:grid-cols-6">
               {filtered.map((c) => (
@@ -317,6 +361,6 @@ function AvatarSection({
           )}
         </div>
       )}
-    </div>
+    </SettingsRow>
   )
 }

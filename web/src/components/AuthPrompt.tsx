@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { faLock } from '@fortawesome/free-solid-svg-icons'
 import { useAuth } from '~/lib/useAuth'
 import { btnPrimarySm } from '~/lib/ui'
@@ -17,9 +18,21 @@ export default function AuthPrompt({
       <StatePanel icon={faLock}>
         <h1 className="ab-page-title">{title}</h1>
         <p className="mt-3 mb-8 max-w-md text-(--ab-dim) sm:text-lg">{message}</p>
-        <button onClick={login} className={`${btnPrimarySm} w-full sm:w-auto`}>
-          Sign In
-        </button>
+        <div className="flex w-full flex-col items-center gap-3">
+          <button
+            type="button"
+            onClick={login}
+            className={`${btnPrimarySm} w-full sm:w-auto sm:min-w-48`}
+          >
+            Sign in
+          </button>
+          <Link
+            to="/"
+            className="inline-flex min-h-11 items-center px-3 text-sm font-semibold text-(--ab-dim) transition-colors hover:text-white"
+          >
+            Back to Home
+          </Link>
+        </div>
       </StatePanel>
     </div>
   )

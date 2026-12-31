@@ -2,7 +2,13 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { usePostHog } from '~/lib/posthog'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faScaleUnbalanced, faUser } from '@fortawesome/free-solid-svg-icons'
+import {
+  faFileImport,
+  faMobileScreenButton,
+  faScaleUnbalanced,
+  faTrophy,
+  faUser,
+} from '@fortawesome/free-solid-svg-icons'
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 import ErrorState from '~/components/ErrorState'
 import AccountSettings from '~/components/AccountSettings'
@@ -17,7 +23,7 @@ import {
   type CachedProfile,
 } from '~/lib/profileCache'
 import { TabDock, tabDockPill } from '~/components/TabDock'
-import { btnPrimarySm, eyebrowClass, pageContainerWide, panelCardGold, sectionTitleClass } from '~/lib/ui'
+import { btnPrimary, eyebrowClass, pageContainerWide, panelCardGold, sectionTitleClass } from '~/lib/ui'
 import { fetchMirror } from '~/lib/games/serverFns'
 import { guestRestoreToken, rememberGuestToken } from '~/lib/games/client'
 import { ogMeta } from '~/lib/games/ogMeta'
@@ -67,20 +73,69 @@ export const Route = createFileRoute('/profile')({
 
 // Inline sign-in gate for the auth-only tabs - the page itself stays open to
 // guests (the Mirror works without an account).
+const SIGN_IN_PERKS: { icon: IconDefinition; title: string; body: string }[] = [
+  {
+    icon: faMobileScreenButton,
+    title: 'Your Mirror on every device',
+    body: 'Tier list, votes and daily streaks follow you from phone to desktop.',
+  },
+  {
+    icon: faTrophy,
+    title: 'A name on the leaderboards',
+    body: 'Pick a username and a champion avatar for your rank.',
+  },
+  {
+    icon: faFileImport,
+    title: 'Guest battles come with you',
+    body: 'Everything you played before signing in imports automatically.',
+  },
+]
+
 function SignInGate() {
   const { login } = useAuth()
   return (
-    <section className={`${panelCardGold} animate-fade-up max-w-lg p-6 sm:p-8`}>
-      <h2 className={`${sectionTitleClass} text-balance`}>
+    <section
+      aria-labelledby="sign-in-gate-title"
+      className={`${panelCardGold} animate-fade-up relative flex max-w-2xl flex-col overflow-hidden p-6 sm:p-9 before:pointer-events-none before:absolute before:inset-x-10 before:top-0 before:h-px before:bg-linear-to-r before:from-transparent before:via-[#f0d27a]/70 before:to-transparent`}
+    >
+      <p className={`${eyebrowClass} mb-2`}>Account &amp; sync</p>
+      <h2 id="sign-in-gate-title" className={`${sectionTitleClass} text-balance`}>
         Claim your SkinBattle profile
       </h2>
-      <p className="my-5 leading-relaxed text-grey1">
-        Save your guest battles, tier list and streaks across devices.
-        Choose a name and avatar for the leaderboards.
+      <p className="mt-3 max-w-xl leading-relaxed text-(--ab-dim)">
+        It&apos;s free and takes a few seconds. Signing in keeps everything
+        you&apos;ve built here.
       </p>
-      <button onClick={login} className={`${btnPrimarySm} w-full sm:w-auto`}>
-        Sign In
+      {/* Mobile puts Sign in right under the intro (above the 390x844 fold)
+          and compacts the perks into rows; from sm the CTA moves last. */}
+      <button
+        type="button"
+        onClick={login}
+        className={`${btnPrimary} mt-5 w-full sm:order-last sm:mt-7 sm:w-auto sm:min-w-52 sm:self-start`}
+      >
+        Sign in
       </button>
+      <ul className="mt-5 grid gap-3 sm:mt-6 sm:grid-cols-3">
+        {SIGN_IN_PERKS.map((perk) => (
+          <li
+            key={perk.title}
+            className="flex items-start gap-3 rounded-md border border-white/[0.08] bg-[#060b14] p-3 sm:block sm:p-4"
+          >
+            <span
+              aria-hidden
+              className="grid size-9 shrink-0 place-items-center rounded-md border border-(--ab-gold)/35 bg-(--ab-gold)/10 text-(--ab-gold)"
+            >
+              <FontAwesomeIcon icon={perk.icon} className="h-4" />
+            </span>
+            <div className="min-w-0 sm:mt-3">
+              <p className="text-sm font-bold text-white">{perk.title}</p>
+              <p className="mt-1 text-sm leading-snug text-(--ab-dim)">
+                {perk.body}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

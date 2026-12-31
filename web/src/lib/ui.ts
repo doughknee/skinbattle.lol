@@ -29,3 +29,10 @@ export const pageContainerWide =
   'mx-auto w-[calc(100%-2*clamp(16px,4vw,68px))] max-w-[1440px] pt-[calc(var(--ab-nav-height)+clamp(18px,2.5svh,30px))] pb-16'
 export const pageContainerFocused =
   'mx-auto w-full max-w-[860px] px-4 pt-[calc(var(--ab-nav-height)+clamp(18px,2.5svh,30px))] pb-16 sm:px-6'
+
+// Global chrome (navbar, drawer header, footer) lines up with the page grid
+// of pageContainerWide. The navbar trades the grid margin for 12px gutters at
+// 768px so its four doors have room.
+export const chromeContainer =
+  'mx-auto w-[calc(100%-2*clamp(16px,4vw,68px))] max-w-[1440px]'
+export const navBarInner = `${chromeContainer} flex h-full items-center gap-1 md:max-lg:w-[calc(100%-24px)] lg:gap-2`
