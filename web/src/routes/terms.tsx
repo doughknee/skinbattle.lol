@@ -38,7 +38,7 @@ function Section({
 }) {
   return (
     <section className="py-7 first:pt-0 last:pb-0">
-      <h2 className="mb-3 font-serif text-xl font-bold text-(--ab-gold) sm:text-2xl">
+      <h2 className="mb-3 font-sans text-xl font-bold tracking-tight text-white sm:text-2xl">
         {title}
       </h2>
       <div className="space-y-4 leading-7 text-slate-300">{children}</div>
@@ -56,7 +56,7 @@ function TermsPage() {
         className="mb-8 [&>p:first-child]:text-xs [&>p:first-child]:font-bold [&>p:first-child]:tracking-[0.18em] [&>p:first-child]:text-(--ab-gold) sm:[&>p:first-child]:text-sm sm:[&>p:first-child]:tracking-[0.28em]"
       />
 
-      <div className="animate-fade-up ab-cut divide-y divide-(--ab-line) border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] p-6 wrap-anywhere sm:p-8">
+      <div className="animate-fade-up rounded-sm border border-white/10 bg-[#0a1220] divide-y divide-white/[0.07] p-6 wrap-anywhere sm:p-8">
         <Section title="What this is">
           <p>
             skinbattle.lol is a free, non-commercial fan project for ranking

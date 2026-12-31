@@ -48,8 +48,8 @@ export const Route = createFileRoute('/roadmap')({
 
 function StatChip({ label, value }: { label: string; value: string }) {
   return (
-    <div className="ab-cut-sm border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] flex flex-col justify-center px-2 py-4 text-center sm:p-5">
-      <p className="text-xl font-extrabold tabular-nums text-(--ab-gold) [text-shadow:0_0_14px_#ffbd4a55] sm:text-2xl md:text-3xl">
+    <div className="rounded-sm border border-white/10 bg-[#0a1220] flex flex-col justify-center px-2 py-4 text-center sm:p-5">
+      <p className="text-xl font-extrabold tabular-nums text-(--ab-gold) sm:text-2xl md:text-3xl">
         {value}
       </p>
       <p className="mt-1 text-xs font-bold uppercase tracking-wider text-(--ab-dim)">
@@ -74,9 +74,9 @@ function Meter({
 }) {
   const pct = Math.max(0, Math.min(100, (value / goal) * 100))
   return (
-    <div className="ab-cut-sm border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] p-5">
+    <div className="rounded-sm border border-white/10 bg-[#0a1220] p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h3 className="font-serif text-lg font-bold text-gold1">{title}</h3>
+        <h3 className="font-sans text-lg font-bold tracking-tight text-white">{title}</h3>
         <p className="text-sm font-semibold tabular-nums text-(--ab-live)">{detail}</p>
       </div>
       <div
@@ -88,7 +88,7 @@ function Meter({
         className="mt-4 h-2.5 bg-[#263449]"
       >
         <div
-          className="h-full bg-linear-to-r from-gold5 via-(--ab-gold) to-[#fff1be] shadow-[0_0_10px_#ffbd4a66]"
+          className="h-full bg-(--ab-gold)"
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -107,12 +107,12 @@ function Teaser({
   blurb: string
 }) {
   return (
-    <div className="flex gap-4 ab-cut-sm border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] p-5">
-      <div className="ab-cut-sm cta-sheen flex size-11 shrink-0 items-center justify-center bg-linear-to-b from-[#fff1be] via-(--ab-gold) to-[#d4a13f]">
-        <FontAwesomeIcon icon={icon} className="h-5 text-(--ab-base)" />
+    <div className="flex gap-4 rounded-sm border border-white/10 bg-[#0a1220] p-5">
+      <div className="flex size-11 shrink-0 items-center justify-center rounded-sm border border-white/10 bg-white/[0.04]">
+        <FontAwesomeIcon icon={icon} className="h-5 text-(--ab-gold)" />
       </div>
       <div className="min-w-0 wrap-anywhere">
-        <h3 className="font-serif text-lg font-bold text-gold1">{name}</h3>
+        <h3 className="font-sans text-lg font-bold tracking-tight text-white">{name}</h3>
         <p className="mt-1 text-sm leading-relaxed text-(--ab-dim)">{blurb}</p>
       </div>
     </div>
@@ -135,7 +135,7 @@ function Era({
       <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-(--ab-gold) sm:text-sm sm:tracking-[0.28em]">
         {kicker}
       </p>
-      <h2 className="mt-1 font-serif text-2xl font-bold text-gold1 sm:text-3xl">{title}</h2>
+      <h2 className="mt-1 font-sans text-2xl font-bold tracking-tight text-white sm:text-3xl">{title}</h2>
       <p className="mt-2 max-w-2xl text-(--ab-dim)">{gate}</p>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         {teasers.map((t) => (
@@ -248,7 +248,7 @@ function RoadmapPage() {
       </section>
 
       <section className="animate-fade-up mt-10 sm:mt-14">
-        <h2 className="font-serif text-2xl font-bold text-gold1 sm:text-3xl">
+        <h2 className="font-sans text-2xl font-bold tracking-tight text-white sm:text-3xl">
           Community milestones
         </h2>
         <p className="mt-2 max-w-2xl text-(--ab-dim)">
@@ -281,7 +281,7 @@ function RoadmapPage() {
       </section>
 
       <section className="animate-fade-up mt-10 sm:mt-14">
-        <h2 className="font-serif text-2xl font-bold text-gold1 sm:text-3xl">
+        <h2 className="font-sans text-2xl font-bold tracking-tight text-white sm:text-3xl">
           Already live
         </h2>
         <p className="mt-2 text-(--ab-dim)">
@@ -293,7 +293,7 @@ function RoadmapPage() {
               <Link
                 to={item.to}
                 params={item.params as never}
-                className={`${btnChip} ab-cut-sm min-h-11 py-2`}
+                className={`${btnChip} py-2`}
               >
                 <FontAwesomeIcon icon={faCheck} className="h-3 shrink-0 text-(--ab-live)" />
                 {item.label}

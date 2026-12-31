@@ -53,17 +53,17 @@ function Entry({ entry }: { entry: ReleaseEntry }) {
       />
       <span
         aria-hidden
-        className="absolute left-0 top-7 size-[11px] rotate-45 bg-(--ab-gold) shadow-[0_0_12px_#ffbd4a88]"
+        className="absolute left-0 top-7 size-[11px] rotate-45 bg-(--ab-gold)"
       />
 
-      <header className="ab-cut-sm border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] p-4 sm:p-5">
+      <header className="rounded-sm border border-white/10 bg-[#0a1220] p-4 sm:p-5">
         <time
           dateTime={entry.date}
-          className="inline-flex rounded-full border border-(--ab-gold)/45 bg-(--ab-gold)/10 px-3 py-1 text-xs font-bold tracking-wider text-(--ab-gold) uppercase tabular-nums shadow-[0_0_12px_#ffbd4a22]"
+          className="inline-flex rounded-full border border-(--ab-gold)/45 bg-(--ab-gold)/10 px-3 py-1 text-xs font-bold tracking-wider text-(--ab-gold) uppercase tabular-nums"
         >
           {formatDate(entry.date)}
         </time>
-        <h2 className="mt-3 font-serif text-xl font-bold text-balance text-gold1 sm:text-2xl md:text-3xl">
+        <h2 className="mt-3 font-sans text-xl font-bold text-balance tracking-tight text-white sm:text-2xl md:text-3xl">
           {entry.title}
         </h2>
       </header>
@@ -72,7 +72,7 @@ function Entry({ entry }: { entry: ReleaseEntry }) {
         {entry.highlights.map((h) => (
           <li
             key={h}
-            className="ab-cut-sm flex gap-3 border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] p-4 sm:p-5"
+            className="flex gap-3 rounded-sm border border-white/10 bg-[#0a1220] p-4 sm:p-5"
           >
             <FontAwesomeIcon
               icon={faStar}

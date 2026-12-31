@@ -169,9 +169,9 @@ function DatasetDetails({
 
 // ─── slice picker ───────────────────────────────────────────────────────────
 
-const activePill = 'bg-(--ab-gold) text-(--ab-base) font-bold focus-visible:outline-black!'
-const inactivePill = 'bg-[#0b1524] border border-[#c8aa6e]/25 font-semibold text-gold1 hover:border-(--ab-gold) hover:bg-(--ab-gold)/10'
-const pillBase = 'ab-cut-sm flex min-h-11 max-w-full items-center gap-2 px-3 text-sm transition-colors duration-150 focus-visible:outline-offset-[-3px]!'
+const activePill = 'border-[#d6b66f]/60 bg-[#c8aa6e]/16 font-bold text-[#f0e6d2]'
+const inactivePill = 'border-white/10 bg-[#0a1220] font-semibold text-[#d2d8e4] hover:border-[#c8aa6e]/45 hover:bg-[#132035]'
+const pillBase = 'rounded-sm flex min-h-11 min-w-11 max-w-full items-center gap-2 border px-3 text-sm transition-colors duration-150 focus-visible:outline-offset-[-3px]!'
 
 function PickChip({
   link,
@@ -300,7 +300,7 @@ function SliceBar({
                 isActive
                   ? activePill
                   : isOpen
-                    ? 'border border-(--ab-gold) bg-[#101c30] font-semibold text-gold1'
+                    ? 'border-[#c8aa6e]/45 bg-[#132035] font-semibold text-gold1'
                     : inactivePill
               }`}
             >
@@ -322,7 +322,7 @@ function SliceBar({
       </div>
 
       {open && (
-        <div className="ab-cut-sm animate-pop absolute inset-x-0 top-full z-30 mt-2 max-h-96 overflow-y-auto border border-(--ab-line) bg-[#0a1322] p-4 [overflow-wrap:anywhere]">
+        <div className="rounded-sm animate-pop absolute inset-x-0 top-full z-30 mt-2 max-h-96 overflow-y-auto border border-white/10 bg-[#0a1220] p-4 [overflow-wrap:anywhere]">
           {open.searchable && (
             <div className="relative mb-3">
               <FontAwesomeIcon
@@ -335,7 +335,7 @@ function SliceBar({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={`Find a ${open.name.toLowerCase()}…`}
-                className="ab-cut-sm min-h-11 w-full border border-white/15 bg-(--ab-base) pl-9 pr-3 text-base text-gold1 placeholder:text-(--ab-dim) focus:border-(--ab-gold) focus-visible:outline-offset-[-3px]! sm:text-sm"
+                className="rounded-sm min-h-11 w-full border border-white/10 bg-(--ab-base) pl-9 pr-3 text-base text-gold1 placeholder:text-(--ab-dim) focus:border-(--ab-gold) focus-visible:outline-offset-[-3px]! sm:text-sm"
               />
             </div>
           )}
@@ -400,7 +400,7 @@ function SliceDirectory({
             <details
               key={g.key}
               open={hasCurrent}
-              className="ab-cut-sm group border border-(--ab-line) bg-[#0a1322] open:border-(--ab-gold)/45"
+              className="rounded-sm group border border-white/10 bg-[#0a1220] open:border-(--ab-gold)/30"
             >
               <summary className="min-h-11 flex cursor-pointer select-none items-center px-4 text-sm font-bold text-gold1 transition-colors hover:text-(--ab-gold) focus-visible:outline-offset-[-3px]! [&::-webkit-details-marker]:hidden">
                 {g.name}

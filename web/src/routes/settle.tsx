@@ -4,7 +4,7 @@ import { usePostHog } from '~/lib/posthog'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faFlaskVial, faShuffle } from '@fortawesome/free-solid-svg-icons'
 import ErrorState from '~/components/ErrorState'
-import { btnChip, btnPrimarySm } from '~/lib/ui'
+import { btnChip, btnSecondarySm } from '~/lib/ui'
 import { fetchSettleHub } from '~/lib/games/serverFns'
 import { ogMeta } from '~/lib/games/ogMeta'
 import { robotsMeta } from '~/lib/games/seo'
@@ -94,7 +94,7 @@ function SettlePage() {
           ].map(({ label, count, tone }) => (
             <div
               key={label}
-              className="ab-cut-sm border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] px-2 py-3 text-center sm:py-4"
+              className="rounded-sm border border-white/10 bg-[#0a1220] px-2 py-3 text-center sm:py-4"
             >
               <p className={`text-2xl font-extrabold tabular-nums sm:text-3xl ${tone}`}>
                 {n(count)}
@@ -119,18 +119,18 @@ function SettlePage() {
         </p>
       </header>
 
-      <ol className="stagger flex flex-col gap-3">
+      <ol className="rounded-sm border border-white/10 bg-[#0a1220] divide-y divide-white/[0.07] empty:hidden">
         {shown.map((row) => (
           <li
             key={row.championId}
-            className="ab-cut-sm border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] flex flex-col gap-4 p-4 transition-colors hover:border-(--ab-gold)/50 sm:flex-row sm:items-center sm:p-5"
+            className="flex flex-col gap-4 p-4 transition-colors hover:bg-white/[0.04] sm:flex-row sm:items-center sm:p-5"
           >
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <Link
                   to="/champions/$id"
                   params={{ id: row.championId.toLowerCase() }}
-                  className="inline-flex min-h-11 items-center font-serif text-xl font-bold text-gold1 transition-colors hover:text-(--ab-gold)"
+                  className="inline-flex min-h-11 min-w-11 items-center font-sans text-base font-bold text-white transition-colors hover:text-(--ab-gold)"
                 >
                   {row.championName}
                 </Link>
@@ -167,7 +167,7 @@ function SettlePage() {
                   cta: 'battle',
                 })
               }
-              className={`${btnPrimarySm} min-h-11 w-full shrink-0 sm:w-auto`}
+              className={`${btnSecondarySm} w-full shrink-0 sm:w-auto`}
             >
               <FontAwesomeIcon icon={faShuffle} className="h-4" />
               Help settle
@@ -181,7 +181,7 @@ function SettlePage() {
           <button
             type="button"
             onClick={() => setShowAll(true)}
-            className={`${btnChip} ab-cut-sm min-h-11`}
+            className={btnChip}
           >
             Show all {n(rows.length)}
           </button>

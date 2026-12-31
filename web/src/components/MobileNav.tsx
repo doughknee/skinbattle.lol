@@ -6,7 +6,7 @@ import { CrownMark, Wordmark } from './Brand'
 import { HOME, MOBILE_GROUPS } from '~/lib/siteMap'
 
 const menuButton =
-  'ab-cut-sm flex min-h-11 min-w-11 cursor-pointer items-center justify-center border border-[#c8aa6e]/35 bg-[#0b1524] text-(--ab-gold) transition-colors hover:border-(--ab-gold) hover:bg-[#101f36] focus-visible:outline-offset-[-3px]!'
+  'rounded-sm flex min-h-11 min-w-11 cursor-pointer items-center justify-center border border-white/12 bg-[#0b1320] text-(--ab-gold) transition-colors hover:border-[#c8aa6e]/45 hover:bg-[#132035] focus-visible:outline-offset-[-3px]!'
 
 export default function MobileNav() {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -51,9 +51,9 @@ export default function MobileNav() {
         ref={dialog}
         aria-label="Menu"
         onClose={() => setOpen(false)}
-        className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none flex-col bg-linear-to-b from-[#0b1524] to-[#050a12] p-0 font-sans text-[#e2e7f0] open:flex backdrop:bg-(--ab-base)"
+        className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none flex-col bg-[#070c16] p-0 font-sans text-[#e2e7f0] open:flex backdrop:bg-(--ab-base)"
       >
-        <div className="relative flex h-[var(--ab-nav-height)] shrink-0 items-center justify-between border-b border-(--ab-gold)/30 bg-linear-to-b from-[#0d182b] to-[#060c17] px-2 shadow-[inset_0_1px_0_rgba(240,210,122,0.14),0_8px_28px_#00000080] sm:px-3">
+        <div className="relative flex h-[var(--ab-nav-height)] shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#070c16] px-2 sm:px-3">
           <Link
             to={HOME.to}
             activeOptions={{ exact: true }}
@@ -93,7 +93,7 @@ export default function MobileNav() {
                       to={page.to}
                       onClick={close}
                       activeOptions={{ exact: true, includeSearch: false }}
-                      className="ab-cut-sm flex min-h-12 min-w-11 items-center gap-2.5 border border-white/10 bg-[#0e192b]/90 px-3 text-sm font-bold text-[#e2e7f0] transition-colors hover:border-(--ab-gold)/50 hover:text-(--ab-gold) focus-visible:outline-offset-[-3px]! aria-[current=page]:border-(--ab-gold)/60 aria-[current=page]:bg-(--ab-gold)/14 aria-[current=page]:text-(--ab-gold)"
+                      className="rounded-sm flex min-h-12 min-w-11 items-center gap-2.5 border border-white/12 bg-[#0b1320] px-3 text-sm font-bold text-[#e2e7f0] transition-colors hover:border-(--ab-gold)/50 hover:text-(--ab-gold) focus-visible:outline-offset-[-3px]! aria-[current=page]:border-(--ab-gold)/45 aria-[current=page]:bg-(--ab-gold)/10 aria-[current=page]:text-(--ab-gold)"
                     >
                       <FontAwesomeIcon
                         icon={page.icon}

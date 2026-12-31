@@ -1,6 +1,8 @@
 @import 'tailwindcss';
 
 @theme {
+  --radius-sm: 2px;
+
   /* Display serif for headings — gives the LoL/hextech fantasy feel.
      Overriding --font-serif upgrades every existing `font-serif` heading. */
   --font-serif: 'Cinzel', ui-serif, Georgia, 'Times New Roman', serif;
@@ -467,80 +469,6 @@
 }
 
 /* Shimmer sweep for skeleton loaders. */
-/* ── Battle tab embers ──────────────────────────────────────────
-   The navbar's accent tab burns in three states: idle is sparks only
-   (anywhere but /battle), hover raises a faint ember glow, and the active
-   tab gets the full ember bed + gold tint. Flavor, not fireworks —
-   particles are 2-3px, six of them, transform/opacity only. */
-.battle-accent {
-  box-shadow: inset 0 -12px 18px -10px
-    color-mix(in srgb, var(--color-gold2) 35%, transparent);
-}
-.battle-idle:hover {
-  box-shadow: inset 0 -12px 18px -10px
-    color-mix(in srgb, var(--color-gold2) 20%, transparent);
-}
-.battle-embers {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-@media (max-width: 767px) {
-  .battle-embers { display: none; }
-}
-.battle-embers i {
-  position: absolute;
-  bottom: -3px;
-  left: var(--ember-x, 50%);
-  width: 3px;
-  height: 3px;
-  border-radius: 9999px;
-  background: var(--color-gold2);
-  box-shadow: 0 0 6px 1px color-mix(in srgb, var(--color-gold2) 60%, transparent);
-  opacity: 0;
-  animation: ember-rise var(--ember-dur, 3s) ease-out infinite;
-  /* --ember-card-delay (set per fresh card) shifts the whole bed; the net
-     delay goes negative so each spark starts already mid-rise, never empty. */
-  animation-delay: calc(var(--ember-delay, 0s) - var(--ember-card-delay, 0s));
-}
-/* Each spark gets its own lane, tempo, and drift so the loop never reads
-   as a pattern. */
-.battle-embers i:nth-child(1) { --ember-x: 10%; --ember-dur: 2.6s; --ember-delay: 0s;    --ember-drift: 6px; }
-.battle-embers i:nth-child(2) { --ember-x: 29%; --ember-dur: 3.5s; --ember-delay: 0.9s;  --ember-drift: -8px; width: 2px; height: 2px; }
-.battle-embers i:nth-child(3) { --ember-x: 47%; --ember-dur: 2.9s; --ember-delay: 1.7s;  --ember-drift: 5px; }
-.battle-embers i:nth-child(4) { --ember-x: 63%; --ember-dur: 4.1s; --ember-delay: 0.4s;  --ember-drift: -4px; width: 2px; height: 2px; }
-.battle-embers i:nth-child(5) { --ember-x: 79%; --ember-dur: 3.1s; --ember-delay: 2.2s;  --ember-drift: 9px; }
-.battle-embers i:nth-child(6) { --ember-x: 91%; --ember-dur: 2.7s; --ember-delay: 1.3s;  --ember-drift: -6px; width: 2px; height: 2px; }
-
-/* Rise with an S-weave (drift one way, back, then settle) and a flicker, so
-   each spark traces its own organic path instead of a straight march. */
-@keyframes ember-rise {
-  0% {
-    transform: translate(0, 0) scale(1);
-    opacity: 0;
-  }
-  10% {
-    opacity: 0.9;
-  }
-  32% {
-    transform: translate(calc(var(--ember-drift, 0px) * 0.6), -16px) scale(0.85);
-    opacity: 0.85;
-  }
-  46% {
-    opacity: 0.5;
-  }
-  62% {
-    transform: translate(calc(var(--ember-drift, 0px) * -0.5), -33px) scale(0.6);
-    opacity: 0.62;
-  }
-  100% {
-    transform: translate(var(--ember-drift, 0px), -52px) scale(0.32);
-    opacity: 0;
-  }
-}
-
 @keyframes shimmer {
   to {
     transform: translateX(100%);
@@ -628,7 +556,7 @@
    the top. The React side sets thickness / colors / glow / speed per streak
    tier (thicker + hotter + more colorful as it climbs). The ring edge stays
    sharp — only the cast glow is soft. Static ring (no crawl / no embers) under
-   reduced motion. Distinct from the navbar `.battle-embers`. */
+   reduced motion. */
 @property --fb-angle {
   syntax: '<angle>';
   initial-value: 0deg;
@@ -730,15 +658,6 @@
   .route-progress-bar {
     animation: none !important;
   }
-  /* No sparks without motion — a static faint ember keeps the idle tab
-     distinguishable, and the active state keeps its full bed. */
-  .battle-embers {
-    display: none;
-  }
-  .battle-idle {
-    box-shadow: inset 0 -12px 18px -10px
-      color-mix(in srgb, var(--color-gold2) 25%, transparent);
-  }
   .skeleton::after {
     animation: none;
   }
@@ -828,9 +747,9 @@ html {
 
 :root {
   --ab-base: #050a12;
-  --ab-gold: #f0d27a;
-  --ab-accent: #d4af37;
-  --ab-line: rgba(228, 198, 122, 0.26);
+  --ab-gold: #d6b66f;
+  --ab-accent: #b89448;
+  --ab-line: rgba(200, 170, 110, 0.16);
   --ab-dim: #b5bfd1;
   --ab-live: #0ac8b9;
   --ab-cut: polygon(0 12px, 12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
@@ -897,7 +816,7 @@ html {
   background: linear-gradient(135deg, color-mix(in srgb, currentColor 20%, transparent), #10192c);
 }
 .ab-mystery:hover { border-color: currentColor; }
-.cta-sheen { box-shadow: inset 0 2px #fff1be, inset 0 -3px #b88b34; }
+.cta-sheen { box-shadow: inset 0 1px rgba(255, 246, 214, 0.45), inset 0 -2px rgba(120, 90, 40, 0.55); }
 
 /* Both catalog views use the same toolbar, including the shared Dropdown. */
 .ab-catalog-toolbar :is(input, button[aria-haspopup], button[aria-pressed]) {
@@ -970,8 +889,8 @@ html {
 }
 
 .ab-btn-gold:hover:not(:disabled) {
-  background: #ffe79e;
-  transform: translateY(-2px);
+  background: #e4c784;
+  transform: translateY(-1px);
 }
 
 @media (prefers-reduced-motion: no-preference) {

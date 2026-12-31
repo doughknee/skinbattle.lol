@@ -3,7 +3,6 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faMap } from '@fortawesome/free-solid-svg-icons'
 import { btnPrimarySm, btnSecondarySm } from '~/lib/ui'
 import { SITE_SECTIONS } from '~/lib/siteMap'
-import { StatePanel } from './EmptyState'
 
 // Designed 404, registered as the router's notFoundComponent so a bad URL
 // looks intentional instead of a bare default message. Suggestions come from
@@ -11,7 +10,8 @@ import { StatePanel } from './EmptyState'
 export default function NotFound() {
   return (
     <div className="mx-auto max-w-3xl px-4 pt-28 pb-20 sm:px-6 md:pt-36">
-      <StatePanel icon={faMap}>
+      <section className="animate-fade-in flex min-w-0 flex-col items-center rounded-sm border border-white/10 border-t-(--ab-gold)/60 bg-[#0a1220] px-5 py-10 text-center wrap-anywhere sm:px-8 sm:py-14">
+        <FontAwesomeIcon icon={faMap} aria-hidden className="mb-5 h-6 text-(--ab-gold)" />
         <p className="mb-2 text-sm font-bold tracking-[0.28em] text-(--ab-gold)">
           404
         </p>
@@ -31,7 +31,7 @@ export default function NotFound() {
             </Link>
           ))}
         </div>
-      </StatePanel>
+      </section>
     </div>
   )
 }

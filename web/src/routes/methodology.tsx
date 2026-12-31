@@ -69,7 +69,7 @@ const day = (iso: string | null): string | null =>
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="animate-fade-up mt-12">
-      <h2 className="mb-3 font-serif text-2xl font-bold text-(--ab-gold)">
+      <h2 className="mb-3 font-sans text-2xl font-bold tracking-tight text-white">
         {title}
       </h2>
       <div className="space-y-4 leading-relaxed text-(--ab-dim) [&_b]:text-gold1 [&_b]:font-semibold">
@@ -93,8 +93,8 @@ function ExampleRow({
   note: string
 }) {
   return (
-    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 ab-cut-sm border border-white/10 bg-[#0a1322] p-4 tabular-nums">
-      <p className="w-full font-serif font-bold text-gold1 sm:w-44">{name}</p>
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-sm border border-white/10 bg-[#0a1220] p-4 tabular-nums">
+      <p className="w-full font-sans font-bold tracking-tight text-white sm:w-44">{name}</p>
       <p className="text-sm text-(--ab-dim)">
         {before} <FontAwesomeIcon icon={faArrowRight} className="mx-1 h-3" />{' '}
         <b className="font-semibold text-gold1">{after}</b>{' '}
@@ -107,8 +107,8 @@ function ExampleRow({
 
 function Figure({ label, value }: { label: string; value: string }) {
   return (
-    <div className="ab-cut-sm border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] flex flex-col justify-center px-2 py-4 text-center sm:p-5">
-      <p className="text-xl font-extrabold tabular-nums text-(--ab-gold) [text-shadow:0_0_14px_#ffbd4a55] sm:text-2xl">
+    <div className="rounded-sm border border-white/10 bg-[#0a1220] flex flex-col justify-center px-2 py-4 text-center sm:p-5">
+      <p className="text-xl font-extrabold tabular-nums text-(--ab-gold) sm:text-2xl">
         {value}
       </p>
       <p className="mt-1 text-xs font-bold uppercase tracking-wider text-(--ab-dim)">
@@ -147,7 +147,7 @@ function AnswerSample({
         ? 'text-(--ab-live)'
         : 'text-(--ab-dim)'
   return (
-    <div className="ab-cut-sm border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] p-4 tabular-nums">
+    <div className="rounded-sm border border-white/10 bg-[#0a1220] p-4 tabular-nums">
       <p className="text-xs font-bold uppercase tracking-wide text-(--ab-dim)">
         {caption} · <span className={tone}>{block.confidence}</span>
       </p>
@@ -182,7 +182,7 @@ function MethodologyPage() {
         </p>
       </header>
 
-      <section className="animate-fade-up mt-8 ab-cut-sm border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] border-l-2 border-l-(--ab-live) p-5 leading-relaxed tabular-nums sm:p-6">
+      <section className="animate-fade-up mt-8 rounded-sm border border-white/10 bg-[#0a1220] border-t-(--ab-gold)/60 p-5 leading-relaxed tabular-nums sm:p-6">
         <p className="text-(--ab-dim)">
           SkinBattle ranks League of Legends skins from{' '}
           <b className="font-semibold text-gold1">votes cast by its visitors</b>
@@ -290,8 +290,8 @@ function MethodologyPage() {
         </p>
       </Section>
 
-      <section className="animate-fade-up mt-12 ab-cut-sm border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] border-l-2 border-l-(--ab-live) p-5 leading-relaxed tabular-nums sm:p-6">
-        <h2 className="font-serif text-2xl font-bold text-(--ab-live)">
+      <section className="animate-fade-up mt-12 rounded-sm border border-white/10 bg-[#0a1220] p-5 leading-relaxed tabular-nums sm:p-6">
+        <h2 className="font-sans text-2xl font-bold tracking-tight text-white">
           A worked example: the upset
         </h2>
         <p className="mt-2 text-(--ab-dim)">
@@ -365,14 +365,14 @@ function MethodologyPage() {
       </Section>
 
       <Section title="What the ± actually is">
-        <p className="ab-cut-sm border border-white/10 bg-[#0a1322] p-4 tabular-nums">
+        <p className="rounded-sm border border-white/10 bg-[#0a1220] p-4 tabular-nums">
           After a recount, a skin's band is set directly by how much evidence it
           has: <strong className="text-(--ab-live)">± 350 ÷ √(weighted battles)</strong>,
           floored at ± 60. It is a sample
           size wearing different clothes, and it is the single most useful number
           on this site.
         </p>
-        <div className="ab-cut-sm border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] px-3 sm:px-5">
+        <div className="rounded-sm border border-white/10 bg-[#0a1220] px-3 sm:px-5">
           <table className="w-full text-left text-sm leading-snug tabular-nums">
             <thead className="text-xs font-bold uppercase tracking-wide text-(--ab-dim)">
               <tr>
@@ -425,18 +425,18 @@ function MethodologyPage() {
           all three conditions. A skin page applies the same checks to that
           skin’s own record.
         </p>
-        <ul className="space-y-3 [&_b]:block [&_b]:mb-1">
-          <li className="ab-cut-sm border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] p-4 tabular-nums">
+        <ul className="space-y-3 [&_b]:block [&_b]:mb-1 [&_li>b]:font-sans [&_li>b]:font-bold [&_li>b]:text-white">
+          <li className="rounded-sm border border-white/10 bg-[#0a1220] p-4 tabular-nums">
             <b>Uncertainty of ±{MAX_CONFIDENT_UNCERTAINTY} Elo or less.</b>{' '}
             About {confidentWeighted} weighted battles can bring a skin inside
             that band. Its position can still change as votes come in.
           </li>
-          <li className="ab-cut-sm border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] p-4 tabular-nums">
+          <li className="rounded-sm border border-white/10 bg-[#0a1220] p-4 tabular-nums">
             <b>At least {MIN_CONFIDENT_BATTLES} battles.</b> Each head-to-head
             appearance or placement on a submitted Tier Drop board counts once
             toward this total, regardless of its weight in the rating.
           </li>
-          <li className="ab-cut-sm border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] p-4 tabular-nums">
+          <li className="rounded-sm border border-white/10 bg-[#0a1220] p-4 tabular-nums">
             <b>At least {MIN_CONFIDENT_VOTERS} separate voters after weighting.</b>{' '}
             A member counts once and a signed-out visitor counts as half,
             however often they vote on that skin. So {MIN_CONFIDENT_VOTERS} members

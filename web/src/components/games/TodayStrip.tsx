@@ -1,9 +1,4 @@
-import {
-  useEffect,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
 import { DailySweepBanner, useDailySweep } from './DailySweepBanner'
 import { AnimatedNumber } from './AnimatedNumber'
@@ -70,31 +65,27 @@ const GAME_CARDS: Record<
   },
 }
 
-// ── Shared card shell ─────────────────────────────────────────────────────
-// One banner for every mode, so an endless card and a daily card line up
-// structurally even though their right-hand content differs. `tone` drives
-// the loudness; 'current' makes it a muted, non-link "you're here" marker.
+// The entire row is a link except for the mode being played.
 type Tone = 'flagship' | 'fresh' | 'active' | 'done' | 'current'
 
-const openCard = 'card-sheen-host border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] hover:-translate-y-0.5'
+const modeGroup = 'divide-y divide-white/[0.07] overflow-hidden rounded-sm border border-white/10 bg-[#0a1220]'
 const cardTone: Record<Tone, string> = {
-  flagship: `${openCard} battle-idle border-l-4 border-l-(--ab-gold) hover:border-(--ab-gold)/80`,
-  fresh: `${openCard} battle-idle border-l-2 border-l-(--ab-gold)/70 hover:border-(--ab-gold)`,
-  active: `${openCard} border-l-2 border-l-(--ab-live) hover:border-(--ab-live)`,
-  current: 'border-white/10 bg-[#080f1c]/70',
-  done: 'border-white/10 border-l-2 border-l-emerald-400/50 bg-[#070d18]/70 hover:border-emerald-400/50',
+  flagship: 'border-l-(--ab-gold)/65',
+  fresh: 'border-l-(--ab-gold)/40',
+  active: 'border-l-(--ab-live)/75',
+  current: 'border-l-white/15 bg-white/[0.02]',
+  done: 'border-l-emerald-400/30',
 }
 
-const pill = 'inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold'
-const goldPill = `${pill} border-(--ab-gold)/40 bg-(--ab-gold)/10 text-(--ab-gold)`
-const playPill = `${goldPill} min-h-11 transition-colors group-hover:bg-(--ab-gold)/20`
+const pill = 'inline-flex max-w-full items-center gap-1.5 rounded-sm border px-2.5 py-1 text-xs font-semibold'
+const goldPill = `${pill} border-(--ab-gold)/25 bg-(--ab-gold)/5 text-(--ab-gold)`
+const playPill = `${goldPill} min-h-11 transition-colors group-hover:bg-(--ab-gold)/10`
 
 function ModeCard({
   to,
   icon,
   name,
   blurb,
-  index,
   tone,
   right,
   badge,
@@ -103,72 +94,35 @@ function ModeCard({
   icon: IconDefinition
   name: string
   blurb: string
-  index: number
   tone: Tone
   right: ReactNode
   badge?: ReactNode
 }) {
   const lit = tone === 'flagship' || tone === 'fresh' || tone === 'active'
-  // Ember bed only on the always-open, untouched cards - the "come play me"
-  // energy, kept off in-progress/done/current so the eye lands on what's open.
-  const embers = tone === 'flagship' || tone === 'fresh'
-  const shell = cardTone[tone]
-
+  const row = `flex min-h-11 min-w-0 flex-wrap items-center gap-3 border-l-2 px-4 py-3 sm:flex-nowrap sm:gap-4 sm:py-4 ${cardTone[tone]}`
   const body = (
     <>
-      {embers && (
-        // Offset the whole ember bed per card so two or three open cards don't
-        // rise in lockstep - negative net delays start each mid-cycle.
-        <span
-          className="battle-embers"
-          aria-hidden
-          style={
-            { '--ember-card-delay': `${0.5 + index * 1.2}s` } as CSSProperties
-          }
-        >
-          <i />
-          <i />
-          <i />
-          <i />
-          <i />
-          <i />
-        </span>
-      )}
-      {lit && <span className="card-sheen" aria-hidden />}
-      <div
-        className={`relative z-10 flex h-12 w-12 min-w-0 shrink-0 sm:h-14 sm:w-14 items-center justify-center rounded-full border bg-(--ab-base)/70 ${
-          lit ? 'border-(--ab-gold)/40' : 'border-white/15'
-        }`}
-      >
+      <div className="relative grid size-11 shrink-0 place-items-center rounded-sm border border-white/10 bg-white/[0.025]">
         <FontAwesomeIcon
           icon={icon}
-          className={`h-6 ${lit ? 'text-(--ab-gold)' : 'text-(--ab-dim)'}`}
+          className={`h-5 ${lit ? 'text-(--ab-gold)' : 'text-(--ab-dim)'}`}
         />
         {badge}
       </div>
-      <div className="relative z-10 min-w-0 flex-1">
-        <h3
-          className={`font-serif text-xl font-bold transition duration-150 md:text-2xl ${
-            lit ? 'text-gold1 group-hover:text-gold2' : 'text-grey1'
-          }`}
-        >
-          {name}
-        </h3>
-        <p className="text-sm text-grey1">{blurb}</p>
+      <div className="min-w-0 flex-1">
+        <h3 className="font-sans text-base font-bold text-white sm:text-lg">{name}</h3>
+        <p className="text-sm text-(--ab-dim)">{blurb}</p>
       </div>
-      <div className="relative z-10 flex min-w-0 basis-full flex-wrap items-center justify-between gap-2 sm:max-w-[42%] sm:basis-auto sm:flex-col sm:items-end sm:text-right">
+      <div className="flex min-w-0 basis-full flex-wrap items-center justify-between gap-2 sm:max-w-[42%] sm:basis-auto sm:flex-col sm:items-end sm:text-right">
         {right}
       </div>
     </>
   )
 
-  const base =
-    'ab-cut-sm group relative flex min-h-11 min-w-0 flex-wrap items-center gap-3 overflow-hidden border p-4 transition duration-200 focus-visible:outline-offset-[-3px]! sm:flex-nowrap sm:gap-4 sm:p-5'
-
   // "You're here": no link to the page we're already on, just a dim marker.
   if (tone === 'current') {
     return (
-      <div className={`${base} ${shell}`} aria-current="page">
+      <div className={row} aria-current="page">
         {body}
       </div>
     )
@@ -176,7 +130,11 @@ function ModeCard({
   // exact match so the Head-to-Head card (to="/battle") isn't marked active on
   // the /battle/* daily sub-routes - only the real current card says so.
   return (
-    <Link to={to} activeOptions={{ exact: true }} className={`${base} ${shell}`}>
+    <Link
+      to={to}
+      activeOptions={{ exact: true }}
+      className={`${row} group transition-colors hover:bg-white/[0.035] focus-visible:outline-offset-[-3px]!`}
+    >
       {body}
     </Link>
   )
@@ -197,11 +155,9 @@ function HereChip() {
 // social-proof volume + a persistent Play CTA instead.
 function HeadToHeadCard({
   quickBattle,
-  index,
   current,
 }: {
   quickBattle: DailyHubState['quickBattle']
-  index: number
   current: boolean
 }) {
   return (
@@ -210,14 +166,13 @@ function HeadToHeadCard({
       icon={faBolt}
       name="Head-to-Head"
       blurb="Two skins, one pick. Endless."
-      index={index}
       tone={current ? 'current' : 'flagship'}
       right={
         current ? (
           <HereChip />
         ) : (
           <>
-            <p className="flex items-center gap-1.5 text-sm font-bold text-gold1">
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-(--ab-dim)">
               <FontAwesomeIcon icon={faBolt} className="h-3.5 text-gold2" />
               {quickBattle.communityBattles > 0
                 ? `${quickBattle.communityBattles.toLocaleString('en-US')} battles & counting`
@@ -237,25 +192,24 @@ function HeadToHeadCard({
   )
 }
 
-function TierListCard({ index, current, done }: { index: number; current: boolean; done: boolean }) {
+function TierListCard({ current, done }: { current: boolean; done: boolean }) {
   return (
     <ModeCard
       to="/battle/tier-drop"
       icon={faLayerGroup}
       name="Tier Drop"
       blurb="Sort a set S to D. See how the crowd ranks it."
-      index={index}
       tone={current ? 'current' : done ? 'done' : 'fresh'}
       right={
         current ? (
           <HereChip />
         ) : done ? (
-          <span className={`${pill} border-emerald-400/30 bg-emerald-400/10 text-emerald-300`}>
+          <span className={`${pill} border-emerald-400/20 bg-emerald-400/5 text-emerald-300`}>
             <FontAwesomeIcon icon={faCheck} /> Ranked
           </span>
         ) : (
           <>
-            <p className="flex items-center gap-1.5 text-sm font-bold text-gold1">
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-(--ab-dim)">
               <FontAwesomeIcon icon={faLayerGroup} className="h-3.5 text-gold2" />
               Champions, lines, years & more
             </p>
@@ -324,8 +278,6 @@ function StreakHook({ game }: { game: HubGame }) {
   )
 }
 
-// The action affordance: a loud, inviting CTA when there's a puzzle to play,
-// quiet and satisfied once today is done.
 function ActionChip({
   game,
   card,
@@ -349,7 +301,7 @@ function ActionChip({
       )
     case 'in_progress':
       return (
-        <span className={`${pill} min-h-11 border-(--ab-live)/40 bg-(--ab-live)/10 text-(--ab-live) transition-colors group-hover:bg-(--ab-live)/20`}>
+        <span className={`${pill} min-h-11 border-(--ab-live)/25 bg-(--ab-live)/5 text-(--ab-live) transition-colors group-hover:bg-(--ab-live)/10`}>
           Resume ·{' '}
           {game.id === 'price-check'
             ? `${game.score ?? 0} right`
@@ -358,7 +310,6 @@ function ActionChip({
         </span>
       )
     default:
-      // not_started - the loud CTA, the brightest thing on the card.
       return (
         <span className={playPill}>
           Play today's
@@ -373,12 +324,10 @@ function ActionChip({
 
 function DailyCard({
   game,
-  index,
   current,
   sweepOverride,
 }: {
   game: HubGame
-  index: number
   current: boolean
   sweepOverride?: DailySweepItem
 }) {
@@ -397,7 +346,7 @@ function DailyCard({
   const badge =
     done && !current ? (
       <span
-        className={`absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border bg-(--ab-base) ${
+        className={`absolute -bottom-1 -right-1 flex size-5 items-center justify-center rounded-sm border bg-(--ab-base) ${
           won ? 'border-(--ab-gold) text-(--ab-gold)' : 'border-white/25 text-(--ab-dim)'
         }`}
       >
@@ -410,7 +359,6 @@ function DailyCard({
       icon={card.icon}
       name={card.name}
       blurb={card.blurb}
-      index={index}
       tone={tone}
       badge={badge}
       right={
@@ -533,21 +481,20 @@ export default function TodayStrip({
           <Countdown />
         </p>
       </div>
-      <div className="stagger mb-8 flex flex-col gap-3">
-        {orderedGames.map((g, i) => (
-          <DailyCard key={g.id} game={g} index={i} current={current === g.id} sweepOverride={sweepOverride(g)} />
+      <div className={`${modeGroup} mb-8`}>
+        {orderedGames.map((g) => (
+          <DailyCard key={g.id} game={g} current={current === g.id} sweepOverride={sweepOverride(g)} />
         ))}
-        <TierListCard index={orderedGames.length} current={current === 'tier-list'} done={tierDone} />
+        <TierListCard current={current === 'tier-list'} done={tierDone} />
       </div>
 
       {/* Endless battles below — always open, no clock. */}
       <h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.25em] text-gold2/80">
         Battles · endless
       </h3>
-      <div className="stagger flex flex-col gap-3">
+      <div className={modeGroup}>
         <HeadToHeadCard
           quickBattle={hub.quickBattle}
-          index={0}
           current={current === 'head-to-head'}
         />
       </div>

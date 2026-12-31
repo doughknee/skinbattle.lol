@@ -67,10 +67,10 @@ export const Route = createFileRoute('/profile')({
 // ─── shared tab bits ────────────────────────────────────────────────────────
 
 const tabClass = (active: boolean) =>
-  `flex min-h-11 items-center gap-2 px-3 text-sm font-extrabold motion-safe:transition-colors sm:px-5 ${
+  `flex min-h-11 items-center gap-2 border-b-2 px-4 font-sans text-sm font-bold motion-safe:transition-colors ${
     active
-      ? 'ab-cut-sm bg-(--ab-gold) text-(--ab-base) shadow-[inset_0_-3px_#b88b34] hover:bg-[#ffe79e] focus-visible:-outline-offset-4!'
-      : 'bg-[#0b1524] text-gold1 inset-ring inset-ring-[#c8aa6e]/25 hover:bg-[#c8aa6e]/10 hover:inset-ring-(--ab-gold)'
+      ? 'border-(--ab-gold) bg-white/[0.04] text-white'
+      : 'border-transparent text-(--ab-dim) hover:text-white'
   }`
 
 // Inline sign-in gate for the auth-only tabs - the page itself stays open to
@@ -78,19 +78,17 @@ const tabClass = (active: boolean) =>
 function SignInGate() {
   const { login } = useAuth()
   return (
-    <section className="ab-cut animate-fade-up max-w-lg bg-linear-to-br from-(--ab-gold) via-[#483d2d] to-[#a48851] p-px">
-      <div className="ab-cut bg-linear-to-br from-[#142034] to-(--ab-base) p-6 sm:p-8">
-        <h2 className="font-serif text-2xl font-bold text-balance text-gold1">
-          Claim your SkinBattle profile
-        </h2>
-        <p className="my-5 leading-relaxed text-grey1">
-          Save your guest battles, tier list and streaks across devices.
-          Choose a name and avatar for the leaderboards.
-        </p>
-        <button onClick={login} className={`${btnGoldChamferSm} cta-sheen w-full sm:w-auto`}>
-          Sign In
-        </button>
-      </div>
+    <section className="animate-fade-up max-w-lg rounded-sm border border-white/10 bg-[#0a1220] p-6 sm:p-8">
+      <h2 className="font-sans text-2xl font-bold tracking-tight text-balance text-white">
+        Claim your SkinBattle profile
+      </h2>
+      <p className="my-5 leading-relaxed text-grey1">
+        Save your guest battles, tier list and streaks across devices.
+        Choose a name and avatar for the leaderboards.
+      </p>
+      <button onClick={login} className={`${btnGoldChamferSm} cta-sheen w-full sm:w-auto`}>
+        Sign In
+      </button>
     </section>
   )
 }
@@ -208,7 +206,7 @@ function ProfilePage() {
             <img
               src={championIconUrl(profile.avatarChampionId, ddVersion)}
               alt=""
-              className="ab-cut-sm size-12 shrink-0 bg-linear-to-br from-[#fff1be] via-gold5 to-(--ab-gold) p-0.5 md:size-16"
+              className="size-12 shrink-0 rounded-sm border border-white/10 md:size-16"
             />
           )}
           <h1 className="ab-page-title min-w-0">
@@ -220,7 +218,7 @@ function ProfilePage() {
       <div
         role="group"
         aria-label="Profile sections"
-        className="mb-5 flex flex-wrap items-center gap-2"
+        className="mb-5 flex flex-wrap items-center border-b border-white/10"
       >
         {TABS.map((t) => (
           <Link

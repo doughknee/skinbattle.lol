@@ -45,9 +45,9 @@ export default function MirrorSkinModal({
       onClick={(event) => {
         if (event.target === event.currentTarget) dismiss()
       }}
-      className="ab-cut fixed inset-0 m-auto max-h-[92dvh] w-[min(40rem,calc(100vw-2rem))] max-w-none overflow-y-auto overscroll-contain bg-linear-to-br from-(--ab-gold) via-[#483d2d] to-[#a48851] p-px text-gold1 backdrop:bg-black/80"
+      className="fixed inset-0 m-auto max-h-[92dvh] w-[min(40rem,calc(100vw-2rem))] max-w-none overflow-y-auto overscroll-contain rounded-sm border border-[#c8aa6e]/35 bg-[#0a1220] p-0 text-gold1 shadow-2xl backdrop:bg-black/80"
     >
-      <div className="ab-cut bg-linear-to-br from-[#142034] to-(--ab-base)">
+      <div className="[&_button:not(.ab-btn-gold)]:rounded-sm [&_a]:rounded-sm">
         <div className="relative">
           <img
             src={skinThumb(skin.splashUrl, 720)}
@@ -73,10 +73,10 @@ export default function MirrorSkinModal({
           <p className="text-xs font-bold tracking-widest text-(--ab-gold) uppercase">
             {skin.championName}
           </p>
-          <h2 id="inspector-title" className="mt-1 font-serif text-xl font-bold sm:text-2xl">
+          <h2 id="inspector-title" className="mt-1 font-sans text-xl font-bold tracking-tight text-white sm:text-2xl">
             {skin.name}
           </h2>
-          <dl className="my-4 grid grid-cols-3 gap-1.5 text-center text-xs font-semibold text-grey1 tabular-nums sm:gap-3 [&>div]:bg-[#060e1c] [&>div]:px-1 [&>div]:py-3 [&>div]:inset-ring [&>div]:inset-ring-white/10 [&_b]:block [&_b]:text-lg sm:[&_b]:text-2xl">
+          <dl className="my-4 grid grid-cols-3 gap-1.5 text-center text-xs font-semibold text-grey1 tabular-nums sm:gap-3 [&>div]:rounded-sm [&>div]:bg-[#060e1c] [&>div]:px-1 [&>div]:py-3 [&>div]:inset-ring [&>div]:inset-ring-white/10 [&_b]:block [&_b]:text-lg sm:[&_b]:text-2xl">
             <div>
               <dt>Personal Elo</dt>
               <dd>
