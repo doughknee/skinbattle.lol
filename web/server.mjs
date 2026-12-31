@@ -251,11 +251,10 @@ export function publicSsrCacheControl(pathname, search) {
 }
 
 export async function publicHtmlCache(request, next) {
-  // Check incoming credentials even if no new cookie is issued.
+  // Allowlisted pages render the same HTML regardless of incoming cookies.
   if (
     (request.method !== 'GET' && request.method !== 'HEAD') ||
-    request.headers.has('authorization') ||
-    request.headers.has('cookie')
+    request.headers.has('authorization')
   ) return next()
   const { pathname, search } = new URL(request.url)
   const policy = publicSsrCacheControl(pathname, search)
@@ -271,7 +270,7 @@ export async function publicHtmlCache(request, next) {
   const headers = new Headers(response.headers)
   const vary = headers.get('Vary')?.toLowerCase().split(',').map((field) => field.trim()) ?? []
   if (vary.includes('*')) return response
-  for (const field of ['Cookie', 'Authorization']) {
+  for (const field of ['Authorization']) {
     if (!vary.includes(field.toLowerCase())) headers.append('Vary', field)
   }
   headers.set('Cache-Control', policy)

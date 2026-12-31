@@ -204,6 +204,7 @@ describe('image cache', () => {
 
 describe('public HTML cache', () => {
   const policy = 'public, max-age=0, s-maxage=30, stale-while-revalidate=300'
+  const cookie = 'cf_clearance=ok; ph_test=analytics; sb_guest=test'
   async function header(path: string, init: RequestInit = {}, response: ResponseInit = {}) {
     const request = new Request('https://skinbattle.lol' + path, init)
     const headers = new Headers(response.headers)
@@ -220,6 +221,8 @@ describe('public HTML cache', () => {
   ])('sets the shared policy on GET and HEAD for %s', async (path) => {
     expect(await header(path)).toBe(policy)
     expect(await header(path, { method: 'HEAD' })).toBe(policy)
+    expect(await header(path, { headers: { cookie } })).toBe(policy)
+    expect(await header(path, { method: 'HEAD', headers: { cookie } })).toBe(policy)
   })
 
   it.each([
@@ -228,25 +231,26 @@ describe('public HTML cache', () => {
     '/champions/a/b', '/rankings/', '/skins/star-guardian-akali', '/skins/a%2Fb', '/skins/a/b',
   ])('leaves %s uncached', async (path) => {
     expect(await header(path)).toBeNull()
+    expect(await header(path, { headers: { cookie } })).toBeNull()
   })
 
-  it('varies public HTML on credentials without dropping or duplicating existing fields', async () => {
-    const request = new Request('https://skinbattle.lol/skins')
-    for (const vary of ['', 'Accept-Encoding, cookie']) {
-      const headers = new Headers({ 'Content-Type': 'text/html' })
-      if (vary) headers.set('Vary', vary)
-      const result = await publicHtmlCache(request, async () => new Response(null, { headers }))
-      expect(result.headers.get('Cache-Control')).toBe(policy)
-      expect(result.headers.get('Vary')).toBe(
-        vary ? 'Accept-Encoding, cookie, Authorization' : 'Cookie, Authorization',
-      )
-    }
+  it.each([
+    ['', 'Authorization'],
+    ['Accept-Encoding', 'Accept-Encoding, Authorization'],
+    ['Accept-Encoding, authorization', 'Accept-Encoding, authorization'],
+    ['Accept-Encoding, cookie', 'Accept-Encoding, cookie, Authorization'],
+  ])('adds only missing Authorization to Vary "%s"', async (vary, expected) => {
+    const request = new Request('https://skinbattle.lol/skins', { headers: { cookie } })
+    const headers = new Headers({ 'Content-Type': 'text/html' })
+    if (vary) headers.set('Vary', vary)
+    const result = await publicHtmlCache(request, async () => new Response(null, { headers }))
+    expect(result.headers.get('Cache-Control')).toBe(policy)
+    expect(result.headers.get('Vary')).toBe(expected)
   })
 
-  it('never makes credentialed, non-HTML, cookie-setting or failed responses public', async () => {
+  it('skips POST, Authorization, non-HTML, cookie-setting and failed responses and respects Cache-Control', async () => {
     const path = '/skins'
     expect(await header(path, { method: 'POST' })).toBeNull()
-    expect(await header(path, { headers: { cookie: 'sb_guest=test' } })).toBeNull()
     expect(await header(path, { headers: { authorization: 'Bearer test' } })).toBeNull()
     expect(await header(path, {}, { status: 404 })).toBeNull()
     expect(await header(path, {}, { headers: { 'Set-Cookie': 'id=test' } })).toBeNull()
