@@ -40,10 +40,13 @@ type Client struct {
 // profile reads return nil and management writes return ErrNotConfigured.
 func New(endpoint, appID, appSecret string) *Client {
 	return &Client{
-		endpoint:   strings.TrimRight(endpoint, "/"),
-		appID:      appID,
-		appSecret:  appSecret,
-		httpClient: &http.Client{Timeout: 10 * time.Second},
+		endpoint:  strings.TrimRight(endpoint, "/"),
+		appID:     appID,
+		appSecret: appSecret,
+		httpClient: &http.Client{
+			Timeout:       10 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
 	}
 }
 
@@ -235,7 +238,7 @@ func (c *Client) DeleteUser(ctx context.Context, logtoUserID string) error {
 		var result struct {
 			Code string `json:"code"`
 		}
-		if json.Unmarshal(raw, &result) == nil && (result.Code == "entity.not_exists" || result.Code == "entity.not_found") {
+		if json.Unmarshal(raw, &result) == nil && (strings.HasPrefix(result.Code, "entity.not_exists") || result.Code == "entity.not_found") {
 			return nil
 		}
 	}

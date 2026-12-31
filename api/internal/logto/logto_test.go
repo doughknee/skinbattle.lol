@@ -23,6 +23,7 @@ func TestDeleteUserNotFound(t *testing.T) {
 		success    bool
 	}{
 		{"missing", `{"code":"entity.not_exists","message":"User not found"}`, true},
+		{"missing by ID", `{"code":"entity.not_exists_with_id"}`, true},
 		{"not found", `{"code":"entity.not_found"}`, true},
 		{"empty", "", false},
 		{"proxy", "<html>Not Found</html>", false},

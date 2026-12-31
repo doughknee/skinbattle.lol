@@ -323,15 +323,15 @@ func (h *handlers) deleteUser(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "account deletion is unavailable")
 		return
 	}
-	if err := h.logto.DeleteUser(ctx, user.Sub); err != nil {
+	// Allow both Logto calls and local cleanup to finish after a client disconnect.
+	deleteCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer cancel()
+	if err := h.logto.DeleteUser(deleteCtx, user.Sub); err != nil {
 		log.Printf("logto.DeleteUser %s: %v", user.Sub, err)
 		writeError(w, http.StatusBadGateway, "couldn't delete account with the sign-in service")
 		return
 	}
 
-	// Once Logto has deleted the account, finish locally even if the client disconnects.
-	deleteCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
-	defer cancel()
 	// Block token replay immediately, even if the local transaction fails.
 	h.authMW.InvalidateCache(user.Sub)
 	if err := h.cache.MarkDeleted(deleteCtx, user.Sub); err != nil {
