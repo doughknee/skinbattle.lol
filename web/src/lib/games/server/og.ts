@@ -15,6 +15,7 @@ import satori from 'satori'
 import { Resvg } from '@resvg/resvg-js'
 import { DATA_DIR, getDb } from './db'
 import { ensureCatalog } from './catalog'
+import { factsFor, type SkinFacts } from './facts'
 import { puzzleDay } from './daily'
 import { communityBattleCount } from './quickbattle'
 import { splashdleOgInfo } from './splashdle'
@@ -700,6 +701,8 @@ interface SkinOgState {
   championName: string
   championRank: number
   championTotal: number
+  isBase?: boolean
+  facts?: Pick<SkinFacts, 'cost' | 'sets' | 'release'> | null
   globalRank: number
   ratedTotal: number
   battles: number
@@ -712,27 +715,37 @@ export function buildSkinOgMeta(state: SkinOgState) {
   const voters = state.voters.members + state.voters.guests
   if (battles <= 0 || confidence === 'empty') {
     const article = /^[aeiou]/i.test(championName) ? 'An' : 'A'
+    const { facts } = state
+    const priceOrLine = facts?.cost
+      ? `${n(facts.cost)} RP`
+      : facts?.sets.find((set) => set !== 'Legacy')
+    const detail = [priceOrLine, facts?.release?.slice(0, 4)].filter(Boolean).join(' · ')
     return {
       mode: 'empty',
       label: 'NO BATTLES YET',
-      standing: `${championTotal === 1 ? 'Only' : article} ${championName} Skin`,
+      headline: state.isBase ? `Base ${championName} Skin`
+        : `${championTotal === 1 ? 'Only' : article} ${championName} Skin`,
+      detail: detail || 'Put this skin in the ring',
       battles, voters, proof: '',
-      hook: 'No votes yet · rate it first',
+      hook: 'Where does it rank?',
       cta: 'Cast first vote →',
     } as const
   }
 
   const badge = `#${n(globalRank)}`
   const headline = `of ${n(ratedTotal)} overall`
-  const globalLine = `${badge} ${headline}`
   const sample = { battles, voters, proof: battleProof(battles, voters), cta: 'Vote now →' }
-  if (championTotal === 1) {
+  if (state.isBase || championTotal === 1) {
+    // Base looks aren't in ratedTotal. A base below the entire field has
+    // an Elo but no valid place to print (including when the field is empty).
+    const hasRank = globalRank >= 1 && globalRank <= ratedTotal
     return {
       ...sample,
       mode: 'single',
-      label: 'CHAMPION SKIN',
-      standing: globalLine,
-      badge, headline,
+      label: state.isBase ? 'BASE SKIN' : 'CHAMPION SKIN',
+      detail: state.isBase ? null : `Only ${championName} skin`,
+      badge: hasRank ? badge : '',
+      headline: hasRank ? headline : 'Community rating',
       hook: 'Rank it against the roster',
     } as const
   }
@@ -744,8 +757,8 @@ export function buildSkinOgMeta(state: SkinOgState) {
     mode: settled ? 'settled' : 'provisional',
     label: settled ? 'COMMUNITY SETTLED'
       : leader ? 'EARLY LEADER · NEEDS VOTES' : 'LIVE RATING · NEEDS VOTES',
-    standing: `${championName}'s #${championRank} of ${championTotal} skins`,
-    championRank, championTotal, globalLine,
+    headline: `of ${n(championTotal)} ${championName} skins`,
+    championRank, championTotal, globalLine: `${badge} ${headline}`,
     hook: leader ? 'Think another skin wins?' : 'Deserves higher or lower?',
   } as const
 }
@@ -789,16 +802,13 @@ async function skinHeading(name: string, meta: SkinOgMeta) {
   )
 }
 
-function skinStanding(meta: SkinOgMeta, championName: string, elo: string): Node {
+function skinStanding(meta: SkinOgMeta, elo: string): Node {
   const empty = meta.mode === 'empty'
   const single = meta.mode === 'single'
   const rank = empty || single ? 0 : meta.championRank
   const medal = single || rank === 1 ? '#d6b66f' : rank === 2 ? '#eef3fa' : rank === 3 ? '#c98a55' : null
-  const [badge, headline, detail] = empty
-    ? ['', meta.standing, 'Not battled yet · Put this skin in the ring']
-    : single
-      ? [meta.badge, meta.headline, `Only ${championName} skin`]
-      : [`#${rank}`, `${championName} Skin (of ${meta.championTotal})`, `${meta.globalLine} · ${elo}`]
+  const badge = empty ? '' : single ? meta.badge : `#${rank}`
+  const detail = empty || single ? meta.detail ?? elo : `${meta.globalLine} · ${elo}`
   return el(
     'div',
     {
@@ -821,20 +831,20 @@ function skinStanding(meta: SkinOgMeta, championName: string, elo: string): Node
           color: medal ? '#050a12' : '#f0d27a', whiteSpace: 'nowrap',
         }),
       )] : []),
-      text(headline, { fontSize: 36, color: '#ffffff' }),
+      text(meta.headline, { fontSize: 36, color: '#ffffff' }),
     ),
     text(detail, { fontSize: 28, color: '#d6deec' }),
   )
 }
 
 export async function skinOgResponse(skinId: string): Promise<Response> {
+  if (!/^\d+$/.test(skinId)) return new Response('Not found', { status: 404 })
   const db = getDb()
   await ensureCatalog(db)
   const { getCatalogSkin, catalogSkinTotal } = await import('./catalog')
   const skin = getCatalogSkin(db, skinId)
-  if (!skin || !/^\d+$/.test(skinId)) {
-    return new Response('Not found', { status: 404 })
-  }
+  if (!skin) return new Response('Not found', { status: 404 })
+  const isBase = skin.num === 0
 
   try {
     const rating = db
@@ -851,8 +861,8 @@ export async function skinOgResponse(skinId: string): Promise<Response> {
          FROM catalog_skins c
          LEFT JOIN skin_ratings r ON r.skin_id = c.id AND r.battles > 0 AND r.rating > ?
         WHERE c.champion_id = ? AND c.num != 0`,
-    ).get(rating?.rating ?? null, skin.championId) as { championTotal: number; ahead: number }
-    const championRank = rating ? ahead + 1 : 0
+    ).get(isBase ? null : rating?.rating ?? null, skin.championId) as { championTotal: number; ahead: number }
+    const championRank = rating && !isBase ? ahead + 1 : 0
     const { globalRank, ratedCount, skinVoters } = await import('./ratings')
     const { skinAnswerBlock } = await import('../answer')
     const ratedTotal = ratedCount(db)
@@ -869,17 +879,25 @@ export async function skinOgResponse(skinId: string): Promise<Response> {
     })
     const meta = buildSkinOgMeta({
       championName: skin.championName, championRank, championTotal, globalRank: rank, ratedTotal,
+      isBase, facts: confidence === 'empty' ? factsFor(skinId) : null,
       battles: community?.battles ?? 0, voters: community?.voters ?? { members: 0, guests: 0 }, confidence,
     })
     const { battles, voters } = meta
     const prefix = `og-skin-v7-${skinId}-`
-    const filename = `${prefix}${meta.mode}-${championRank}-${rank}-${battles}-${voters}-${championTotal}-${puzzleDay()}.png`
+    // A refit can change the displayed Elo or band without a new battle.
+    // A different skin can enter the rated field without moving this rank.
+    const key = [
+      meta.mode, championRank, rank, battles, voters, championTotal,
+      community?.rating ?? 0, community?.uncertainty ?? 0, ratedTotal, puzzleDay(),
+    ].join('-')
+    const filename = `${prefix}${key}.png`
     return await cachedRankingCard(prefix, filename, async () => {
       const [bg, heading] = await Promise.all([
         fetchAsDataUri(skin.splashUrl), skinHeading(skin.name, meta),
       ])
       const elo = community ? `${n(community.rating)} ± ${community.uncertainty} Elo` : ''
-      return rankingCard(bg, heading, skinStanding(meta, skin.championName, elo), meta, 'skin')
+      const node = rankingCard(bg, heading, skinStanding(meta, elo), meta, 'skin')
+      return { node, cacheable: bg !== null }
     })
   } catch (err) {
     console.error(`og skin card render failed (${skinId}):`, err)
@@ -1122,7 +1140,7 @@ function rankingCard(
 async function cachedRankingCard(
   prefix: string,
   filename: string,
-  build: () => Promise<Node>,
+  build: () => Promise<{ node: Node; cacheable: boolean }>,
 ): Promise<Response> {
   const dir = join(DATA_DIR, 'cache')
   mkdirSync(dir, { recursive: true })
@@ -1131,11 +1149,12 @@ async function cachedRankingCard(
   if (existsSync(path)) {
     png = readFileSync(path)
   } else {
-    const node = await build()
+    const { node, cacheable } = await build()
     const svg = await satori(node as never, { width: W, height: H, fonts: fonts() as never })
     png = Buffer.from(
       new Resvg(svg, { fitTo: { mode: 'width', value: W } }).render().asPng(),
     )
+    if (!cacheable) return rankingPng(png, 60)
     writeFileSync(path, png)
     for (const name of readdirSync(dir)) {
       if (!name.startsWith(prefix) || !name.endsWith('.png') || name === filename) continue
@@ -1148,10 +1167,14 @@ async function cachedRankingCard(
       }
     }
   }
+  return rankingPng(png, 3600)
+}
+
+function rankingPng(png: Buffer, maxAge: number): Response {
   return new Response(new Uint8Array(png), {
     headers: {
       'content-type': 'image/png',
-      'cache-control': 'public, max-age=3600',
+      'cache-control': `public, max-age=${maxAge}`,
     },
   })
 }
@@ -1186,7 +1209,7 @@ export async function rankingsOgResponse(slice: string): Promise<Response> {
       const emptyPrompt = state.totalCount === 1
         ? 'No votes yet. Pit this skin against the roster.'
         : 'Which skin takes #1? Cast the first vote.'
-      return rankingCard(
+      const node = rankingCard(
         bg,
         el(
           'div',
@@ -1203,6 +1226,7 @@ export async function rankingsOgResponse(slice: string): Promise<Response> {
         meta,
         sparse ? 'sparse' : 'podium',
       )
+      return { node, cacheable: true }
     })
   } catch (err) {
     console.error(`og rankings card render failed (${slice}):`, err)

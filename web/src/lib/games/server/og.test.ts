@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { setMeta } from './catalog'
 import { puzzleDay } from './daily'
 import { appendEvent, getDb } from './db'
+import { factsFor } from './facts'
 import { buildRankingOgMeta, buildSkinOgMeta, rankingsOgResponse, skinOgResponse } from './og'
 
 // db.ts resolves its data directory at import time. Isolate both SQLite and
@@ -107,7 +108,7 @@ describe('buildRankingOgMeta', () => {
 beforeAll(async () => {
   const splash = await new Jimp({ width: 16, height: 9, color: 0xd6b66fff }).getBuffer('image/jpeg')
   vi.stubGlobal('fetch', vi.fn(async (url: string) =>
-    url === '/1.jpg' ? new Response(new Uint8Array(splash)) : new Response(null, { status: 404 }),
+    url === '/4.jpg' ? new Response(null, { status: 404 }) : new Response(new Uint8Array(splash)),
   ))
 
   const db = getDb()
@@ -191,7 +192,7 @@ describe('buildSkinOgMeta', () => {
     expect(buildSkinOgMeta(state)).toEqual({
       mode: 'provisional',
       label: 'EARLY LEADER · NEEDS VOTES',
-      standing: "Akali's #1 of 12 skins",
+      headline: 'of 12 Akali skins',
       championRank: 1,
       championTotal: 12,
       globalLine: '#42 of 2,345 overall',
@@ -209,7 +210,7 @@ describe('buildSkinOgMeta', () => {
     })).toMatchObject({
       mode: 'provisional',
       label: 'LIVE RATING · NEEDS VOTES',
-      standing: `Akali's #${championRank} of 12 skins`,
+      headline: 'of 12 Akali skins',
       championRank,
       proof: '2 battles',
       hook: 'Deserves higher or lower?',
@@ -238,12 +239,45 @@ describe('buildSkinOgMeta', () => {
     })).toMatchObject({
       mode: 'single',
       label: 'CHAMPION SKIN',
-      standing: '#1,200 of 2,345 overall',
+      detail: 'Only Akali skin',
       badge: '#1,200',
       headline: 'of 2,345 overall',
       proof: '300 battles · 53 voters',
       hook: 'Rank it against the roster',
       cta: 'Vote now →',
+    })
+  })
+
+  it('only gives a rated base look its global badge, never a wardrobe medal', () => {
+    const meta = buildSkinOgMeta({ ...state, isBase: true, championRank: 0 })
+    expect(meta).toMatchObject({
+      mode: 'single', label: 'BASE SKIN', badge: '#42', headline: 'of 2,345 overall',
+      detail: null, hook: 'Rank it against the roster',
+    })
+    expect(meta).not.toHaveProperty('championRank')
+  })
+
+  it('keeps an unrated base look distinct from the only non-base skin', () => {
+    const meta = buildSkinOgMeta({ ...state, isBase: true, championTotal: 1, battles: 0 })
+    expect(meta).toMatchObject({
+      mode: 'empty', label: 'NO BATTLES YET', headline: 'Base Akali Skin',
+      detail: 'Put this skin in the ring', hook: 'Where does it rank?',
+    })
+    expect(meta).not.toHaveProperty('badge')
+  })
+
+  it('omits a base look’s global badge when it falls below the rated field', () => {
+    expect(buildSkinOgMeta({
+      ...state, isBase: true, championRank: 0, globalRank: 11, ratedTotal: 10,
+    })).toMatchObject({ label: 'BASE SKIN', badge: '', headline: 'Community rating' })
+  })
+
+  it.each([
+    ['1002', '520 RP · 2010'],
+    ['84071', 'Coven · 2023'],
+  ])('shares catalog facts on the unrated card for %s', (id, detail) => {
+    expect(buildSkinOgMeta({ ...state, facts: factsFor(id), battles: 0 })).toMatchObject({
+      mode: 'empty', detail, proof: '', hook: 'Where does it rank?', cta: 'Cast first vote →',
     })
   })
 
@@ -253,16 +287,17 @@ describe('buildSkinOgMeta', () => {
     ['Locke', 1, 0, 'empty', 'Only Locke Skin'],
     ['Ezreal', 1, -1, 'confident', 'Only Ezreal Skin'],
   ] as const)('invites a first vote for %s without a rank or proof', (
-    championName, championTotal, battles, confidence, standing,
+    championName, championTotal, battles, confidence, headline,
   ) => {
     expect(buildSkinOgMeta({
       ...state, championName, championTotal, battles, confidence,
     })).toMatchObject({
       mode: 'empty',
       label: 'NO BATTLES YET',
-      standing,
+      headline,
+      detail: 'Put this skin in the ring',
       proof: '',
-      hook: 'No votes yet · rate it first',
+      hook: 'Where does it rank?',
       cta: 'Cast first vote →',
     })
   })
@@ -296,7 +331,7 @@ describe('skinOgResponse', () => {
       INSERT INTO skin_ratings (skin_id, rating, uncertainty, battles, updated_at) VALUES
         ('10', 1900, 300, 1, 'today'), ('11', 1850, 300, 2, 'today'),
         ('12', 1800, 300, 3, 'today'), ('13', 1750, 80, 200, 'today'),
-        ('14', 1700, 300, 4, 'today'), ('16', 2000, 50, 300, 'today'),
+        ('14', 1700, 300, 4, 'today'), ('16', 1860, 50, 300, 'today'),
         ('100', 1875, 300, 1, 'today');
     `)
     vote('one', '10', '11')
@@ -304,11 +339,11 @@ describe('skinOgResponse', () => {
     for (let i = 0; i < 100; i++) vote(`guest-${i}`, '13', '16')
   })
 
-  async function render(id: string) {
+  async function render(id: string, maxAge = 3600) {
     const response = await skinOgResponse(id)
     expect(response.status).toBe(200)
     expect(response.headers.get('content-type')).toBe('image/png')
-    expect(response.headers.get('cache-control')).toBe('public, max-age=3600')
+    expect(response.headers.get('cache-control')).toBe(`public, max-age=${maxAge}`)
     const png = Buffer.from(await response.arrayBuffer())
     expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a')
     const image = await Jimp.fromBuffer(png)
@@ -317,14 +352,15 @@ describe('skinOgResponse', () => {
   }
 
   it.each([
-    ['10', 'provisional-1-1-1-1-6', 0xd6b66fff],
-    ['11', 'provisional-2-3-2-1-6', 0xeef3faff],
-    ['12', 'provisional-3-4-3-1-6', 0xc98a55ff],
-    ['13', 'settled-4-5-200-100-6', 0xf0d27aff],
-    ['14', 'provisional-5-6-4-0-6', 0xf0d27aff],
-    ['100', 'single-1-2-1-0-1', 0xd6b66fff],
-    ['15', 'empty-0-0-0-0-6', null],
-    ['7', 'empty-0-0-0-0-1', null],
+    ['10', 'provisional-1-1-1-1-6-1900-300-10', 0xd6b66fff],
+    ['11', 'provisional-2-3-2-1-6-1850-300-10', 0xeef3faff],
+    ['12', 'provisional-3-4-3-1-6-1800-300-10', 0xc98a55ff],
+    ['13', 'settled-4-5-200-100-6-1750-80-10', 0xf0d27aff],
+    ['14', 'provisional-5-6-4-0-6-1700-300-10', 0xf0d27aff],
+    ['100', 'single-1-2-1-0-1-1875-300-10', 0xd6b66fff],
+    ['16', 'single-0-3-300-100-6-1860-50-10', 0xd6b66fff],
+    ['15', 'empty-0-0-0-0-6-0-0-10', null],
+    ['7', 'empty-0-0-0-0-1-0-0-10', null],
   ] as const)('renders skin %s with the correct medal and cache key (%s)', async (id, key, medal) => {
     const image = await render(id)
     expect(cards(id)).toEqual([`og-skin-v7-${id}-${key}-${puzzleDay()}.png`])
@@ -333,8 +369,18 @@ describe('skinOgResponse', () => {
     image.scan(70, 315, 130, 105, (x, y) => { colors.add(image.getPixelColor(x, y)) })
     if (medal) expect(colors.has(medal)).toBe(true)
     else expect(colors.has(0xd6b66fff)).toBe(false)
-    if (id === '10') expect(image.getPixelColor(1000, 300)).not.toBe(0x050a12ff)
-    else expect(image.getPixelColor(1000, 300)).toBe(0x050a12ff)
+    expect(image.getPixelColor(1000, 300)).not.toBe(0x050a12ff)
+  })
+
+  it('serves a short-lived fallback on splash 404 and caches the next successful fetch', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 404 }))
+    const fallback = await render('5', 60)
+    expect(fallback.getPixelColor(1000, 300)).toBe(0x050a12ff)
+    expect(cards('5')).toEqual([])
+
+    const recovered = await render('5')
+    expect(recovered.getPixelColor(1000, 300)).not.toBe(0x050a12ff)
+    expect(cards('5')).toHaveLength(1)
   })
 
   it.each(['2', '11'])('fits the long title on two lines over the dark column for skin %s', async (id) => {
@@ -359,11 +405,32 @@ describe('skinOgResponse', () => {
     expect(vi.mocked(fetch).mock.calls).toHaveLength(fetches)
     expect(cards('1')).toEqual([expect.stringContaining('-provisional-1-7-4-0-3-')])
 
-    vote('two', '1', '16')
+    vote('two', '1', '6')
     getDb().exec("UPDATE skin_ratings SET battles = 5 WHERE skin_id = '1'")
     await render('1')
     expect(cards('1')).toEqual([expect.stringContaining('-provisional-1-7-5-1-3-')])
     expect(cards('10')).toEqual(other)
+  })
+
+  it('refreshes the PNG for each rounded refit value and another skin entering the field', async () => {
+    const db = getDb()
+    async function checkKey(suffix: string) {
+      await render('3')
+      expect(cards('3')).toEqual([`og-skin-v7-3-provisional-3-9-2-0-3-${suffix}-${puzzleDay()}.png`])
+    }
+    db.exec('BEGIN')
+    try {
+      await checkKey('1500-300-10')
+      db.exec("UPDATE skin_ratings SET rating = 1500.6 WHERE skin_id = '3'")
+      await checkKey('1501-300-10')
+      db.exec("UPDATE skin_ratings SET uncertainty = 299.4 WHERE skin_id = '3'")
+      await checkKey('1501-299-10')
+      db.exec(`INSERT INTO skin_ratings (skin_id, rating, uncertainty, battles, updated_at)
+               VALUES ('5', 1300, 300, 1, 'today')`)
+      await checkKey('1501-299-11')
+    } finally {
+      db.exec('ROLLBACK')
+    }
   })
 
   it.each(['999999', 'invalid'])('returns 404 without fetching a splash for %s', async (id) => {
