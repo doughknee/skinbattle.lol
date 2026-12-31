@@ -15,6 +15,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { isRedirect } from '@tanstack/react-router'
 import { describe, expect, it } from 'vitest'
+import { canonicalLink, ogMeta } from './ogMeta'
 
 const ROUTES = join(import.meta.dirname, '../../routes')
 
@@ -68,6 +69,16 @@ describe('every indexable route declares its own canonical URL', () => {
       .map((r) => r.name)
     expect(missing).toEqual([])
   })
+})
+
+it.each(['champions', 'skins'] as const)('pairs /%s with its dedicated social image', (card) => {
+  const path = `/${card}`
+  const meta = ogMeta({ card, path, title: card, description: 'Catalog' })
+  const url = canonicalLink(path).href
+  const image = new URL(`/og/${card}`, url).href
+  expect(meta).toContainEqual({ property: 'og:url', content: url })
+  expect(meta).toContainEqual({ property: 'og:image', content: image })
+  expect(meta).toContainEqual({ name: 'twitter:image', content: image })
 })
 
 describe('champion URLs are lowercase everywhere', () => {

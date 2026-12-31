@@ -194,3 +194,11 @@ champion id, validated to `[a-z0-9]{1,32}`; unknown slugs are ignored and
 undated champions get an honest note. The loader ignores search and stays
 anonymous, but SSR renders the spotlight per query URL, so edge caches key on
 the full URL. `<link rel="canonical">` stays `/rankings/drought`.
+
+### 2026-12-31 · Catalog door (/champions and /skins)
+
+`/champions` and `/skins` surface live Elo standings, skin facts and drought
+signals. Filters stay in the URL so players can share a view. Contextual
+links open the matching ranking at `/rankings/$slice`, the wait list at
+`/rankings/drought` or a board at `/battle/tier-drop`. `/rankings/$slice`
+remains the canonical community verdict for each slice.

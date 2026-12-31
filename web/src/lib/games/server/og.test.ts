@@ -3,13 +3,13 @@ import { join } from 'node:path'
 import { Jimp } from 'jimp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DroughtState } from '../types'
-import { setMeta } from './catalog'
+import { championsCatalogState, setMeta, skinsCatalogState } from './catalog'
 import { puzzleDay } from './daily'
 import { appendEvent, getDb } from './db'
 import { factsFor } from './facts'
 import { droughtIndex } from './insights'
 import {
-  buildDroughtOgMeta, buildRankingOgMeta, buildSkinOgMeta,
+  buildChampionsOgMeta, buildDroughtOgMeta, buildRankingOgMeta, buildSkinOgMeta, buildSkinsOgMeta,
   ogCardResponse, rankingsOgResponse, skinOgResponse,
 } from './og'
 
@@ -362,6 +362,124 @@ describe("ogCardResponse('drought')", () => {
     expect(recovered.getPixelColor(1000, 300)).not.toBe(0x050a12ff)
     expect(cards()).toHaveLength(1)
     expect(fetch).toHaveBeenCalledTimes(3)
+  })
+})
+
+describe('catalog share cards', () => {
+  type Card = 'champions' | 'skins'
+  const dir = join(dataDir, 'cache')
+  const cards = (card: Card) => readdirSync(dir).filter((name) => name.startsWith(`og-${card}-`))
+
+  beforeEach(() => {
+    mkdirSync(dir, { recursive: true })
+    for (const name of [...cards('champions'), ...cards('skins')]) rmSync(join(dir, name))
+    vi.mocked(fetch).mockClear()
+    const db = getDb()
+    db.exec(`
+      BEGIN;
+      INSERT INTO catalog_skins (id, champion_id, champion_name, num, name, splash_url)
+        VALUES ('0', 'Akali', 'Akali', 0, 'Akali', '/base.jpg');
+      INSERT INTO skin_ratings (skin_id, rating, uncertainty, battles, updated_at)
+        VALUES ('5', 1599.8, 300, 1, 'today');
+      UPDATE catalog_skins SET name = 'Prestige Masque of the Black Rose Katarina' WHERE id = '2';
+    `)
+    return () => { db.exec('ROLLBACK') }
+  })
+
+  async function render(card: Card, maxAge = 3600) {
+    const response = await ogCardResponse(card)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe('image/png')
+    expect(response.headers.get('cache-control')).toBe(`public, max-age=${maxAge}`)
+    const png = Buffer.from(await response.arrayBuffer())
+    expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a')
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630])
+    return png
+  }
+
+  it('uses global rank to resolve rounded Elo ties and includes every ownable skin in the proof', async () => {
+    const roster = await championsCatalogState()
+    const champions = buildChampionsOgMeta({ ...roster, champions: [...roster.champions].reverse() })
+    expect(champions).toMatchObject({
+      mode: 'live', label: 'CHAMPION CATALOG', proof: '4 Champions · 7 Skins',
+      headline: "Every Champion's Skins", hook: "Find your main's #1", cta: 'Browse roster →',
+      splashUrl: '/1.jpg',
+    })
+    expect(champions.rows.map(({ id, value }) => [id, value])).toEqual([
+      ['Akali', 1600], ['Irelia', 1600], ['Ezreal', 1450],
+    ])
+    expect(buildChampionsOgMeta(roster, () => undefined).splashUrl).toBe('/base.jpg')
+    expect(buildChampionsOgMeta(roster, () => '/changed.jpg').filename).not.toBe(champions.filename)
+    expect(buildChampionsOgMeta({ ...roster, totalSkins: 1971 }).proof).toBe('4 Champions · 1,971 Skins')
+
+    const skins = buildSkinsOgMeta(await skinsCatalogState())
+    expect(skins).toMatchObject({
+      mode: 'live', label: 'SKIN CATALOG', proof: '7 Skins · 4 Champions',
+      headline: 'Every League Skin, Ranked', hook: 'Filter by price, line & rank',
+      cta: 'Explore catalog →', splashUrl: '/1.jpg',
+    })
+    expect(skins.rows.map(({ id, value }) => [id, value])).toEqual([
+      ['1', 1600], ['5', 1600], ['2', 1550],
+    ])
+  })
+
+  it.each(['champions', 'skins'] as const)('renders and refreshes only the %s cache family', async (card) => {
+    const other = card === 'champions' ? 'skins' : 'champions'
+    writeFileSync(join(dir, `og-${card}-v4-old.png`), 'legacy')
+    writeFileSync(join(dir, `og-${other}-v7-other.png`), 'other')
+    const png = await render(card)
+    const first = cards(card)
+    expect(first).toEqual([expect.stringMatching(new RegExp(`^og-${card}-v7-${puzzleDay()}-[a-f0-9]{16}[.]png$`))])
+    expect((await render(card)).equals(png)).toBe(true)
+    expect(fetch).toHaveBeenCalledExactlyOnceWith('/1.jpg', expect.anything())
+
+    const image = await Jimp.fromBuffer(png)
+    expect(image.getPixelColor(1000, 300)).not.toBe(0x050a12ff)
+    // All three Elo labels end on the same edge, even with a long skin name.
+    const edges = [260, 345, 415].map((top, i) => {
+      let right = 0
+      image.scan(550, top, 200, 55, (x, y) => {
+        if (image.getPixelColor(x, y) === (i === 0 ? 0xf0d27aff : 0xeef3faff)) right = Math.max(right, x)
+      })
+      return right
+    })
+    expect(Math.min(...edges)).toBeGreaterThan(695)
+    expect(Math.max(...edges)).toBeLessThan(714)
+    expect(Math.max(...edges) - Math.min(...edges)).toBeLessThanOrEqual(2)
+
+    getDb().exec("UPDATE skin_ratings SET rating = 2085 WHERE skin_id = '5'")
+    await render(card)
+    const changed = cards(card)
+    expect(changed).toHaveLength(1)
+    expect(changed).not.toEqual(first)
+    expect(fetch).toHaveBeenLastCalledWith('/5.jpg', expect.anything())
+    getDb().exec("DELETE FROM catalog_skins WHERE id = '7'")
+    await render(card)
+    expect(cards(card)).toHaveLength(1)
+    expect(cards(card)).not.toEqual(changed)
+    expect(cards(other)).toEqual([`og-${other}-v7-other.png`])
+  })
+
+  it('uses wardrobe sizes and base art for an unrated roster and no art for unrated skins', async () => {
+    getDb().exec('DELETE FROM skin_ratings')
+    const champions = buildChampionsOgMeta(await championsCatalogState())
+    expect(champions.rows.map(({ value, unit }) => [value, unit])).toEqual([[3, 'skins'], [2, 'skins'], [1, 'skins']])
+    expect(champions.splashUrl).toBe('/base.jpg')
+    expect(buildSkinsOgMeta(await skinsCatalogState())).toMatchObject({ rows: [], splashUrl: null })
+    await render('champions')
+    await render('skins')
+    expect(fetch).toHaveBeenCalledExactlyOnceWith('/base.jpg', expect.anything())
+    expect(cards('champions')).toEqual([champions.filename])
+    expect(cards('skins')).toHaveLength(1)
+  })
+
+  it.each(['champions', 'skins'] as const)('retries a failed %s splash without caching the fallback', async (card) => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 503 }))
+    await render(card, 60)
+    expect(cards(card)).toEqual([])
+    await render(card)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(cards(card)).toHaveLength(1)
   })
 })
 

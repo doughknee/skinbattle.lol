@@ -14,14 +14,15 @@ import { createHash } from 'node:crypto'
 import satori from 'satori'
 import { Resvg } from '@resvg/resvg-js'
 import { DATA_DIR, getDb } from './db'
-import { ensureCatalog } from './catalog'
+import { championsCatalogState, ensureCatalog, getCatalogSkin, skinsCatalogState } from './catalog'
+import { filterAndSortChampions, filterAndSortSkins } from '../catalogHelpers'
 import { factsFor, type SkinFacts } from './facts'
 import { puzzleDay } from './daily'
 import { communityBattleCount } from './quickbattle'
 import { splashdleOgInfo } from './splashdle'
 import { PALETTE, OG_RED } from '~/lib/brand'
 import type { AnswerConfidence, AnswerVoters } from '../answer'
-import type { DroughtState, RankingsState } from '../types'
+import type { ChampionsCatalogState, DroughtState, RankingsState, SkinsCatalogState } from '../types'
 
 export const OG_CARDS = [
   'games',
@@ -32,10 +33,12 @@ export const OG_CARDS = [
   'price-check',
   'chroma-vision',
   'drought',
+  'champions',
+  'skins',
   'leaderboards',
 ] as const
 export type OgCard = (typeof OG_CARDS)[number]
-type StandardCard = Exclude<OgCard, 'drought'>
+type StandardCard = Exclude<OgCard, 'drought' | 'champions' | 'skins'>
 
 const W = 1200
 const H = 630
@@ -948,13 +951,15 @@ function rankingBrand(): Node {
   )
 }
 
-type RankingCardMeta = SkinOgMeta | ReturnType<typeof buildRankingOgMeta> | ReturnType<typeof buildDroughtOgMeta>
+type CatalogOgMeta = ReturnType<typeof buildChampionsOgMeta> | ReturnType<typeof buildSkinsOgMeta>
+type RankingCardMeta = SkinOgMeta | ReturnType<typeof buildRankingOgMeta> | ReturnType<typeof buildDroughtOgMeta> | CatalogOgMeta
 
-function rankingStatus({ mode, label, proof }: RankingCardMeta, fontSize = 22): Node {
+function rankingStatus(meta: RankingCardMeta, fontSize = 22): Node {
+  const { mode, label, proof } = meta
   const live = mode === 'provisional' || mode === 'live'
   return el(
     'div',
-    { alignItems: 'center', gap: 12, fontSize },
+    { alignItems: 'center', gap: 12, fontSize, ...('catalog' in meta && { width: W - 112 }) },
     el(
       'div',
       {
@@ -971,7 +976,13 @@ function rankingStatus({ mode, label, proof }: RankingCardMeta, fontSize = 22): 
       ...(live ? [el('div', { width: 11, height: 11, borderRadius: 999, backgroundColor: C.blue2 })] : []),
       text(label, {}),
     ),
-    ...(proof ? [text(proof, { color: '#d6deec', whiteSpace: 'nowrap' })] : []),
+    ...(proof ? [text(proof, {
+      color: '#d6deec', whiteSpace: 'nowrap',
+      // Catalog totals extend over the splash at feed size.
+      ...('catalog' in meta && {
+        flexShrink: 0, backgroundColor: 'rgba(5,10,18,0.88)', borderRadius: 12, padding: '8px 12px',
+      }),
+    })] : []),
   )
 }
 
@@ -1009,7 +1020,8 @@ function rankingRow(name: string, rank: number, fontSize: number, trailing?: Nod
     text(name, {
       fontSize,
       color: first ? '#ffffff' : '#e2e8f2',
-      whiteSpace: 'nowrap',
+      whiteSpace: name.includes('\n') ? 'pre' : 'nowrap',
+      ...(name.includes('\n') && { lineHeight: 1.05 }),
       overflow: 'hidden',
       textOverflow: 'ellipsis',
       flexShrink: 1,
@@ -1111,7 +1123,7 @@ function rankingCard(
           borderRadius: 999,
           backgroundColor: '#d6b66f',
           color: '#050a12',
-          padding: skin ? '14px 20px' : '14px 30px',
+          padding: skin || 'catalog' in meta ? '14px 20px' : '14px 30px',
           fontSize: skin ? 34 : 28,
           fontWeight: 600,
           whiteSpace: 'nowrap',
@@ -1247,18 +1259,28 @@ export function buildDroughtOgMeta({ date, rows, stats }: DroughtState) {
   } as const
 }
 
-function droughtRow(name: string, days: number, rank: number, nameWidth: number): Node {
+interface PodiumValue {
+  id: string
+  name: string
+  value: number
+  unit: 'Elo' | 'skins' | 'd'
+}
+
+function measuredRankingRow(
+  { value, unit }: PodiumValue, rank: number, name: string, nameWidth: number,
+): Node {
   // Keep "1," together for Inter's natural spacing. Only the trailing digits
   // need fixed advances to line up across rows in satori.
-  const formatted = n(days)
+  const formatted = n(value)
   const split = formatted.lastIndexOf(',') + 1
   const prefix = formatted.slice(0, split)
-  const tail = [...formatted.slice(split), 'd']
+  const tail = [...formatted.slice(split)]
   const cellWidth = 24
-  const dayWidth = (prefix.length + tail.length) * cellWidth // upper bound, including the comma
+  const suffixWidth = { d: 24, Elo: 68, skins: 104 }[unit]
   // 676px column less padding, medal, both gaps, rim and glyph overhang.
-  const available = 676 - 40 - 66 - 32 - 8 - dayWidth
-  const fontSize = Math.min(rank === 1 ? 40 : 34, Math.floor(100 * available / nameWidth))
+  const available = 676 - 40 - 66 - 32 - 8 - formatted.length * cellWidth - suffixWidth
+  const maxSize = name.includes('\n') ? 22 : rank === 1 ? 40 : 34
+  const fontSize = Math.min(maxSize, Math.floor(100 * available / nameWidth))
   const count = el(
     'div',
     {
@@ -1267,19 +1289,82 @@ function droughtRow(name: string, days: number, rank: number, nameWidth: number)
     },
     ...(prefix ? [text(prefix, {})] : []),
     ...tail.map((char) => text(char, { width: cellWidth, textAlign: 'center' })),
+    text(unit, unit === 'd' ? { width: cellWidth, textAlign: 'center' } : { marginLeft: 8 }),
   )
   return rankingRow(name, rank, fontSize, count)
 }
 
-async function droughtOgResponse(): Promise<Response> {
-  const { droughtIndex } = await import('./insights')
-  const meta = buildDroughtOgMeta(await droughtIndex())
-  const { top, headline, filename } = meta
+function catalogFilename(card: string, proof: string, rows: PodiumValue[], splashUrl: string | null) {
+  const key = createHash('sha256')
+    .update(JSON.stringify([proof, rows, splashUrl]))
+    .digest('hex').slice(0, 16)
+  return `og-${card}-v7-${puzzleDay()}-${key}.png`
+}
+
+export function buildChampionsOgMeta(
+  { champions, totalSkins }: ChampionsCatalogState,
+  skinSplash: (id: string) => string | undefined = (id) => getCatalogSkin(getDb(), id)?.splashUrl,
+) {
+  const rated = champions.filter((champion) => champion.topSkin !== null)
+  const top = (rated.length
+    ? filterAndSortChampions(rated, { sort: 'top-rated' })
+    : filterAndSortChampions(champions, { sort: 'most-skins' })
+  ).slice(0, 3)
+  const rows = top.map<PodiumValue>(({ championId, championName, topSkin, skinCount }) => ({
+    id: championId, name: championName,
+    value: topSkin?.rating ?? skinCount, unit: topSkin ? 'Elo' : 'skins',
+  }))
   const leader = top[0]
-  return cachedRankingCard(filename, (name) => /^og-drought-v(4|7)-/.test(name), async () => {
-    const [bg, [titleWidth, ...nameWidths]] = await Promise.all([
-      leader ? fetchAsDataUri(leader.lastSkinSplashUrl) : null,
-      measureOgText([headline], top.map((row) => row.championName)),
+  const splashUrl = (leader?.topSkin && skinSplash(leader.topSkin.id)) ?? leader?.splashUrl ?? null
+  const proof = `${n(champions.length)} Champions · ${n(totalSkins)} Skins`
+  return {
+    catalog: 'champions', top, rows, splashUrl,
+    filename: catalogFilename('champions', proof, rows, splashUrl),
+    mode: 'live', label: 'CHAMPION CATALOG', proof,
+    headline: "Every Champion's Skins",
+    hook: "Find your main's #1", cta: 'Browse roster →',
+  } as const
+}
+
+export function buildSkinsOgMeta({ skins, championCount }: SkinsCatalogState) {
+  const rated = skins.filter((skin) => skin.rank !== null && skin.rating !== null)
+  const top = filterAndSortSkins(rated, { sort: 'rating' }).slice(0, 3)
+  const rows = top.map<PodiumValue>(({ id, name, rating }) => ({ id, name, value: rating!, unit: 'Elo' }))
+  const splashUrl = top[0]?.splashUrl ?? null
+  const proof = `${n(skins.length)} Skins · ${n(championCount)} Champions`
+  return {
+    catalog: 'skins', top, rows, splashUrl,
+    filename: catalogFilename('skins', proof, rows, splashUrl),
+    mode: 'live', label: 'SKIN CATALOG', proof,
+    headline: 'Every League Skin, Ranked',
+    hook: 'Filter by price, line & rank', cta: 'Explore catalog →',
+  } as const
+}
+
+// Measure long skin names on both sides of each possible word break so a
+// multi-word title can use two readable lines within a single podium row.
+async function livePodium(
+  meta: CatalogOgMeta | ReturnType<typeof buildDroughtOgMeta>,
+  rows: PodiumValue[],
+  splashUrl: string | null,
+  family: RegExp,
+  emptyPrompt: string,
+) {
+  const { headline, filename } = meta
+  return cachedRankingCard(filename, (name) => family.test(name), async () => {
+    const names = rows.map((row) => row.name)
+    const breaks = rows.map(({ name, unit }) => {
+      if (unit !== 'Elo') return []
+      const words = name.split(/\s+/)
+      return words.slice(1).map((_, i) => {
+        const lines = [words.slice(0, i + 1).join(' '), words.slice(i + 1).join(' ')]
+        const index = names.push(...lines) - 2
+        return { index, lines }
+      })
+    })
+    const [bg, [titleWidth, ...widths]] = await Promise.all([
+      splashUrl ? fetchAsDataUri(splashUrl) : null,
+      measureOgText([headline], names),
     ])
     const heading = el(
       'div',
@@ -1290,13 +1375,49 @@ async function droughtOgResponse(): Promise<Response> {
         maxWidth: 660, whiteSpace: 'nowrap', lineHeight: 1.08, color: '#ffffff',
       }),
     )
-    const rows = top.map((row, i) => droughtRow(row.championName, row.days, i + 1, nameWidths[i]))
-    const panel = rows.length
-      ? el('div', { flexDirection: 'column', gap: 8 }, ...rows)
-      : text('Release dates loading · Check the full index', { fontSize: 30, color: '#e2e8f2' })
+    const podium = rows.map((row, i) => {
+      let name = row.name
+      let width = widths[i]
+      // Four-digit Elo leaves 342px for the name at a minimum of 24px.
+      if (row.unit === 'Elo' && width * 0.24 > 342) {
+        for (const { index, lines } of breaks[i]) {
+          const widest = Math.max(widths[index], widths[index + 1])
+          if (widest < width) {
+            name = lines.join('\n')
+            width = widest
+          }
+        }
+      }
+      return measuredRankingRow(row, i + 1, name, width)
+    })
+    const panel = podium.length
+      ? el('div', { flexDirection: 'column', gap: 8 }, ...podium)
+      : text(emptyPrompt, { fontSize: 30, color: '#e2e8f2' })
     const node = rankingCard(bg, heading, panel, meta, rows.length < 3 ? 'sparse' : 'podium')
-    return { node, cacheable: !leader || bg !== null }
+    return { node, cacheable: !rows.length || bg !== null }
   })
+}
+
+async function droughtOgResponse(): Promise<Response> {
+  const { droughtIndex } = await import('./insights')
+  const meta = buildDroughtOgMeta(await droughtIndex())
+  const rows = meta.top.map<PodiumValue>((row) => ({
+    id: row.championId, name: row.championName, value: row.days, unit: 'd',
+  }))
+  return livePodium(meta, rows, meta.top[0]?.lastSkinSplashUrl ?? null,
+    /^og-drought-v(4|7)-/, 'Release dates loading · Check the full index')
+}
+
+async function championsOgResponse(): Promise<Response> {
+  const meta = buildChampionsOgMeta(await championsCatalogState())
+  return livePodium(meta, meta.rows, meta.splashUrl,
+    /^og-champions-v(4|7)-/, 'Explore the full champion roster')
+}
+
+async function skinsOgResponse(): Promise<Response> {
+  const meta = buildSkinsOgMeta(await skinsCatalogState())
+  return livePodium(meta, meta.rows, meta.splashUrl,
+    /^og-skins-v(4|7)-/, 'Filter by price, line & rating · Explore the full catalog')
 }
 
 // The downloadable share image: the sharer's tiers, thumbnails and all, with
@@ -1476,6 +1597,8 @@ export async function ogCardResponse(card: string): Promise<Response> {
   try {
     const id = card as OgCard
     if (id === 'drought') return await droughtOgResponse()
+    if (id === 'champions') return await championsOgResponse()
+    if (id === 'skins') return await skinsOgResponse()
     const png = await renderCard(id)
     return new Response(new Uint8Array(png), {
       headers: {

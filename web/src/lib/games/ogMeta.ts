@@ -22,6 +22,8 @@ export function ogMeta(opts: {
     | 'price-check'
     | 'chroma-vision'
     | 'drought'
+    | 'champions'
+    | 'skins'
     | 'leaderboards'
   // Overrides the card-derived image path (e.g. `/og/skin/<id>`).
   imagePath?: string
