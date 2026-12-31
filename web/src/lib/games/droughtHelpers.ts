@@ -17,7 +17,9 @@ export const fmtDate = (iso: string, month: 'short' | 'long' = 'short'): string 
     { month, day: 'numeric', year: 'numeric', timeZone: 'UTC' },
   )
 
-export const years = (days: number): string => (days / 365.25).toFixed(1)
+// Floored, not rounded: 729 days must read 1.9 years, never a premature 2.0.
+export const years = (days: number): string =>
+  (Math.floor((days / 365.25) * 10) / 10).toFixed(1)
 
 export const daysLabel = (days: number): string =>
   `${n(days)} ${days === 1 ? 'day' : 'days'}`
@@ -123,7 +125,7 @@ export const championSlug = (championId: string): string => championId.toLowerCa
 
 export type Spotlight =
   | { kind: 'ranked'; row: DroughtRow }
-  | { kind: 'undated'; championId: string; championName: string }
+  | { kind: 'undated'; championId: string; championName: string; skinCount: number }
   | null
 
 export function findSpotlight(
@@ -134,7 +136,9 @@ export function findSpotlight(
   const row = state.rows.find((r) => championSlug(r.championId) === slug)
   if (row) return { kind: 'ranked', row }
   const u = state.undated.find((r) => championSlug(r.championId) === slug)
-  if (u) return { kind: 'undated', championId: u.championId, championName: u.championName }
+  if (u) {
+    return { kind: 'undated', championId: u.championId, championName: u.championName, skinCount: u.skinCount }
+  }
   return null
 }
 

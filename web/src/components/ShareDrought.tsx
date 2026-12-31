@@ -54,7 +54,6 @@ export function ShareDrought({ top }: { top: DroughtRow[] }) {
       type="button"
       onClick={share}
       disabled={busy}
-      aria-label="Share the Skin Drought Index"
       className={`${btnSecondarySm} min-w-40 max-w-full focus-visible:outline-offset-[-3px]! disabled:cursor-wait!`}
     >
       <FontAwesomeIcon icon={copied ? faCheck : faShareNodes} className="h-4" />

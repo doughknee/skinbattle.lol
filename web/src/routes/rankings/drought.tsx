@@ -62,8 +62,9 @@ import type { DroughtRow, DroughtState } from '~/lib/games/types'
 // cannot date and attribute is a number they cannot use.
 //
 // ?champion=<slug> spotlights one champion (the champion page links here with
-// it). It is read on the client side of the same anonymous loader: the loader
-// ignores search, so the page HTML stays publicly cacheable, and the canonical
+// it). The loader ignores search and stays anonymous, but SSR does render the
+// spotlight banner and row highlight per query URL, so edge caches must key on
+// the full URL (they do by default). The canonical
 // link never carries the query.
 
 export const Route = createFileRoute('/rankings/drought')({
@@ -119,9 +120,9 @@ function medalBadge(rank: number): string {
   return 'bg-[#c98a55] text-[#050a12]'
 }
 
-function ClubPill() {
+function ClubPill({ className = 'inline-flex' }: { className?: string }) {
   return (
-    <span className="inline-flex shrink-0 items-center rounded-full border border-(--ab-gold)/55 bg-[#050a12]/85 px-2 py-1 text-[11px] leading-none font-bold tracking-wider text-(--ab-gold) uppercase">
+    <span className={`${className} shrink-0 items-center rounded-full border border-(--ab-gold)/55 bg-[#050a12]/85 px-2 py-1 text-[11px] leading-none font-bold tracking-wider text-(--ab-gold) uppercase`}>
       1,000-Day Club
     </span>
   )
@@ -168,13 +169,17 @@ function DroughtPodiumCard({ row }: { row: DroughtRow }) {
             {first && <FontAwesomeIcon icon={faHourglassHalf} className="h-3.5" />}
             #{row.rank}
           </span>
-          {row.days >= CLUB_DAYS && <ClubPill />}
+          {/* On a phone the secondary cards are too narrow: the pill wraps onto the
+              art. #1 and the section eyebrow already say it. */}
+          {row.days >= CLUB_DAYS && (
+            <ClubPill className={first ? 'inline-flex' : 'hidden min-[761px]:inline-flex'} />
+          )}
         </div>
         {/* The champion name's hit area stretches over the whole card. */}
         <Link
           to="/champions/$id"
           params={{ id: row.championId.toLowerCase() }}
-          className={`text-shadow-hero inline-flex min-h-11 max-w-full items-end font-serif leading-[1.1] font-extrabold text-balance [overflow-wrap:anywhere] after:absolute after:inset-0 after:z-10 after:rounded-lg hover:text-(--ab-gold) focus-visible:after:inset-ring-2 focus-visible:after:inset-ring-white ${first ? 'text-2xl lg:text-3xl' : 'text-base min-[761px]:text-xl'}`}
+          className={`text-shadow-hero inline-flex min-h-11 max-w-full items-end font-serif leading-[1.1] font-extrabold text-balance break-words after:absolute after:inset-0 after:z-10 after:rounded-lg hover:text-(--ab-gold) focus-visible:after:inset-ring-2 focus-visible:after:inset-ring-white ${first ? 'text-2xl lg:text-3xl' : 'text-base min-[761px]:text-xl'}`}
         >
           {row.championName}
         </Link>
@@ -187,7 +192,7 @@ function DroughtPodiumCard({ row }: { row: DroughtRow }) {
         <p className="text-shadow-hero mt-1 text-xs font-semibold text-white tabular-nums sm:text-sm">
           {yearsLabel(row.days)}
         </p>
-        <p className="text-shadow-hero mt-2 max-w-full text-xs leading-snug text-(--ab-dim) [overflow-wrap:anywhere] sm:text-sm">
+        <p className="text-shadow-hero mt-2 max-w-full text-xs leading-snug text-(--ab-dim) break-words sm:text-sm">
           Since <span className="font-semibold text-white">{row.lastSkinName}</span>
           <span className="block">
             <time dateTime={row.lastSkinDate}>{fmtDate(row.lastSkinDate)}</time>
@@ -291,8 +296,9 @@ function SpotlightBanner({
   const id = championSlug(spotlight.kind === 'ranked' ? spotlight.row.championId : spotlight.championId)
   return (
     <section
+      id="drought-spotlight"
       aria-label={`${name} spotlight`}
-      className={`${panelCardGold} relative mb-4 p-4 pr-14 shadow-[inset_3px_0_0_var(--ab-gold)] sm:p-5 sm:pr-16`}
+      className={`${panelCardGold} relative mb-4 scroll-mt-24 p-4 pr-14 shadow-[inset_3px_0_0_var(--ab-gold)] sm:p-5 sm:pr-16`}
     >
       <p className={eyebrowClass}>
         {spotlight.kind === 'ranked' ? waitRankLabel(spotlight.row.rank) : 'Not ranked yet'}
@@ -321,10 +327,12 @@ function SpotlightBanner({
         <Link to="/champions/$id" params={{ id }} className={spotlightAction}>
           {name} skins
         </Link>
-        <Link to="/battle" search={{ champion: id }} className={spotlightAction}>
-          <FontAwesomeIcon icon={faShuffle} className="h-3.5" />
-          Battle {name}
-        </Link>
+        {(spotlight.kind === 'ranked' || spotlight.skinCount > 0) && (
+          <Link to="/battle" search={{ champion: id }} className={spotlightAction}>
+            <FontAwesomeIcon icon={faShuffle} className="h-3.5" />
+            Battle {name}
+          </Link>
+        )}
       </div>
       <button
         type="button"
@@ -358,7 +366,7 @@ const COLUMNS: { key: SortKey; label: ReactNode; className: string }[] = [
         <span className="max-sm:hidden">Days waiting</span>
       </>
     ),
-    className: 'w-[5.5rem] pr-2 text-left sm:w-40 sm:pr-4',
+    className: 'w-[5.5rem] pr-2 text-left sm:w-32 sm:pr-4 lg:w-40',
   },
   { key: 'released', label: 'Last skin', className: 'text-left' },
   {
@@ -418,7 +426,7 @@ function DroughtTable({
     <div className={`${panelCard} overflow-hidden`}>
       <table className="w-full table-fixed border-collapse text-left text-sm sm:text-base">
         <caption className="sr-only">
-          Days since each champion's last skin, longest wait first
+          Days since each champion's last skin
         </caption>
         <thead className="border-b border-white/10 bg-white/[0.04] text-xs text-(--ab-dim) uppercase sm:tracking-widest">
           <tr>
@@ -435,8 +443,8 @@ function DroughtTable({
                 onSort={onSort}
               />
             ))}
-            <th scope="col" className="w-12 py-2 pr-1.5 font-normal sm:w-28 sm:pr-3">
-              <span className="sr-only">Vote</span>
+            <th scope="col" className="w-12 py-2 pr-1.5 font-normal lg:w-28 lg:pr-3">
+              <span className="sr-only">Battle</span>
             </th>
           </tr>
         </thead>
@@ -459,7 +467,7 @@ function DroughtTable({
                   {r.rank}
                 </td>
                 <td className="py-2 pr-2 sm:pr-3">
-                  <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+                  <div className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-3">
                     <img
                       src={skinThumb(r.lastSkinSplashUrl, 192)}
                       data-raw={r.lastSkinSplashUrl}
@@ -469,12 +477,13 @@ function DroughtTable({
                       decoding="async"
                       width={64}
                       height={36}
-                      className="mt-1 aspect-video w-14 shrink-0 rounded-md object-cover sm:mt-0 sm:w-16"
+                      className="mt-1 aspect-video w-14 shrink-0 rounded-md object-cover sm:w-16 lg:mt-0"
                     />
                     <Link
                       to="/champions/$id"
                       params={{ id }}
-                      className="inline-flex min-h-11 min-w-11 max-w-full items-center [overflow-wrap:anywhere] font-sans leading-tight font-bold text-white transition duration-150 hover:text-(--ab-gold)"
+                      data-drought-champ-link
+                      className="inline-flex min-h-11 min-w-11 max-w-full items-center break-words font-sans leading-tight font-bold text-white transition duration-150 hover:text-(--ab-gold)"
                     >
                       {r.championName}
                     </Link>
@@ -483,10 +492,10 @@ function DroughtTable({
                 <td className="py-3 pr-2 sm:pr-4">
                   <span className="block font-bold text-(--ab-gold) tabular-nums">
                     {n(r.days)}
-                    <span className="max-sm:hidden"> days</span>
+                    <span className="max-sm:hidden"> {r.days === 1 ? 'day' : 'days'}</span>
                   </span>
                   <span className="block text-xs text-(--ab-dim) tabular-nums">
-                    {years(r.days)} yrs
+                    {years(r.days)} {years(r.days) === '1.0' ? 'yr' : 'yrs'}
                   </span>
                   <span aria-hidden className="mt-1.5 block h-1 w-full overflow-hidden rounded-full bg-white/10">
                     <span
@@ -499,7 +508,7 @@ function DroughtTable({
                   <Link
                     to="/skins/$slug"
                     params={{ slug: r.lastSkinSlug }}
-                    className="inline-flex min-h-11 min-w-11 max-w-full items-center [overflow-wrap:anywhere] leading-tight text-(--ab-dim) transition duration-150 hover:text-white"
+                    className="inline-flex min-h-11 min-w-11 max-w-full items-center break-words leading-tight text-(--ab-dim) transition duration-150 hover:text-white"
                   >
                     {r.lastSkinName}
                   </Link>
@@ -512,15 +521,15 @@ function DroughtTable({
                 <td className="hidden py-3 pr-3 text-right text-(--ab-dim) tabular-nums sm:table-cell">
                   {r.skinCount}
                 </td>
-                <td className="py-2 pr-1.5 text-right sm:pr-3">
+                <td className="py-2 pr-1.5 text-right lg:pr-3">
                   <Link
                     to="/battle"
                     search={{ champion: id }}
                     aria-label={`Battle ${r.championName} skins`}
-                    className="inline-flex size-11 items-center justify-center gap-2 rounded-full border border-white/12 bg-[#050a12] text-xs font-bold text-[#e8ecf4] transition-colors hover:border-(--ab-gold)/50 hover:text-(--ab-gold) sm:w-auto sm:px-4 sm:text-sm"
+                    className="inline-flex size-11 items-center justify-center gap-2 rounded-full border border-white/12 bg-[#050a12] text-xs font-bold text-[#e8ecf4] transition-colors hover:border-(--ab-gold)/50 hover:text-(--ab-gold) lg:w-auto lg:px-4 lg:text-sm"
                   >
                     <FontAwesomeIcon icon={faShuffle} className="h-3.5" />
-                    <span className="max-sm:hidden">Battle</span>
+                    <span className="max-lg:hidden">Battle</span>
                   </Link>
                 </td>
               </tr>
@@ -652,17 +661,25 @@ function DroughtPage() {
     setScrollRequest((x) => x + 1)
   }
 
-  // Arriving with ?champion= (the champion page's drought link) lands on the row.
+  // Arriving with ?champion= (the champion page's drought link) lands on the
+  // banner, not a row thousands of pixels down whose position lazy art can
+  // still shift: the banner already carries the rank, days and actions.
   useEffect(() => {
-    if (spotlightId) jumpToSpotlight()
+    if (!spotlight) return
+    document
+      .getElementById('drought-spotlight')
+      ?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [spotlightId])
+  }, [spotlightSlug])
 
+  // "Jump to row": scroll to it and move focus there, so keyboard and screen
+  // reader users land on the row too, not back on the banner button.
   useEffect(() => {
     if (!scrollRequest || !spotlightId) return
-    document
-      .getElementById(`drought-champ-${spotlightId}`)
-      ?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' })
+    const row = document.getElementById(`drought-champ-${spotlightId}`)
+    if (!row) return
+    row.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' })
+    row.querySelector<HTMLElement>('[data-drought-champ-link]')?.focus({ preventScroll: true })
   }, [scrollRequest, spotlightId])
 
   const clearSpotlight = () =>

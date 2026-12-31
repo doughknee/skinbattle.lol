@@ -11,6 +11,7 @@ import {
   rowAnchorId,
   sortDroughtRows,
   waitRankLabel,
+  years,
   yearsLabel,
 } from './droughtHelpers'
 import type { DroughtRow } from './types'
@@ -94,7 +95,7 @@ describe('spotlight', () => {
       undated: [{ championId: 'Zaahen', championName: 'Zaahen', skinCount: 0 }],
     }
     expect(findSpotlight(state, 'monkeyking')).toMatchObject({ kind: 'ranked', row: { championName: 'Wukong' } })
-    expect(findSpotlight(state, 'zaahen')).toEqual({ kind: 'undated', championId: 'Zaahen', championName: 'Zaahen' })
+    expect(findSpotlight(state, 'zaahen')).toEqual({ kind: 'undated', championId: 'Zaahen', championName: 'Zaahen', skinCount: 0 })
     expect(findSpotlight(state, 'nobody')).toBeNull()
     expect(findSpotlight(state, undefined)).toBeNull()
   })
@@ -110,9 +111,16 @@ describe('share and citation', () => {
   it('lists the top three with days and years', () => {
     const text = droughtShareText(rows)
     expect(text).toContain('🥇 Skarner: 1,406 days (3.8 years)')
-    expect(text).toContain('🥉 Wukong: 800 days (2.2 years)')
+    expect(text).toContain('🥉 Wukong: 800 days (2.1 years)')
     expect(text).not.toContain('Ahri')
     expect(text).not.toMatch(/—/)
+  })
+
+  it('floors years so the 2-year line is never crossed early', () => {
+    expect(years(729)).toBe('1.9')
+    expect(years(730)).toBe('1.9')
+    expect(years(731)).toBe('2.0')
+    expect(years(0)).toBe('0.0')
   })
 
   it('handles an empty index', () => {
@@ -127,7 +135,8 @@ describe('share and citation', () => {
 
   it('formats dates in UTC and pluralizes years', () => {
     expect(fmtDate('2026-01-01')).toBe('Jan 1, 2026')
-    expect(yearsLabel(365)).toBe('1.0 year')
+    expect(yearsLabel(366)).toBe('1.0 year')
+    expect(yearsLabel(365)).toBe('0.9 years')
     expect(yearsLabel(1406)).toBe('3.8 years')
   })
 })
