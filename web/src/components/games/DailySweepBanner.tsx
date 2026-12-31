@@ -236,12 +236,12 @@ function ClearedSweep({
   )
 
   if (variant === 'ribbon') {
-    // Stacks below lg; one horizontal bar (header | scores | actions) from lg.
+    // Stacks below lg; one horizontal bar (header | scores | actions) from xl.
     return (
       <section aria-label="Daily Sweep" className={`${panelCardGold} min-w-0`}>
-        <div className="flex flex-col gap-3 p-3 text-center sm:p-4 lg:flex-row lg:items-center lg:gap-5 lg:px-5 lg:text-left">
+        <div className="flex flex-col gap-3 p-3 text-center sm:p-4 xl:flex-row xl:items-center xl:gap-5 xl:px-5 xl:text-left">
           <div className="shrink-0">
-            <h3 className="font-serif text-lg font-extrabold whitespace-nowrap text-white lg:text-xl">
+            <h3 className="font-serif text-lg font-extrabold whitespace-nowrap text-white xl:text-xl">
               <FontAwesomeIcon icon={faTrophy} className="mr-2 text-base text-(--ab-gold)" />
               All 4 Dailies Cleared
             </h3>
@@ -260,17 +260,17 @@ function ClearedSweep({
               </div>
             ))}
           </dl>
-          <div className="flex shrink-0 items-center justify-center gap-3">
+          <div className="flex shrink-0 flex-col items-stretch justify-center gap-3 min-[375px]:flex-row min-[375px]:items-center">
             <button
               type="button"
               onClick={copy}
-              className={`${btnPrimarySm} min-w-11 grow px-4! whitespace-nowrap normal-case! tracking-normal! lg:grow-0`}
+              className={`${btnPrimarySm} min-w-11 grow px-4! whitespace-nowrap normal-case! tracking-normal! xl:grow-0`}
             >
               {copyLabel}
             </button>
             <Link
               to="/battle/leaderboards"
-              className={`${btnSecondarySm} grow whitespace-nowrap lg:grow-0`}
+              className={`${btnSecondarySm} grow whitespace-nowrap xl:grow-0`}
             >
               Leaderboards <FontAwesomeIcon icon={faArrowRight} />
             </Link>

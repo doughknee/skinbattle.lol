@@ -86,7 +86,8 @@ describe('daily sweep ribbon', () => {
   it('lays scores out in one row from sm and keeps actions unstretched', () => {
     expect(banner).toContain("variant?: 'full' | 'compact' | 'ribbon'")
     expect(banner).toContain('grid-cols-2 gap-2 sm:grid-cols-4')
-    expect(banner).toContain('lg:flex-row')
-    expect(banner).toContain('flex shrink-0 items-center justify-center gap-3')
+    expect(banner).toContain('xl:flex-row')
+    expect(banner).not.toContain('lg:flex-row')
+    expect(banner).toContain('flex shrink-0 flex-col items-stretch justify-center gap-3 min-[375px]:flex-row')
   })
 })
