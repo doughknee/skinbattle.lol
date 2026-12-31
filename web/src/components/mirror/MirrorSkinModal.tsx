@@ -4,16 +4,16 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faXmark } from '@fortawesome/free-solid-svg-icons'
 import { fallbackToRaw, skinThumb } from '~/lib/img'
 import { btnGoldChamferSm } from '~/lib/ui'
-import { chip, fmt, signed, TIER_STYLE, type Page, type Skin } from './mirrorUtils'
+import { chip, fmt, roomGap, signed, TIER_STYLE, type Page, type Skin } from './mirrorUtils'
 
 export default function MirrorSkinModal({
   skin,
-  firstLine,
+  lineNames,
   navigate,
   dismiss,
 }: {
   skin: Skin
-  firstLine?: string
+  lineNames: ReadonlySet<string>
   navigate: (page: Page) => void
   dismiss: () => void
 }) {
@@ -31,6 +31,8 @@ export default function MirrorSkinModal({
   }, [])
 
   const ranked = skin.communityRating !== null && skin.communityBattles > 0
+  const gap = roomGap(skin)
+  const firstLine = skin.lines.find((line) => lineNames.has(line))
   const champion = skin.championId.toLowerCase()
   return (
     <dialog
@@ -99,20 +101,21 @@ export default function MirrorSkinModal({
             <div>
               <dt>vs Room</dt>
               <dd>
-                {ranked && skin.gap !== null ? (
+                {gap !== null ? (
                   <>
                     <b
                       className={
-                        skin.gap > 0
-                          ? 'text-(--ab-live)'
-                          : skin.gap < 0
-                            ? 'text-danger'
-                            : 'text-gold1'
+                        gap > 0 ? 'text-(--ab-live)' : gap < 0 ? 'text-danger' : 'text-gold1'
                       }
                     >
-                      {signed(skin.gap)}
+                      {signed(gap)}
                     </b>
-                    {skin.gap > 0 ? 'Hotter' : skin.gap < 0 ? 'Colder' : 'Even'}
+                    {gap > 0 ? 'Hotter' : gap < 0 ? 'Colder' : 'Even'}
+                  </>
+                ) : ranked ? (
+                  <>
+                    <strong className="block text-gold1">Provisional</strong>
+                    Needs 8+ room battles
                   </>
                 ) : (
                   'Unranked'
@@ -124,15 +127,21 @@ export default function MirrorSkinModal({
             {skin.cost !== null && (
               <strong className="mr-2 text-(--ab-gold)">{fmt(skin.cost)} RP</strong>
             )}
-            {skin.lines.map((line) => (
-              <button
-                key={line}
-                onClick={() => navigate({ lens: 'line', id: line })}
-                className={chip()}
-              >
-                {line}
-              </button>
-            ))}
+            {skin.lines.map((line) =>
+              lineNames.has(line) ? (
+                <button
+                  key={line}
+                  onClick={() => navigate({ lens: 'line', id: line })}
+                  className={chip()}
+                >
+                  {line}
+                </button>
+              ) : (
+                <span key={line} className="rounded-full bg-white/5 px-3 py-1 text-grey1">
+                  {line}
+                </span>
+              ),
+            )}
           </div>
           <div className="mt-4 grid gap-2 text-center sm:grid-cols-2">
             <button

@@ -41,7 +41,7 @@ beforeEach(() => {
 afterEach(() => db.close())
 
 describe('mirrorState', () => {
-  it('enriches personal tiers without writing or rounding before subtraction', async () => {
+  it('enriches personal tiers without writing and subtracts the displayed ratings', async () => {
     db.exec('PRAGMA query_only = ON')
     const state = await mirrorState(token)
     expect(state).toMatchObject({
@@ -54,7 +54,7 @@ describe('mirrorState', () => {
       championTotals: { Lux: 3 },
       completion: [{ championId: 'Lux', rated: 2, total: 3 }],
       completionMore: 0,
-      contrarian: [{ skinId: '99007', gap: 120, communityRank: 1 }],
+      contrarian: [{ skinId: '99007', gap: 121, communityRank: 1 }],
     })
     expect(state.tiers.map((t) => t.tier)).toEqual(['S', 'A', 'B', 'C', 'D'])
     expect(state.tiers[0].skins).toMatchObject([
@@ -63,7 +63,7 @@ describe('mirrorState', () => {
         rating: 1651,
         communityRating: 1530,
         communityBattles: 12,
-        gap: 120,
+        gap: 121,
         cost: 3250,
         lines: ['Elementalist'],
       },
@@ -79,6 +79,19 @@ describe('mirrorState', () => {
       },
     ])
     expect(state.championTotals).toEqual({ Lux: 3 })
+  })
+
+  it('keeps negative gaps consistent between the inspector and contrarian takes', async () => {
+    db.exec(`
+      UPDATE user_skin_ratings SET rating = 1924.2 WHERE skin_id = '99007';
+      UPDATE skin_ratings SET rating = 2081.4 WHERE skin_id = '99007';
+      PRAGMA query_only = ON;
+    `)
+    const state = await mirrorState(token)
+    const skin = state.tiers[0].skins[0]
+    expect(skin.gap).toBe(-157)
+    expect(skin.gap).toBe(skin.rating - skin.communityRating!)
+    expect(state.contrarian[0].gap).toBe(skin.gap)
   })
 
   it('keeps all touched totals beyond the legacy completion cap', async () => {

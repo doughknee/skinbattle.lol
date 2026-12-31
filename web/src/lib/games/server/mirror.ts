@@ -89,6 +89,10 @@ function loadRatedRows(db: DatabaseSync, userId: string): RatedRow[] {
     .all(userId) as unknown as RatedRow[]
 }
 
+function displayGap(personal: number, community: number): number {
+  return Math.round(personal) - Math.round(community)
+}
+
 function toMirrorSkin(r: RatedRow): MirrorSkin {
   return {
     skinId: r.skinId,
@@ -101,7 +105,7 @@ function toMirrorSkin(r: RatedRow): MirrorSkin {
     battles: r.personalBattles,
     communityRating: r.community === null ? null : Math.round(r.community),
     communityBattles: r.communityBattles ?? 0,
-    gap: r.community === null ? null : Math.round(r.personal - r.community),
+    gap: r.community === null ? null : displayGap(r.personal, r.community),
     cost: factsFor(r.skinId)?.cost ?? null,
     lines: skinSets(r.skinId),
   }
@@ -145,7 +149,7 @@ function buildContrarian(db: DatabaseSync, rows: RatedRow[]): ContrarianTake[] {
       personal: Math.round(r.personal),
       community: Math.round(r.community!),
       communityRank: globalRank(db, r.community!),
-      gap: Math.round(r.personal - r.community!),
+      gap: displayGap(r.personal, r.community!),
       personalBattles: r.personalBattles,
       communityBattles: r.communityBattles ?? 0,
     }))

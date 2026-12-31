@@ -392,6 +392,15 @@ function Browser<T>({
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState(Object.keys(sorts)[0])
   const [limit, setLimit] = useState(PAGE_SIZE)
+  const results = useRef<HTMLDivElement>(null)
+  const focusAfterLoad = useRef<number | null>(null)
+  useEffect(() => {
+    const firstNew = focusAfterLoad.current
+    if (firstNew === null) return
+    focusAfterLoad.current = null
+    const card = results.current?.children.item(firstNew)
+    if (card instanceof HTMLElement) card.focus()
+  }, [limit])
   const searcher = useMemo(() => createSearcher(items, { keys }), [items, keys])
   const matches = useMemo(
     () => searcher.search(query).sort(sorts[sort]),
@@ -440,7 +449,7 @@ function Browser<T>({
       {!shown.length ? (
         <p className={sectionCard}>No matches. Try another search.</p>
       ) : (
-        <div className={paged ? grid : shelves}>{shown.map(render)}</div>
+        <div ref={results} className={paged ? grid : shelves}>{shown.map(render)}</div>
       )}
       {paged && shown.length > 0 && (
         <div className="mt-5 grid justify-items-center gap-2 text-sm text-grey1">
@@ -448,7 +457,10 @@ function Browser<T>({
           {remaining > 0 && (
             <button
               className={`${btnGoldChamferSm} cta-sheen`}
-              onClick={() => setLimit((n) => n + PAGE_SIZE)}
+              onClick={() => {
+                focusAfterLoad.current = shown.length
+                setLimit((n) => n + PAGE_SIZE)
+              }}
             >
               Load {Math.min(PAGE_SIZE, remaining)} more
             </button>
@@ -519,6 +531,7 @@ function Highlights({ state }: { state: MirrorState }) {
   const { index, navigate } = useMirror()
   const { S, D } = index.tiers
   const fame = S.length ? S.slice(0, 12) : index.all.slice(0, 8)
+  const fallbackTier = index.all[0]?.tier ?? 'A'
   const lowest = (D.length ? D.slice(-8) : index.all.slice(-6)).reverse()
   return (
     <>
@@ -540,9 +553,9 @@ function Highlights({ state }: { state: MirrorState }) {
               </div>
               <button
                 className={chip()}
-                onClick={() => navigate({ lens: 'tier', tier: S.length ? 'S' : 'A' })}
+                onClick={() => navigate({ lens: 'tier', tier: S.length ? 'S' : fallbackTier })}
               >
-                {S.length ? `See all ${S.length} S-tier →` : 'Browse A-tier →'}
+                {S.length ? `See all ${S.length} S-tier →` : `Browse ${fallbackTier}-tier →`}
               </button>
             </div>
             <div className={grid}>
@@ -989,7 +1002,7 @@ function MirrorHero({ state }: { state: MirrorState }) {
             aria-hidden
             alt=""
             src={skinThumb(topSkin.splashUrl, 96, 65)}
-            className="ab-aura absolute inset-y-0 right-0 -z-10 h-full w-full object-cover md:w-2/3"
+            className="ab-aura absolute inset-y-0 right-0 -z-10 h-full w-full object-cover opacity-15! md:w-2/3"
           />
         )}
         <div className="grid items-center gap-6 md:grid-cols-[minmax(0,1.25fr)_minmax(0,0.95fr)]">
@@ -1033,7 +1046,11 @@ function MirrorHero({ state }: { state: MirrorState }) {
             >
               <div className="relative overflow-hidden">
                 <img
-                  src={topSkin.splashUrl}
+                  src={skinThumb(topSkin.splashUrl, 720)}
+                  data-raw={topSkin.splashUrl}
+                  onError={fallbackToRaw}
+                  decoding="async"
+                  fetchPriority="high"
                   alt=""
                   className="ab-card-art aspect-video w-full object-cover"
                 />
@@ -1175,7 +1192,7 @@ function PopulatedMirror({ state }: { state: MirrorState }) {
       {selected && (
         <MirrorSkinModal
           skin={selected}
-          firstLine={selected.lines.find((line) => index.lineNames.has(line))}
+          lineNames={index.lineNames}
           navigate={navigate}
           dismiss={() => setSelected(null)}
         />
