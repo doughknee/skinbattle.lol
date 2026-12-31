@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
   faArrowRight,
+  faCheck,
   faCrown,
+  faExpand,
   faPause,
   faPlay,
 } from '@fortawesome/free-solid-svg-icons'
@@ -331,28 +333,54 @@ const arcade = [
     key: 'splashdle',
     id: 'splashdle',
     name: 'Splashdle',
-    blurb: 'Name the splash',
+    label: 'Zoom puzzle',
+    detail: <FontAwesomeIcon icon={faExpand} className="h-3!" />,
+    blurb: 'Spot the skin from a crop',
     to: '/battle/splashdle',
   },
   {
     key: 'tierDrop',
     id: 'tier-drop',
     name: 'Tier Drop',
-    blurb: "Rank a champion's skins",
+    label: 'S–D board',
+    detail: (
+      <span className="flex gap-1">
+        <span className="size-1.5 rounded-full bg-[#c8aa6e]" />
+        <span className="size-1.5 rounded-full bg-[#0ac8b9]" />
+        <span className="size-1.5 rounded-full bg-[#67bcff]" />
+        <span className="size-1.5 rounded-full bg-[#bf9aff]" />
+      </span>
+    ),
+    blurb: 'Rank a full champion set',
     to: '/battle/tier-drop',
   },
   {
     key: 'chromaVision',
     id: 'chroma-vision',
     name: 'Chroma Vision',
-    blurb: 'Match the colors',
+    label: 'Color mode',
+    detail: (
+      <span className="flex h-2 overflow-hidden rounded-sm">
+        <span className="w-2 bg-[#ff937d]" />
+        <span className="w-2 bg-[#e6bd75]" />
+        <span className="w-2 bg-[#53d9d2]" />
+        <span className="w-2 bg-[#b294ff]" />
+      </span>
+    ),
+    blurb: 'Name by palette alone',
     to: '/battle/chroma-vision',
   },
   {
     key: 'pricePoint',
     id: 'price-check',
     name: 'Price Point',
-    blurb: 'Guess the RP cost',
+    label: '5 rounds',
+    detail: (
+      <span className="rounded-sm border border-(--ab-gold)/40 bg-(--ab-gold)/10 px-1 text-[9px] leading-3 tracking-wide">
+        1350 RP
+      </span>
+    ),
+    blurb: 'Call the exact RP price',
     to: '/battle/price-point',
   },
 ] as const
@@ -368,7 +396,7 @@ function DailyArcade({
   return (
     <section className="min-w-0">
       <div className={`${sectionHead} flex-wrap justify-between gap-1`}>
-        <h2 className={`${heading} min-[761px]:max-[981px]:text-lg min-[761px]:max-[981px]:tracking-[-0.04em]`}>Daily Arcade</h2>
+        <h2 className={`${heading} min-[761px]:max-[860px]:text-base min-[860px]:max-[981px]:text-lg min-[761px]:max-[981px]:tracking-[-0.04em]`}>Daily Arcade</h2>
         <div className="flex flex-col items-end gap-1 text-xs leading-4 text-(--ab-dim) min-[480px]:max-[761px]:flex-row min-[480px]:max-[761px]:items-center min-[480px]:max-[761px]:gap-3">
           {sweep && (
             <span
@@ -382,7 +410,7 @@ function DailyArcade({
           <span className="whitespace-nowrap">Resets in <DailyResetTime /></span>
         </div>
       </div>
-      <div className="grid grid-cols-1 grid-rows-[repeat(4,92px)] gap-2 min-[761px]:h-[var(--ab-frame-height)] min-[761px]:grid-rows-4 min-[761px]:gap-3">
+      <div className="grid grid-cols-1 grid-rows-[repeat(4,104px)] gap-2 min-[761px]:h-[var(--ab-frame-height)] min-[761px]:grid-rows-4 min-[761px]:gap-3">
         {arcade.map((game) => {
           const item = sweep?.items.find((g) => g.id === game.id)
           const url = art?.[game.key]
@@ -390,36 +418,46 @@ function DailyArcade({
             <Link
               key={game.key}
               to={game.to}
-              className="ab-cut ab-art-card group relative isolate flex min-w-0 items-center justify-between gap-2 overflow-hidden bg-[linear-gradient(110deg,#223046,#091423_80%)] pr-[5%] pl-[44%] text-left shadow-[inset_0_0_0_1px_rgba(197,211,225,0.15)] focus-visible:shadow-[inset_0_0_0_3px_white] min-[761px]:pl-[36%] min-[981px]:pl-[38%] min-[1161px]:pl-[43%]"
+              className="ab-art-card group relative isolate flex min-h-[104px] min-w-0 items-center justify-between gap-2 overflow-hidden rounded-md border border-white/12 bg-[#0b1322] px-4 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-[border-color,box-shadow] duration-200 after:hidden hover:border-[#d6b66f]/60 hover:shadow-[0_10px_28px_rgba(0,0,0,0.55)] focus-visible:outline-offset-[-3px]! min-[761px]:min-h-11 min-[761px]:max-[981px]:px-2.5 xl:px-5"
             >
               {url && (
                 <img
                   src={skinThumb(url, 640)}
-                  srcSet={`${skinThumb(url, 360)} 360w, ${skinThumb(url, 640)} 640w`}
-                  sizes="(max-width: 760px) 49vw, (max-width: 1160px) 15vw, 18vw"
+                  srcSet={`${skinThumb(url, 360)} 360w, ${skinThumb(url, 640)} 640w, ${skinThumb(url, 960)} 960w`}
+                  sizes="(max-width: 760px) 92vw, (max-width: 1610px) 33vw, 520px"
                   decoding="async"
                   data-raw={url}
                   onErrorCapture={(event) => event.currentTarget.removeAttribute('srcset')}
                   onError={fallbackToRaw}
                   alt=""
-                  className={`${zoom} absolute inset-y-0 left-0 -z-10 h-full w-[53%] [mask-image:linear-gradient(90deg,black_55%,transparent)] min-[761px]:max-[1161px]:w-[45%]`}
+                  className="ab-card-art absolute inset-0 -z-20 size-full object-cover object-[center_26%]"
                 />
               )}
-              <span className="min-w-0 text-shadow-hero">
-                <b className="block text-base lg:text-lg leading-tight font-extrabold">
+              <span
+                aria-hidden
+                className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(6,10,18,0.94)_0%,rgba(6,10,18,0.78)_44%,rgba(6,10,18,0.22)_100%)]"
+              />
+              <span className="flex min-w-0 flex-col items-start gap-1 text-shadow-hero">
+                <span className="flex items-center gap-2 whitespace-nowrap text-[10px] leading-4 font-extrabold uppercase tracking-[0.14em] text-(--ab-gold)">
+                  {game.label}
+                  <span aria-hidden className="inline-flex items-center">{game.detail}</span>
+                </span>
+                <b className="font-sans text-base leading-tight font-extrabold tracking-tight text-white lg:text-lg">
                   {game.name}
                 </b>
-                <span className="mt-1 block text-xs text-[#d3d9e4] lg:text-sm">
+                <span className="text-xs leading-4 text-[#e2e7f0] lg:text-sm">
                   {game.blurb}
                 </span>
               </span>
-              <FontAwesomeIcon
-                icon={faArrowRight}
-                className="shrink-0 text-(--ab-live) motion-safe:transition-transform motion-safe:group-hover:translate-x-1 min-[761px]:max-[981px]:hidden"
-              />
-              {item?.done && (
-                <span className="absolute bottom-2 left-2 rounded-full bg-(--ab-base) px-2 py-1 text-xs font-bold text-[#8efaf0]">
+              {item?.done ? (
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-(--ab-live)/50 bg-[#060b14]/90 px-3 py-1.5 text-xs font-bold text-[#8efaf0]">
+                  <FontAwesomeIcon icon={faCheck} className="h-3!" />
                   {item.id === 'tier-drop' ? 'Ranked' : item.won ? 'Solved' : 'Played'}
+                </span>
+              ) : (
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#d6b66f]/45 bg-[#060b14]/85 px-3 py-1.5 text-xs font-extrabold uppercase tracking-[0.08em] text-[#f3e6c8] transition-colors group-hover:border-(--ab-gold) group-hover:bg-(--ab-gold) group-hover:text-(--ab-base) group-focus-visible:border-(--ab-gold) group-focus-visible:bg-(--ab-gold) group-focus-visible:text-(--ab-base)">
+                  Play
+                  <FontAwesomeIcon icon={faArrowRight} className="h-3! motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" />
                 </span>
               )}
             </Link>
@@ -484,7 +522,7 @@ function TasteStrip({ picks, selectedPool }: { picks: number; selectedPool: stri
             aria-expanded={takeOpen}
             aria-controls="home-personal-take"
             onClick={() => setTakeOpen((open) => !open)}
-            className="ab-cut-sm inline-flex min-h-11 min-w-11 cursor-pointer items-center gap-2 bg-[#080f1c] px-4 font-bold text-(--ab-gold) inset-ring inset-ring-(--ab-gold) motion-safe:transition-colors hover:bg-(--ab-gold) hover:text-(--ab-base) aria-expanded:bg-(--ab-gold) aria-expanded:text-(--ab-base)"
+            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center gap-2 rounded-full border border-[#d6b66f]/50 bg-[#d6b66f]/14 px-4 text-xs font-extrabold uppercase tracking-[0.08em] text-[#f3e6c8] transition-colors hover:border-(--ab-gold) hover:bg-(--ab-gold) hover:text-(--ab-base) aria-expanded:bg-(--ab-gold) aria-expanded:text-(--ab-base)"
           >
             <FontAwesomeIcon icon={faCrown} /> My Top 3
           </button>

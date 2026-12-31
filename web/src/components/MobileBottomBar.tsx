@@ -36,21 +36,21 @@ export default function MobileBottomBar() {
   return (
     <nav
       aria-label="Quick navigation"
-      className="fixed inset-x-0 bottom-0 z-50 bg-[#070c16] pb-[env(safe-area-inset-bottom)] font-sans md:hidden"
+      className="fixed inset-x-0 bottom-0 z-50 bg-[#060b14] pb-[env(safe-area-inset-bottom)] font-sans before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-linear-to-r before:from-transparent before:via-[#d6b66f]/40 before:to-transparent md:hidden"
     >
-      <div className="grid h-16 grid-cols-5 border-t border-white/[0.08]">
+      <div className="grid h-16 grid-cols-5">
         {tabs.map((tab) => {
           const current = active === tab.id
-          const className = `flex min-h-12 min-w-11 cursor-pointer flex-col items-center justify-center gap-1 text-[11px] font-bold transition-colors focus-visible:outline-offset-[-3px]! ${
-            current
-              ? 'bg-white/[0.03] text-(--ab-gold) shadow-[inset_0_2px_0_var(--ab-gold)]'
-              : tab.id === 'daily' && open
-                ? 'bg-white/[0.04] text-(--ab-gold)'
-                : 'text-(--ab-dim) hover:bg-white/[0.04] hover:text-white'
+          const className = `flex min-h-12 min-w-11 cursor-pointer flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition-colors focus-visible:outline-offset-[-3px]! ${
+            current || (tab.id === 'daily' && open)
+              ? 'text-(--ab-gold)'
+              : 'text-(--ab-dim) hover:text-white'
           }`
           const content = (
             <>
-              <FontAwesomeIcon icon={tab.icon} className="h-5! text-lg" />
+              <span className={`grid place-items-center rounded-full px-4 py-1 ${current ? 'bg-[#d6b66f]/16' : ''}`}>
+                <FontAwesomeIcon icon={tab.icon} className="h-5! text-lg" />
+              </span>
               {tab.id === 'daily' ? 'Dailies' : tab.label}
             </>
           )
@@ -90,7 +90,7 @@ export default function MobileBottomBar() {
                 className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-transparent p-0 backdrop:bg-transparent"
               >
                 {open && (
-                  <div className="absolute inset-x-3 bottom-[var(--ab-bottom-height)] z-10 mx-auto max-h-[calc(100dvh-var(--ab-bottom-height)-1rem)] max-w-sm overflow-y-auto overscroll-contain rounded-sm border border-white/12 border-t-(--ab-gold)/70 bg-[#0b1320] p-2 shadow-xl motion-safe:animate-fade-up motion-safe:[animation-duration:180ms]">
+                  <div className="absolute inset-x-3 bottom-[var(--ab-bottom-height)] z-10 mx-auto max-h-[calc(100dvh-var(--ab-bottom-height)-1rem)] max-w-sm overflow-y-auto overscroll-contain rounded-xl border border-white/12 bg-[#0b1322] p-2 shadow-2xl motion-safe:animate-fade-up motion-safe:[animation-duration:180ms]">
                     <NavMenu door={tab} dismiss={dismiss} />
                   </div>
                 )}

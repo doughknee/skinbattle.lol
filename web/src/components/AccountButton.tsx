@@ -68,7 +68,7 @@ export default function AccountButton() {
     return (
       <div
         aria-hidden
-        className="rounded-sm h-11 w-11 animate-pulse border border-white/12 bg-[#0c1422] hover:border-[#c8aa6e]/45 xl:w-28"
+        className="h-11 w-11 animate-pulse rounded-full border border-white/10 bg-white/[0.05] xl:w-28"
       />
     )
   }
@@ -91,22 +91,22 @@ export default function AccountButton() {
       type="button"
       aria-label={isAuthenticated ? `Profile: ${label}` : 'Sign in'}
       title={isAuthenticated ? 'Your profile' : 'Sign in'}
-      className={`rounded-sm flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 text-sm transition duration-150 focus-visible:outline-offset-[-3px]! ${
+      className={`flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-full border transition-all duration-150 ${
         isAuthenticated
-          ? 'border border-white/12 bg-[#0c1422] font-bold text-gold1 hover:border-[#c8aa6e]/45 hover:bg-[#132035] xl:px-3'
-          : 'border border-[#c8aa6e]/45 bg-[#101a2c] font-bold text-[#e8d5a8] hover:border-[#d6b66f] hover:bg-[#c8aa6e]/14 hover:text-gold1 xl:px-4'
+          ? 'border-white/12 bg-white/[0.05] text-sm font-bold text-gold1 hover:border-[#d6b66f]/50 xl:pl-1.5 xl:pr-3.5'
+          : 'border-[#d6b66f]/50 bg-[#d6b66f]/14 text-xs font-extrabold uppercase tracking-[0.08em] text-[#f3e6c8] hover:border-(--ab-gold) hover:bg-(--ab-gold) hover:text-(--ab-base) xl:px-4'
       }`}
     >
       {avatarUrl ? (
         <img
           src={avatarUrl}
           alt=""
-          className="size-7 shrink-0 rounded-sm border border-(--ab-gold)/60 object-cover"
+          className="size-8 shrink-0 rounded-full border border-[#d6b66f]/50 object-cover"
         />
       ) : (
         <FontAwesomeIcon
           icon={isAuthenticated ? faUserGear : faRightToBracket}
-          className={isAuthenticated ? 'h-4 text-(--ab-gold)' : 'h-4'}
+          className={isAuthenticated ? 'h-4! w-8! text-(--ab-gold)' : 'h-4!'}
         />
       )}
       <span className="hidden max-w-[9rem] truncate xl:inline">{label}</span>
