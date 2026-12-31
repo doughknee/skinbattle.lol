@@ -181,3 +181,14 @@ now goes to `/champions/$id` instead of `/rankings/champion-$slug`. The Mirror
 on `/profile` and champion results on `/battle/tier-drop` link directly to the
 same hub so players can compare their picks with the community. The existing
 `/rankings/champion-$slug` page links back through **wardrobe & facts**.
+
+### 2026-12-31 · Drought Index spotlight deep-link
+
+`/rankings/drought?champion=<slug>` spotlights one champion: a banner with
+their wait rank and days, a gold-highlighted row (`#drought-champ-<slug>`)
+scrolled into view on arrival, and quick links to `/champions/$id` and
+`/battle?champion=<slug>`. The champion page's "Last skin Nd ago" link carries
+it. The slug is the lowercase champion id, validated to `[a-z0-9]{1,32}`;
+unknown slugs are ignored and undated champions get an honest note. The
+loader ignores search, so the HTML stays anonymous and cacheable, and the
+canonical link never carries the query.

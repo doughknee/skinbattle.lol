@@ -316,6 +316,7 @@ function ChampionPage() {
               <span aria-hidden className="max-sm:hidden">·</span>
               <Link
                 to="/rankings/drought"
+                search={{ champion: slug }}
                 className="inline-flex min-h-11 items-center font-semibold text-(--ab-gold) transition-colors hover:text-white max-sm:basis-full max-sm:justify-center"
               >
                 Last skin {drought.days.toLocaleString('en-US')}d ago

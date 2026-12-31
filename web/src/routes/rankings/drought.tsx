@@ -1,21 +1,51 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
+  faArrowDown,
+  faHourglassHalf,
   faMagnifyingGlass,
+  faShuffle,
   faSort,
   faSortDown,
   faSortUp,
+  faXmark,
 } from '@fortawesome/free-solid-svg-icons'
 import ErrorState from '~/components/ErrorState'
 import PageHeader from '~/components/PageHeader'
-import { btnSecondarySm, eyebrowClass, pageContainerFocused, panelCard, sectionTitleClass } from '~/lib/ui'
+import { CopyCitation, ShareDrought } from '~/components/ShareDrought'
+import { TabDock, tabDockPill } from '~/components/TabDock'
+import { btnChip, btnSecondarySm, eyebrowClass, pageContainerFocused, panelCard, panelCardGold, sectionTitleClass } from '~/lib/ui'
 import JsonLd from '~/components/JsonLd'
 import { fetchDrought } from '~/lib/games/serverFns'
 import { fallbackToRaw, skinThumb } from '~/lib/img'
 import { canonicalLink, ogMeta } from '~/lib/games/ogMeta'
 import { breadcrumbJsonLd, datasetJsonLd } from '~/lib/games/jsonLd'
 import { createSearcher } from '~/lib/search'
+import {
+  CLUB_DAYS,
+  DROUGHT_PATH,
+  FIRST_DIR,
+  MILESTONES,
+  championSlug,
+  daysLabel,
+  droughtBarWidth,
+  droughtCitation,
+  findSpotlight,
+  fmtDate,
+  inMilestone,
+  milestoneCounts,
+  n,
+  normalizeChampionParam,
+  rowAnchorId,
+  sortDroughtRows,
+  waitRankLabel,
+  years,
+  yearsLabel,
+  type Milestone,
+  type SortDir,
+  type SortKey,
+} from '~/lib/games/droughtHelpers'
 import type { DroughtRow, DroughtState } from '~/lib/games/types'
 
 // The Skin Drought Index: days since every champion's last skin, ranked.
@@ -30,8 +60,17 @@ import type { DroughtRow, DroughtState } from '~/lib/games/types'
 // job that can miss a run and publish yesterday's figure. And the page says
 // out loud where the data came from and when, because a number a journalist
 // cannot date and attribute is a number they cannot use.
+//
+// ?champion=<slug> spotlights one champion (the champion page links here with
+// it). It is read on the client side of the same anonymous loader: the loader
+// ignores search, so the page HTML stays publicly cacheable, and the canonical
+// link never carries the query.
 
 export const Route = createFileRoute('/rankings/drought')({
+  validateSearch: (s: Record<string, unknown>): { champion?: string } => {
+    const champion = normalizeChampionParam(s.champion)
+    return champion ? { champion } : {}
+  },
   // Pure derived data - loads before render (SSR-complete first paint),
   // nothing personalized, nothing written.
   loader: () => fetchDrought(),
@@ -51,10 +90,10 @@ export const Route = createFileRoute('/rankings/drought')({
           title,
           description,
           card: 'drought',
-          path: '/rankings/drought',
+          path: DROUGHT_PATH,
         }),
       ],
-      links: [canonicalLink('/rankings/drought')],
+      links: [canonicalLink(DROUGHT_PATH)],
     }
   },
   errorComponent: ({ error }) => (
@@ -63,23 +102,241 @@ export const Route = createFileRoute('/rankings/drought')({
   component: DroughtPage,
 })
 
-// ─── formatting ─────────────────────────────────────────────────────────────
-
-const n = (v: number) => v.toLocaleString('en-US')
-
-// Parsed and printed as UTC: a date-only release must name the same day in
-// every timezone, and must not shift between the server render and the client.
-const fmtDate = (iso: string, month: 'short' | 'long' = 'short') =>
-  new Date(iso.length > 10 ? iso : `${iso}T00:00:00Z`).toLocaleDateString(
-    'en-US',
-    { month, day: 'numeric', year: 'numeric', timeZone: 'UTC' },
-  )
-
-const years = (days: number) => (days / 365.25).toFixed(1)
-
 const textLink =
   '-mx-1 inline-flex min-h-11 min-w-11 max-w-full items-center px-1 transition-colors hover:text-white'
 const sourceLink = `${textLink} text-(--ab-gold) underline underline-offset-4`
+
+const reducedMotion = () =>
+  typeof window !== 'undefined' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+// ─── the podium ─────────────────────────────────────────────────────────────
+
+// Medal colours matching the skin dossier, the leaderboards and /og/skin.
+function medalBadge(rank: number): string {
+  if (rank === 1) return 'bg-(--ab-gold) text-(--ab-base)'
+  if (rank === 2) return 'bg-[#eef3fa] text-[#050a12]'
+  return 'bg-[#c98a55] text-[#050a12]'
+}
+
+function ClubPill() {
+  return (
+    <span className="inline-flex shrink-0 items-center rounded-full border border-(--ab-gold)/55 bg-[#050a12]/85 px-2 py-1 text-[11px] leading-none font-bold tracking-wider text-(--ab-gold) uppercase">
+      1,000-Day Club
+    </span>
+  )
+}
+
+function DroughtPodiumCard({ row }: { row: DroughtRow }) {
+  const first = row.rank === 1
+  const frame = first
+    ? 'col-span-full min-h-[clamp(270px,58vw,320px)] min-[761px]:col-span-1 min-[761px]:min-h-[clamp(360px,34vw,460px)]'
+    : 'min-h-[clamp(220px,52vw,240px)] min-[761px]:min-h-[clamp(300px,28vw,400px)]'
+  const rim = first ? 'border-(--ab-gold)/45' : 'border-white/10'
+
+  return (
+    <div className={`relative grid min-w-0 ${frame}`}>
+      {first && (
+        <img
+          aria-hidden
+          alt=""
+          className="ab-aura absolute inset-0 -z-10 size-full object-cover"
+          src={skinThumb(row.lastSkinSplashUrl, 96, 65)}
+          loading="lazy"
+          decoding="async"
+          data-raw={row.lastSkinSplashUrl}
+          onError={fallbackToRaw}
+        />
+      )}
+      <div className={`ab-art-card group relative isolate flex min-w-0 flex-col items-center overflow-hidden rounded-lg border bg-[#0a1220] px-[5%] pt-2.5 pb-4 text-center text-white transition-colors hover:border-(--ab-gold) min-[761px]:pb-[7%] lg:pt-3.5 ${rim}`}>
+        <img
+          src={skinThumb(row.lastSkinSplashUrl, 960)}
+          data-raw={row.lastSkinSplashUrl}
+          onError={fallbackToRaw}
+          alt=""
+          fetchPriority={first ? 'high' : 'auto'}
+          decoding="async"
+          className="ab-card-art absolute inset-0 -z-20 size-full object-cover object-[50%_28%]"
+        />
+        <div
+          className={`absolute inset-0 -z-10 ${first
+            ? 'bg-[linear-gradient(transparent_14%,rgba(7,10,18,0.96)_78%)]'
+            : 'bg-[linear-gradient(0deg,#040913,#050812d0_42%,transparent_78%)]'}`}
+        />
+        <div className="mb-auto flex w-full flex-wrap items-start justify-between gap-1 pb-4">
+          <span className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-1 font-serif text-sm font-extrabold tabular-nums lg:px-2.5 lg:text-base ${medalBadge(row.rank)}`}>
+            {first && <FontAwesomeIcon icon={faHourglassHalf} className="h-3.5" />}
+            #{row.rank}
+          </span>
+          {row.days >= CLUB_DAYS && <ClubPill />}
+        </div>
+        {/* The champion name's hit area stretches over the whole card. */}
+        <Link
+          to="/champions/$id"
+          params={{ id: row.championId.toLowerCase() }}
+          className={`text-shadow-hero inline-flex min-h-11 max-w-full items-end font-serif leading-[1.1] font-extrabold text-balance [overflow-wrap:anywhere] after:absolute after:inset-0 after:z-10 after:rounded-lg hover:text-(--ab-gold) focus-visible:after:inset-ring-2 focus-visible:after:inset-ring-white ${first ? 'text-2xl lg:text-3xl' : 'text-base min-[761px]:text-xl'}`}
+        >
+          {row.championName}
+        </Link>
+        <p className="text-shadow-hero mt-1 font-sans leading-none font-extrabold text-(--ab-gold) tabular-nums">
+          <span className={first ? 'text-4xl lg:text-5xl' : 'text-2xl min-[761px]:text-3xl'}>
+            {n(row.days)}
+          </span>{' '}
+          <span className="text-sm font-bold">{row.days === 1 ? 'day' : 'days'}</span>
+        </p>
+        <p className="text-shadow-hero mt-1 text-xs font-semibold text-white tabular-nums sm:text-sm">
+          {yearsLabel(row.days)}
+        </p>
+        <p className="text-shadow-hero mt-2 max-w-full text-xs leading-snug text-(--ab-dim) [overflow-wrap:anywhere] sm:text-sm">
+          Since <span className="font-semibold text-white">{row.lastSkinName}</span>
+          <span className="block">
+            <time dateTime={row.lastSkinDate}>{fmtDate(row.lastSkinDate)}</time>
+          </span>
+        </p>
+      </div>
+    </div>
+  )
+}
+
+// VisualPodium's grammar: rank order in the DOM, silver moved left of gold
+// only when the podium is complete and the screen is wide.
+function DroughtPodium({ rows }: { rows: DroughtRow[] }) {
+  const top = rows.slice(0, 3)
+  if (!top.length) return null
+  const layout = top.length >= 3
+    ? 'grid-cols-2 min-[761px]:grid-cols-[1fr_1.24fr_1fr] min-[761px]:[&>:nth-child(2)]:-order-1'
+    : top.length === 2
+      ? 'grid-cols-1 min-[761px]:grid-cols-[1.24fr_1fr]'
+      : 'mx-auto max-w-xl grid-cols-1'
+  return (
+    <div className={`relative isolate grid items-end gap-2 min-[761px]:gap-2.5 ${layout}`}>
+      {top.map((row) => (
+        <DroughtPodiumCard key={row.championId} row={row} />
+      ))}
+    </div>
+  )
+}
+
+function StatPill({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/10 bg-[#050a12] px-3 text-xs">
+      <dt className="text-(--ab-dim)">{label}</dt>
+      <dd className="font-bold text-white tabular-nums">{children}</dd>
+    </div>
+  )
+}
+
+// The direct answer, under the podium. Which champion, how long, since what,
+// and when - the four things the question actually asks.
+function AnswerStrip({ state, clubCount }: { state: DroughtState; clubCount: number }) {
+  const leader = state.rows[0]
+  if (!leader) return null
+  return (
+    <div className={`${panelCardGold} mt-3 p-4 sm:p-5`}>
+      <p className="text-base leading-snug text-white sm:text-lg">
+        <Link
+          to="/champions/$id"
+          params={{ id: leader.championId.toLowerCase() }}
+          className={sourceLink}
+        >
+          {leader.championName}
+        </Link>{' '}
+        has waited longest at{' '}
+        <strong className="text-(--ab-gold) tabular-nums">{daysLabel(leader.days)}</strong>{' '}
+        (about {yearsLabel(leader.days)}) since{' '}
+        <Link
+          to="/skins/$slug"
+          params={{ slug: leader.lastSkinSlug }}
+          className={sourceLink}
+        >
+          {leader.lastSkinName}
+        </Link>{' '}
+        landed on{' '}
+        <time dateTime={leader.lastSkinDate}>
+          {fmtDate(leader.lastSkinDate, 'long')}
+        </time>
+        .
+      </p>
+      <dl className="mt-3 flex flex-wrap gap-2">
+        <StatPill label="Champions measured">{n(state.stats.champions)}</StatPill>
+        <StatPill label="1,000+ day club">{n(clubCount)}</StatPill>
+        <StatPill label="2+ years">{n(state.stats.overTwoYears)}</StatPill>
+        <StatPill label="Average wait">{daysLabel(state.stats.averageDays)}</StatPill>
+        <StatPill label="Counted as of">
+          <time dateTime={state.date}>{fmtDate(state.date)}</time>
+        </StatPill>
+      </dl>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <ShareDrought top={state.rows.slice(0, 3)} />
+        <CopyCitation date={state.date} />
+      </div>
+    </div>
+  )
+}
+
+// ─── the spotlight ──────────────────────────────────────────────────────────
+
+const spotlightAction = `${btnChip} min-h-11 px-3 text-xs sm:text-sm`
+
+function SpotlightBanner({
+  spotlight,
+  onJump,
+  onClear,
+}: {
+  spotlight: NonNullable<ReturnType<typeof findSpotlight>>
+  onJump: () => void
+  onClear: () => void
+}) {
+  const name = spotlight.kind === 'ranked' ? spotlight.row.championName : spotlight.championName
+  const id = championSlug(spotlight.kind === 'ranked' ? spotlight.row.championId : spotlight.championId)
+  return (
+    <section
+      aria-label={`${name} spotlight`}
+      className={`${panelCardGold} relative mb-4 p-4 pr-14 shadow-[inset_3px_0_0_var(--ab-gold)] sm:p-5 sm:pr-16`}
+    >
+      <p className={eyebrowClass}>
+        {spotlight.kind === 'ranked' ? waitRankLabel(spotlight.row.rank) : 'Not ranked yet'}
+      </p>
+      {spotlight.kind === 'ranked' ? (
+        <p className="mt-1.5 text-sm leading-snug text-white sm:text-base">
+          <strong className="font-bold">{name}</strong> has waited{' '}
+          <strong className="text-(--ab-gold) tabular-nums">{daysLabel(spotlight.row.days)}</strong>{' '}
+          ({yearsLabel(spotlight.row.days)}) since{' '}
+          <span className="font-semibold">{spotlight.row.lastSkinName}</span> (
+          <time dateTime={spotlight.row.lastSkinDate}>{fmtDate(spotlight.row.lastSkinDate)}</time>).
+        </p>
+      ) : (
+        <p className="mt-1.5 text-sm leading-snug text-white sm:text-base">
+          {name} is not in the index yet: the facts snapshot has no release
+          date for any of their skins, so there is no wait to count.
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        {spotlight.kind === 'ranked' && (
+          <button type="button" onClick={onJump} className={spotlightAction}>
+            <FontAwesomeIcon icon={faArrowDown} className="h-3.5" />
+            Jump to row
+          </button>
+        )}
+        <Link to="/champions/$id" params={{ id }} className={spotlightAction}>
+          {name} skins
+        </Link>
+        <Link to="/battle" search={{ champion: id }} className={spotlightAction}>
+          <FontAwesomeIcon icon={faShuffle} className="h-3.5" />
+          Battle {name}
+        </Link>
+      </div>
+      <button
+        type="button"
+        onClick={onClear}
+        aria-label="Clear spotlight"
+        className="absolute top-2 right-2 inline-flex size-11 cursor-pointer items-center justify-center rounded-full text-(--ab-dim) transition-colors hover:bg-white/[0.06] hover:text-white"
+      >
+        <FontAwesomeIcon icon={faXmark} className="h-4" />
+      </button>
+    </section>
+  )
+}
 
 // ─── the table ──────────────────────────────────────────────────────────────
 
@@ -87,32 +344,27 @@ const sourceLink = `${textLink} text-(--ab-gold) underline underline-offset-4`
 // and nothing else. Server-rendered in rank order, so a crawler, a reader with
 // scripts off and an answer engine all get the same ordered list the browser
 // paints; sorting only re-orders what is already there.
-type SortKey = 'days' | 'champion' | 'skins' | 'released'
-
-const VALUE: Record<SortKey, (r: DroughtRow) => string | number> = {
-  days: (r) => r.days,
-  champion: (r) => r.championName,
-  skins: (r) => r.skinCount,
-  released: (r) => r.lastSkinDate,
-}
-
-// Where each column starts when you first click it: longest drought, biggest
-// wardrobe and most recent skin first; champions A→Z.
-const FIRST_DIR: Record<SortKey, 1 | -1> = {
-  days: -1,
-  champion: 1,
-  skins: -1,
-  released: -1,
-}
-
-const COLUMNS: { key: SortKey; label: string; className: string }[] = [
+//
+// At 390px the thumbnail stacks above the champion name and Battle collapses
+// to an icon, so every column (years and art included) fits without a
+// horizontal scroll.
+const COLUMNS: { key: SortKey; label: ReactNode; className: string }[] = [
   { key: 'champion', label: 'Champion', className: 'text-left' },
-  { key: 'days', label: 'Days waiting', className: 'w-20 pr-3 text-right sm:w-auto sm:pr-5' },
+  {
+    key: 'days',
+    label: (
+      <>
+        <span className="sm:hidden">Days</span>
+        <span className="max-sm:hidden">Days waiting</span>
+      </>
+    ),
+    className: 'w-[5.5rem] pr-2 text-left sm:w-40 sm:pr-4',
+  },
   { key: 'released', label: 'Last skin', className: 'text-left' },
   {
     key: 'skins',
     label: 'Skins',
-    className: 'hidden pr-4 text-right sm:table-cell',
+    className: 'hidden w-20 pr-3 text-right sm:table-cell',
   },
 ]
 
@@ -122,7 +374,7 @@ function SortHeader({
   onSort,
 }: {
   column: (typeof COLUMNS)[number]
-  sort: { key: SortKey; dir: 1 | -1 }
+  sort: { key: SortKey; dir: SortDir }
   onSort: (key: SortKey) => void
 }) {
   const active = sort.key === column.key
@@ -151,28 +403,29 @@ function SortHeader({
 
 function DroughtTable({
   rows,
+  longestDays,
+  spotlightId,
   sort,
   onSort,
 }: {
   rows: DroughtRow[]
-  sort: { key: SortKey; dir: 1 | -1 }
+  longestDays: number
+  spotlightId: string | null
+  sort: { key: SortKey; dir: SortDir }
   onSort: (key: SortKey) => void
 }) {
   return (
     <div className={`${panelCard} overflow-hidden`}>
-      <table className="w-full table-fixed border-collapse text-left text-sm sm:table-auto sm:text-base">
+      <table className="w-full table-fixed border-collapse text-left text-sm sm:text-base">
         <caption className="sr-only">
           Days since each champion's last skin, longest wait first
         </caption>
-        <thead className="border-b border-white/10 bg-white/[0.04] text-xs uppercase text-grey1 sm:tracking-widest">
+        <thead className="border-b border-white/10 bg-white/[0.04] text-xs text-(--ab-dim) uppercase sm:tracking-widest">
           <tr>
             {/* The drought rank is an identity, not a row position: it stays
                 with the champion when another column does the sorting. */}
-            <th scope="col" className="w-9 py-2 pr-2 text-right font-normal sm:w-10">
+            <th scope="col" className="w-8 py-2 pr-2 text-right font-normal sm:w-11">
               #
-            </th>
-            <th scope="col" className="hidden w-16 py-2 pr-2 font-normal sm:table-cell">
-              <span className="sr-only">Last skin art</span>
             </th>
             {COLUMNS.map((column) => (
               <SortHeader
@@ -182,63 +435,97 @@ function DroughtTable({
                 onSort={onSort}
               />
             ))}
+            <th scope="col" className="w-12 py-2 pr-1.5 font-normal sm:w-28 sm:pr-3">
+              <span className="sr-only">Vote</span>
+            </th>
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
-            <tr
-              key={r.championId}
-              className="border-b border-white/10 transition-colors last:border-0 hover:bg-white/5 focus-within:bg-white/5"
-            >
-              <td className="py-2 pr-2 text-right font-sans text-sm tabular-nums text-grey1">
-                {r.rank}
-              </td>
-              <td className="hidden py-2 pr-2 sm:table-cell">
-                <img
-                  src={skinThumb(r.lastSkinSplashUrl, 192)}
-                  data-raw={r.lastSkinSplashUrl}
-                  onError={fallbackToRaw}
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  className="aspect-video w-14 rounded-md object-cover"
-                />
-              </td>
-              <td className="py-2 pr-3">
-                <Link
-                  to="/champions/$id"
-                  params={{ id: r.championId.toLowerCase() }}
-                  className="inline-flex min-h-11 min-w-11 max-w-full items-center py-1 [overflow-wrap:anywhere] font-sans font-bold text-white transition duration-150 hover:text-(--ab-gold)"
-                >
-                  {r.championName}
-                </Link>
-              </td>
-              <td className="py-2 pr-3 text-right font-bold tabular-nums text-(--ab-gold) sm:pr-5">
-                {n(r.days)}
-                <span className="hidden text-xs font-normal text-grey1 sm:inline">
-                  {' '}
-                  · {years(r.days)}y
-                </span>
-              </td>
-              <td className="py-2 pr-2">
-                <Link
-                  to="/skins/$slug"
-                  params={{ slug: r.lastSkinSlug }}
-                  className="inline-flex min-h-11 min-w-11 max-w-full items-center py-1 [overflow-wrap:anywhere] text-grey1 transition duration-150 hover:text-white"
-                >
-                  {r.lastSkinName}
-                </Link>
-                <span className="block text-xs text-grey1">
-                  <time dateTime={r.lastSkinDate}>
-                    {fmtDate(r.lastSkinDate)}
-                  </time>
-                </span>
-              </td>
-              <td className="hidden py-2 pr-4 text-right tabular-nums text-grey1 sm:table-cell">
-                {r.skinCount}
-              </td>
-            </tr>
-          ))}
+          {rows.map((r) => {
+            const id = championSlug(r.championId)
+            const spotlit = id === spotlightId
+            return (
+              <tr
+                key={r.championId}
+                id={rowAnchorId(r.championId)}
+                data-spotlight={spotlit || undefined}
+                className={`scroll-mt-28 border-b border-white/10 align-top transition-colors last:border-0 ${
+                  spotlit
+                    ? 'bg-(--ab-gold)/10 [&>td:first-child]:shadow-[inset_3px_0_0_var(--ab-gold)]'
+                    : 'hover:bg-white/5 focus-within:bg-white/5'
+                }`}
+              >
+                <td className={`py-3 pr-2 text-right font-serif text-sm font-bold tabular-nums ${spotlit || r.rank <= 3 ? 'text-(--ab-gold)' : 'text-(--ab-dim)'}`}>
+                  {r.rank}
+                </td>
+                <td className="py-2 pr-2 sm:pr-3">
+                  <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+                    <img
+                      src={skinThumb(r.lastSkinSplashUrl, 192)}
+                      data-raw={r.lastSkinSplashUrl}
+                      onError={fallbackToRaw}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      width={64}
+                      height={36}
+                      className="mt-1 aspect-video w-14 shrink-0 rounded-md object-cover sm:mt-0 sm:w-16"
+                    />
+                    <Link
+                      to="/champions/$id"
+                      params={{ id }}
+                      className="inline-flex min-h-11 min-w-11 max-w-full items-center [overflow-wrap:anywhere] font-sans leading-tight font-bold text-white transition duration-150 hover:text-(--ab-gold)"
+                    >
+                      {r.championName}
+                    </Link>
+                  </div>
+                </td>
+                <td className="py-3 pr-2 sm:pr-4">
+                  <span className="block font-bold text-(--ab-gold) tabular-nums">
+                    {n(r.days)}
+                    <span className="max-sm:hidden"> days</span>
+                  </span>
+                  <span className="block text-xs text-(--ab-dim) tabular-nums">
+                    {years(r.days)} yrs
+                  </span>
+                  <span aria-hidden className="mt-1.5 block h-1 w-full overflow-hidden rounded-full bg-white/10">
+                    <span
+                      className="block h-full rounded-full bg-(--ab-gold)"
+                      style={{ width: `${droughtBarWidth(r.days, longestDays)}%` }}
+                    />
+                  </span>
+                </td>
+                <td className="py-2 pr-2">
+                  <Link
+                    to="/skins/$slug"
+                    params={{ slug: r.lastSkinSlug }}
+                    className="inline-flex min-h-11 min-w-11 max-w-full items-center [overflow-wrap:anywhere] leading-tight text-(--ab-dim) transition duration-150 hover:text-white"
+                  >
+                    {r.lastSkinName}
+                  </Link>
+                  <span className="block text-xs text-(--ab-dim)">
+                    <time dateTime={r.lastSkinDate}>
+                      {fmtDate(r.lastSkinDate)}
+                    </time>
+                  </span>
+                </td>
+                <td className="hidden py-3 pr-3 text-right text-(--ab-dim) tabular-nums sm:table-cell">
+                  {r.skinCount}
+                </td>
+                <td className="py-2 pr-1.5 text-right sm:pr-3">
+                  <Link
+                    to="/battle"
+                    search={{ champion: id }}
+                    aria-label={`Battle ${r.championName} skins`}
+                    className="inline-flex size-11 items-center justify-center gap-2 rounded-full border border-white/12 bg-[#050a12] text-xs font-bold text-[#e8ecf4] transition-colors hover:border-(--ab-gold)/50 hover:text-(--ab-gold) sm:w-auto sm:px-4 sm:text-sm"
+                  >
+                    <FontAwesomeIcon icon={faShuffle} className="h-3.5" />
+                    <span className="max-sm:hidden">Battle</span>
+                  </Link>
+                </td>
+              </tr>
+            )
+          })}
         </tbody>
       </table>
     </div>
@@ -247,10 +534,10 @@ function DroughtTable({
 
 // ─── provenance ─────────────────────────────────────────────────────────────
 
-function Stat({ label, children }: { label: string; children: React.ReactNode }) {
+function Stat({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <dt className="text-xs uppercase tracking-widest text-grey1">{label}</dt>
+      <dt className="text-xs tracking-widest text-(--ab-dim) uppercase">{label}</dt>
       <dd className="mt-1 font-sans text-lg font-bold text-white">
         {children}
       </dd>
@@ -276,14 +563,14 @@ function SourceBlock({ state }: { state: DroughtState }) {
       </h2>
       <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-5">
         <Stat label="Champions measured">{n(state.stats.champions)}</Stat>
-        <Stat label="Longest drought">{n(state.stats.longestDays)} days</Stat>
-        <Stat label="Average wait">{n(state.stats.averageDays)} days</Stat>
+        <Stat label="Longest drought">{daysLabel(state.stats.longestDays)}</Stat>
+        <Stat label="Average wait">{daysLabel(state.stats.averageDays)}</Stat>
         <Stat label="Waiting 2+ years">{n(state.stats.overTwoYears)}</Stat>
         <Stat label="Counted as of">
           <time dateTime={state.date}>{fmtDate(state.date)}</time>
         </Stat>
       </dl>
-      <p className="mt-4 max-w-2xl text-sm text-grey1">
+      <p className="mt-4 max-w-2xl text-sm text-(--ab-dim)">
         Release dates come from the committed League Wiki SkinData snapshot,
         taken at patch {state.patch} on{' '}
         <time dateTime={state.snapshotAt}>
@@ -309,10 +596,8 @@ function SourceBlock({ state }: { state: DroughtState }) {
         </Link>
         .
       </p>
-      <p className="mt-3 max-w-2xl text-sm text-grey1">
-        Cite as: SkinBattle, “The Skin Drought Index”,{' '}
-        <span className="text-(--ab-gold)">skinbattle.lol/rankings/drought</span>,
-        retrieved <time dateTime={state.date}>{fmtDate(state.date)}</time>.
+      <p className="mt-3 max-w-2xl text-sm text-(--ab-dim) [overflow-wrap:anywhere]">
+        Cite as: <span className="text-white">{droughtCitation(state.date)}</span>
       </p>
     </section>
   )
@@ -322,38 +607,66 @@ function SourceBlock({ state }: { state: DroughtState }) {
 
 function DroughtPage() {
   const state = Route.useLoaderData()
+  const { champion: spotlightSlug } = Route.useSearch()
+  const navigate = Route.useNavigate()
   const [filter, setFilter] = useState('')
-  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({
+  const [milestone, setMilestone] = useState<Milestone>('all')
+  const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({
     key: 'days',
     dir: -1,
   })
+  // Bumped to ask for a scroll once the next render has the row on screen.
+  const [scrollRequest, setScrollRequest] = useState(0)
+
+  const counts = useMemo(() => milestoneCounts(state.rows), [state.rows])
+  const spotlight = useMemo(() => findSpotlight(state, spotlightSlug), [state, spotlightSlug])
+  const spotlightId = spotlight?.kind === 'ranked' ? championSlug(spotlight.row.championId) : null
 
   const searcher = useMemo(
     () => createSearcher(state.rows, { keys: ['championName'] }),
     [state.rows],
   )
 
-  const rows = useMemo(() => {
-    const found = searcher.search(filter)
-    const read = VALUE[sort.key]
-    return [...found].sort((a, b) => {
-      const x = read(a)
-      const y = read(b)
-      // Champion name breaks every tie, so the order is total and the same
-      // list renders identically on the server and after hydration.
-      return (
-        (x < y ? -1 : x > y ? 1 : 0) * sort.dir ||
-        a.championName.localeCompare(b.championName)
-      )
-    })
-  }, [searcher, filter, sort])
+  const rows = useMemo(
+    () =>
+      sortDroughtRows(
+        searcher.search(filter).filter((r) => inMilestone(r, milestone)),
+        sort.key,
+        sort.dir,
+      ),
+    [searcher, filter, milestone, sort],
+  )
 
   const onSort = (key: SortKey) =>
     setSort((s) =>
-      s.key === key ? { key, dir: (s.dir * -1) as 1 | -1 } : { key, dir: FIRST_DIR[key] },
+      s.key === key ? { key, dir: (s.dir * -1) as SortDir } : { key, dir: FIRST_DIR[key] },
     )
 
-  const leader = state.rows[0]
+  // Make sure the spotlit row is in the current view, then scroll to it.
+  const jumpToSpotlight = () => {
+    if (spotlight?.kind !== 'ranked') return
+    if (!inMilestone(spotlight.row, milestone)) setMilestone('all')
+    if (filter && !searcher.search(filter).some((r) => r.championId === spotlight.row.championId)) {
+      setFilter('')
+    }
+    setScrollRequest((x) => x + 1)
+  }
+
+  // Arriving with ?champion= (the champion page's drought link) lands on the row.
+  useEffect(() => {
+    if (spotlightId) jumpToSpotlight()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spotlightId])
+
+  useEffect(() => {
+    if (!scrollRequest || !spotlightId) return
+    document
+      .getElementById(`drought-champ-${spotlightId}`)
+      ?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' })
+  }, [scrollRequest, spotlightId])
+
+  const clearSpotlight = () =>
+    navigate({ search: {}, replace: true, resetScroll: false })
 
   return (
     <div className={pageContainerFocused}>
@@ -362,13 +675,13 @@ function DroughtPage() {
           breadcrumbJsonLd([
             { name: 'Home', path: '/' },
             { name: 'Rankings', path: '/rankings/all' },
-            { name: 'The Skin Drought Index', path: '/rankings/drought' },
+            { name: 'The Skin Drought Index', path: DROUGHT_PATH },
           ]),
           datasetJsonLd({
             name: 'The Skin Drought Index',
             description:
               "Days since each League of Legends champion's most recent skin release, ranked longest first.",
-            path: '/rankings/drought',
+            path: DROUGHT_PATH,
             dateModified: state.date,
             basedOn: [
               `League of Legends Wiki SkinData snapshot (patch ${state.patch})`,
@@ -379,7 +692,7 @@ function DroughtPage() {
       />
 
       <nav aria-label="Breadcrumb" className="mb-3 text-sm font-semibold">
-        <ol className="flex flex-wrap items-center gap-x-2 text-grey1">
+        <ol className="flex flex-wrap items-center gap-x-2 text-(--ab-dim)">
           <li>
             <Link to="/" className={textLink}>
               Home
@@ -412,94 +725,87 @@ function DroughtPage() {
         className="mb-6"
       />
 
-      {/* The direct answer, before the table. Which champion, how long, since
-          what, and when - the four things the question actually asks. */}
-      {leader && (
-        <section
-          aria-labelledby="answer-heading"
-          className="animate-fade-up rounded-lg border border-(--ab-gold)/35 bg-[#0a1220]"
-        >
-          <div className="grid items-center gap-6 p-5 sm:p-7 md:grid-cols-[1fr_280px]">
-            <div className="min-w-0">
-              <h2
-                id="answer-heading"
-                className={eyebrowClass}
-              >
-                The answer
-              </h2>
-              <p className="mt-3 text-xl leading-snug text-white md:text-2xl">
-                <Link
-                  to="/champions/$id"
-                  params={{ id: leader.championId.toLowerCase() }}
-                  className={sourceLink}
-                >
-                  {leader.championName}
-                </Link>{' '}
-                has waited longest at{' '}
-                <strong className="text-(--ab-gold) tabular-nums">{n(leader.days)} days</strong>{' '}
-                (about {years(leader.days)} years) since{' '}
-                <Link
-                  to="/skins/$slug"
-                  params={{ slug: leader.lastSkinSlug }}
-                  className={sourceLink}
-                >
-                  {leader.lastSkinName}
-                </Link>{' '}
-                landed on{' '}
-                <time dateTime={leader.lastSkinDate}>
-                  {fmtDate(leader.lastSkinDate, 'long')}
-                </time>
-                .
-              </p>
-              <p className="mt-3 text-sm leading-relaxed text-grey1">
-                Measured across {n(state.stats.champions)} champions as of{' '}
-                <time dateTime={state.date}>{fmtDate(state.date, 'long')}</time>.{' '}
-                {n(state.stats.overTwoYears)} of them have now waited two years or
-                more. The average wait is {n(state.stats.averageDays)} days.
-              </p>
-            </div>
-            <img
-              src={leader.lastSkinSplashUrl}
-              alt={`${leader.lastSkinName} splash art`}
-              fetchPriority="high"
-              decoding="async"
-              className="aspect-video w-full rounded-md border border-white/12 object-cover shadow-[0_0_36px_-6px_color-mix(in_srgb,var(--ab-gold)_35%,transparent)]"
-            />
-          </div>
+      {state.rows.length > 0 && (
+        <section aria-labelledby="answer-heading" className="animate-fade-up">
+          <h2 id="answer-heading" className={`${eyebrowClass} mb-3`}>
+            {counts.club > 0 ? 'Longest waits · The 1,000-Day Club' : 'Longest waits'}
+          </h2>
+          <DroughtPodium rows={state.rows} />
+          <AnswerStrip state={state} clubCount={counts.club} />
         </section>
       )}
 
-      <div className="animate-fade-up mb-4 mt-8 flex items-center gap-3">
-        <div className="relative min-w-0 flex-1">
-          <FontAwesomeIcon
-            icon={faMagnifyingGlass}
-            className="pointer-events-none absolute left-3 top-1/2 h-3.5 -translate-y-1/2 text-grey1"
-          />
-          <input
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            placeholder="Find a champion…"
-            aria-label="Find a champion"
-            className="min-h-11 w-full rounded-full border border-white/12 bg-[#0a1220] pr-4 pl-9 text-white transition-colors placeholder:text-grey1 hover:border-(--ab-gold)/45 focus:border-(--ab-gold)"
-          />
-        </div>
-        <span className="shrink-0 text-sm text-grey1">
-          {rows.length} of {state.stats.champions}
-        </span>
-      </div>
+      <section aria-labelledby="index-heading" className="animate-fade-up mt-10">
+        <h2 id="index-heading" className={`${sectionTitleClass} mb-4`}>
+          Every champion's wait
+        </h2>
 
-      <div className="animate-fade-up">
+        {spotlight && (
+          <SpotlightBanner
+            spotlight={spotlight}
+            onJump={jumpToSpotlight}
+            onClear={clearSpotlight}
+          />
+        )}
+
+        <TabDock ariaLabel="Filter by wait" className="mb-3">
+          {MILESTONES.map(({ key, label }) => {
+            const count = counts[key]
+            const active = milestone === key
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={active}
+                disabled={key !== 'all' && count === 0}
+                onClick={() => setMilestone(key)}
+                className={`${tabDockPill(active)} disabled:cursor-not-allowed disabled:opacity-45`}
+              >
+                {label}
+                <span className={`tabular-nums ${active ? '' : 'text-(--ab-dim)'}`}>{n(count)}</span>
+              </button>
+            )
+          })}
+        </TabDock>
+
+        <div className="mb-4 flex items-center gap-3">
+          <div className="relative min-w-0 flex-1">
+            <FontAwesomeIcon
+              icon={faMagnifyingGlass}
+              className="pointer-events-none absolute top-1/2 left-3 h-3.5 -translate-y-1/2 text-(--ab-dim)"
+            />
+            <input
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              placeholder="Find a champion…"
+              aria-label="Find a champion"
+              className="min-h-11 w-full rounded-full border border-white/12 bg-[#0a1220] pr-4 pl-9 text-white transition-colors placeholder:text-(--ab-dim) hover:border-(--ab-gold)/45 focus:border-(--ab-gold)"
+            />
+          </div>
+          <span aria-live="polite" className="shrink-0 text-sm text-(--ab-dim) tabular-nums">
+            {rows.length} of {state.stats.champions}
+          </span>
+        </div>
+
         {rows.length > 0 ? (
-          <DroughtTable rows={rows} sort={sort} onSort={onSort} />
+          <DroughtTable
+            rows={rows}
+            longestDays={state.stats.longestDays}
+            spotlightId={spotlightId}
+            sort={sort}
+            onSort={onSort}
+          />
         ) : (
-          <p className={`${panelCard} flex min-h-16 items-center justify-center p-4 text-sm text-grey1 [overflow-wrap:anywhere]`}>
-            No champion matches "{filter.trim()}".
+          <p className={`${panelCard} flex min-h-16 items-center justify-center p-4 text-sm text-(--ab-dim) [overflow-wrap:anywhere]`}>
+            {filter.trim()
+              ? `No champion matches "${filter.trim()}" in this view.`
+              : 'No champion fits this view right now.'}
           </p>
         )}
-      </div>
+      </section>
 
       {state.undated.length > 0 && (
-        <p className="mt-6 max-w-2xl text-sm text-grey1">
+        <p className="mt-6 max-w-2xl text-sm text-(--ab-dim)">
           Not yet measurable, because the facts snapshot has no release date for
           any of their skins:{' '}
           {state.undated.map((u) => u.championName).join(', ')}. They are left
