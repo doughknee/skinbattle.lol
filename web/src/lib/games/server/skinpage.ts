@@ -46,6 +46,20 @@ const RELATED_SKINS = 6
 // Same-line skins shown under "More in <line>".
 const LINE_PEERS = 6
 
+// "New this patch" window: League patches land ~biweekly, so three weeks
+// catches the current drop plus stragglers.
+const NEW_WINDOW_MS = 21 * 86_400_000
+
+// Decided once on the server so the cached HTML and the hydrating client
+// agree: a render-time Date.now() would flip across the window's edge between
+// the edge-cached markup and the browser. A future (pre-announced) date is
+// not "new" - it has not landed yet.
+export function isNewRelease(release: string | null | undefined, now = Date.now()): boolean {
+  if (!release) return false
+  const age = now - Date.parse(`${release}T00:00:00Z`)
+  return Number.isFinite(age) && age >= 0 && age < NEW_WINDOW_MS
+}
+
 interface RatedRow {
   skinId: string
   rating: number
@@ -228,11 +242,14 @@ export async function skinPageState(
     i >= 0 && i < standings.length
       ? peerCard(byId.get(standings[i].skinId)!, standings[i])
       : null
+  const above = at > 0 ? card(at - 1) : null
   const rivals = {
-    above: at > 0 ? card(at - 1) : null,
+    above,
     below: at >= 0 ? card(at + 1) : null,
-    // #1 to beat - only when neither this skin nor `above` is already it.
-    leader: at > 1 ? card(0) : null,
+    // #1 to beat - by rank, not position: a skin tied at #1 has no one to
+    // beat, and when `above` already holds a #1 a second #1 card would repeat
+    // the same standing.
+    leader: at >= 0 && standings[at].rank > 1 && above?.rank !== 1 ? card(0) : null,
   }
 
   // Wardrobe neighbours, wrapping - see RELATED_SKINS. A base look (num 0) is
@@ -265,6 +282,7 @@ export async function skinPageState(
     championName: skin.championName,
     splashUrl: skin.splashUrl,
     facts: factsFor(skinId),
+    isNew: isNewRelease(factsFor(skinId)?.release),
     community: community
       ? {
           rating,

@@ -150,10 +150,28 @@ function factsLine(state: SkinPageState): string {
   return `${parts.join(', ')}.`
 }
 
-// "New this patch" badge window: League patches land ~biweekly, so three
-// weeks catches the current drop plus stragglers.
-const isNew = (release: string | null | undefined) =>
-  !!release && Date.now() - Date.parse(`${release}T00:00:00Z`) < 21 * 86_400_000
+// The splash corner badge, medal colours matching /og/skin and the
+// leaderboards: gold, silver, bronze, then an obsidian pill.
+function medalBadge(rank: number): string {
+  if (rank === 1) return 'bg-(--ab-gold) text-(--ab-base)'
+  if (rank === 2) return 'bg-[#eef3fa] text-[#050a12]'
+  if (rank === 3) return 'bg-[#c98a55] text-[#050a12]'
+  return 'border border-(--ab-gold)/45 bg-[#050a12]/90 text-(--ab-gold)'
+}
+
+// The one-line gap to a neighbour. A tie is equal champion rank; distinct
+// ranks whose rounded ratings match are still apart, just by under 1 Elo.
+function gapLine(
+  peer: SkinPeerCard,
+  ownRank: number | null,
+  ownRating: number,
+  dir: 'behind' | 'ahead of',
+): string {
+  const who = `#${peer.rank} ${peer.name}`
+  if (peer.rank === ownRank) return `Tied with ${who}`
+  const gap = Math.abs(peer.rating - ownRating)
+  return `${gap === 0 ? '< 1' : n(gap)} Elo ${dir} ${who}`
+}
 
 // The hero pill. "Early leader" is only true of the wardrobe's #1, so any
 // other provisional skin says what it actually is: a live rating.
@@ -176,6 +194,7 @@ function eloDelta(delta: number): string {
 
 const textLink =
   '-mx-1 inline-flex min-h-11 min-w-11 max-w-full items-center px-1 transition-colors hover:text-white'
+const crumbLink = `${textLink} whitespace-nowrap`
 const goldLink = `${textLink} font-semibold text-(--ab-gold) underline underline-offset-4`
 const moreLink =
   'inline-flex min-h-11 items-center text-sm font-bold text-(--ab-gold) transition-colors hover:text-white'
@@ -229,19 +248,19 @@ function SkinPage() {
         <nav aria-label="Breadcrumb" className="mb-1 text-sm font-semibold">
           <ol className="flex flex-wrap items-center gap-x-2 text-(--ab-dim)">
             <li>
-              <Link to="/" className={textLink}>
+              <Link to="/" className={crumbLink}>
                 Home
               </Link>
             </li>
             <li aria-hidden className="text-icon/60">/</li>
             <li>
-              <Link to="/skins" className={textLink}>
+              <Link to="/skins" className={crumbLink}>
                 Skins
               </Link>
             </li>
             <li aria-hidden className="text-icon/60">/</li>
             <li>
-              <Link to="/champions/$id" params={{ id: state.championId.toLowerCase() }} className={textLink}>
+              <Link to="/champions/$id" params={{ id: state.championId.toLowerCase() }} className={crumbLink}>
                 {state.championName}
               </Link>
             </li>
@@ -254,7 +273,7 @@ function SkinPage() {
 
         <h1 className="ab-page-title flex flex-wrap items-center gap-x-3 gap-y-2 [overflow-wrap:anywhere]">
           {state.name}
-          {(isNew(f?.release) || f?.availability === 'Upcoming') && (
+          {(state.isNew || f?.availability === 'Upcoming') && (
             <span className="rounded-full bg-blue5/90 px-2 py-1 font-sans text-xs font-bold uppercase tracking-wider text-blue1 outline outline-blue3 -outline-offset-1">
               {f?.availability === 'Upcoming' ? 'Upcoming' : 'New this patch'}
             </span>
@@ -351,7 +370,7 @@ function Hero({ state, rankingState }: { state: SkinPageState; rankingState: Ran
           </span>
           {showRankBadge && (
             <span
-              className="absolute top-3 right-3 rounded-full bg-(--ab-gold) px-3 py-1 font-serif text-base font-extrabold text-(--ab-base) tabular-nums shadow-lg"
+              className={`absolute top-3 right-3 rounded-full px-3 py-1 font-serif text-base font-extrabold tabular-nums shadow-lg ${medalBadge(state.championRank!)}`}
               aria-label={`Number ${state.championRank} ${state.championName} skin`}
             >
               #{state.championRank}
@@ -418,9 +437,7 @@ function Hero({ state, rankingState }: { state: SkinPageState; rankingState: Ran
               params={{ slug: above.slug }}
               className={`${goldLink} mt-1 text-sm [overflow-wrap:anywhere]`}
             >
-              {above.rating === c.rating
-                ? `Tied with #${above.rank} ${above.name}`
-                : `${n(above.rating - c.rating)} Elo behind #${above.rank} ${above.name}`}
+              {gapLine(above, state.championRank, c.rating, 'behind')}
             </Link>
           )}
           {c && !above && below && state.championRank === 1 && (
@@ -429,9 +446,7 @@ function Hero({ state, rankingState }: { state: SkinPageState; rankingState: Ran
               params={{ slug: below.slug }}
               className={`${goldLink} mt-1 text-sm [overflow-wrap:anywhere]`}
             >
-              {below.rating === c.rating
-                ? `Tied with #${below.rank} ${below.name}`
-                : `${n(c.rating - below.rating)} Elo ahead of #${below.rank} ${below.name}`}
+              {gapLine(below, state.championRank, c.rating, 'ahead of')}
             </Link>
           )}
         </div>
@@ -443,12 +458,14 @@ function Hero({ state, rankingState }: { state: SkinPageState; rankingState: Ran
             to="/battle"
             search={battleSearch}
             onClick={() => ctaClick('battle')}
+            aria-label={`Challenge ${state.name}`}
             className={`${btnPrimary} w-full text-center [overflow-wrap:anywhere]`}
           >
             <FontAwesomeIcon icon={faShuffle} className="h-4" />
-            Challenge {state.name}
+            <span className="sm:hidden">Battle this skin</span>
+            <span className="hidden sm:inline">Challenge {state.name}</span>
           </Link>
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap [&>*:last-child:nth-child(odd)]:col-span-2 max-sm:[&>*]:min-w-0 max-sm:[&>*]:px-3! max-sm:[&>*]:text-xs!">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap [&>*:last-child:nth-child(odd)]:col-span-2 [&>*]:min-w-0 max-sm:[&>*]:px-3! max-sm:[&>*]:text-xs! sm:[&>*]:flex-auto sm:[&>*]:px-4!">
             <ShareSkin
               name={state.name}
               championName={state.championName}
@@ -475,10 +492,11 @@ function Hero({ state, rankingState }: { state: SkinPageState; rankingState: Ran
                 to="/battle/tier-drop"
                 search={{ set: `champion:${state.championId}` }}
                 onClick={() => ctaClick('tier-drop')}
+                aria-label={`Rank ${state.championName} in Tier Drop`}
                 className={`${btnSecondarySm} text-center`}
               >
                 <FontAwesomeIcon icon={faLayerGroup} className="h-4" />
-                Rank in Tier Drop
+                Tier Drop
               </Link>
             )}
           </div>
@@ -598,7 +616,7 @@ function Facts({ state }: { state: SkinPageState }) {
       <h2 id="facts-heading" className={`${sectionTitleClass} mb-3`}>
         The facts
       </h2>
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))]">
         {f?.cost != null && (
           <Fact label="Price">
             <Link

@@ -33,7 +33,7 @@ vi.mock('./facts', () => ({
   skinSets: (id: string) => (FACTS[id]?.sets ?? []).filter((s) => s !== 'Legacy'),
 }))
 
-const { skinPageState, skinPersonalTake } = await import('./skinpage')
+const { isNewRelease, skinPageState, skinPersonalTake } = await import('./skinpage')
 const token = 'b'.repeat(32)
 
 beforeEach(() => {
@@ -147,9 +147,60 @@ describe('skinPageState', () => {
     expect(s).not.toHaveProperty('guestToken')
   })
 
+  it('never shows a tied #1 as the #1 to beat, or two #1 cards', async () => {
+    db.exec("UPDATE skin_ratings SET rating = 1700.2 WHERE skin_id = '84002'")
+    const tied = (await skinPageState('84002'))!
+    expect(tied.championRank).toBe(1)
+    expect(tied.rivals.above).toMatchObject({ skinId: '84001', rank: 1 })
+    expect(tied.rivals.leader).toBeNull()
+    const first = (await skinPageState('84001'))!
+    expect(first.championRank).toBe(1)
+    expect(first.rivals.below).toMatchObject({ skinId: '84002', rank: 1 })
+    expect(first.rivals.leader).toBeNull()
+    // #3 behind a tied #1 pair: `above` is already a #1, so no leader card.
+    const third = (await skinPageState('84003'))!
+    expect(third.championRank).toBe(3)
+    expect(third.rivals.above).toMatchObject({ skinId: '84002', rank: 1 })
+    expect(third.rivals.leader).toBeNull()
+    // Further down, the leader card returns exactly once.
+    const fourth = (await skinPageState('84004'))!
+    expect(fourth.rivals.above).toMatchObject({ skinId: '84003', rank: 3 })
+    expect(fourth.rivals.leader).toMatchObject({ skinId: '84001', rank: 1 })
+  })
+
+  it('decides isNew on the server from the release age', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2024-01-10T12:00:00Z'))
+      expect((await skinPageState('84005'))!.isNew).toBe(true) // 9 days old
+      expect((await skinPageState('84004'))!.isNew).toBe(false) // a year old
+      expect((await skinPageState('99001'))!.isNew).toBe(false) // not released yet
+      expect((await skinPageState('11001'))!.isNew).toBe(false) // no facts
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('returns null for an unknown slug', async () => {
     expect(await skinPageState('no-such-skin')).toBeNull()
     expect(await skinPageState('nothing-424242')).toBeNull()
+  })
+})
+
+describe('isNewRelease', () => {
+  const day = 86_400_000
+  const now = Date.parse('2024-01-22T00:00:00Z')
+  it('is true from release day up to, not including, 21 days', () => {
+    expect(isNewRelease('2024-01-22', now)).toBe(true) // age 0
+    expect(isNewRelease('2024-01-02', now)).toBe(true) // 20 days
+    expect(isNewRelease('2024-01-01', now)).toBe(false) // exactly 21 days
+    expect(isNewRelease('2024-01-01', now - day)).toBe(true)
+  })
+  it('is false for future dates, missing and unparseable releases', () => {
+    expect(isNewRelease('2024-01-23', now)).toBe(false) // negative age
+    expect(isNewRelease(null, now)).toBe(false)
+    expect(isNewRelease(undefined, now)).toBe(false)
+    expect(isNewRelease('soon', now)).toBe(false)
   })
 })
 

@@ -591,6 +591,9 @@ export interface SkinPageState {
     sets: string[]
     release: string | null
   } | null
+  // Released within the last three weeks (not in the future). Computed on
+  // the server so cached HTML and hydration agree on the badge.
+  isNew: boolean
   community: {
     rating: number
     uncertainty: number
