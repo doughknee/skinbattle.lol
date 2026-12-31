@@ -6,6 +6,7 @@ import {
   faMagnifyingGlass,
   faTableCells,
   faTableCellsLarge,
+  faXmark,
 } from '@fortawesome/free-solid-svg-icons'
 import { fallbackToRaw, skinThumb } from '~/lib/img'
 import CatalogTabs, { catalogSort } from '~/components/CatalogTabs'
@@ -15,49 +16,52 @@ import EmptyState from '~/components/EmptyState'
 import ErrorState from '~/components/ErrorState'
 import PageHeader from '~/components/PageHeader'
 import { RouteSkeleton } from '~/components/Skeletons'
-import { championDisplayName } from '~/lib/skinName'
-import { fetchCatalog } from '~/lib/games/serverFns'
+import { championDisplayName, displaySkinName } from '~/lib/skinName'
+import { fetchChampionsCatalog } from '~/lib/games/serverFns'
 import { createSearcher } from '~/lib/search'
+import { n } from '~/lib/games/droughtHelpers'
+import {
+  CHAMPION_FILTER_OPTIONS,
+  CHAMPION_SORT_OPTIONS,
+  championDroughtBadge,
+  championMatchesFilter,
+  filterAndSortChampions,
+  hasActiveChampionFilters,
+  normalizeChampionsSearch,
+  type ChampionFilter,
+  type ChampionsCatalogSearch,
+  type ChampionsSort,
+} from '~/lib/games/catalogHelpers'
 import type { CatalogChampionEntry } from '~/lib/games/types'
 
-const sortOptions = [
-  { value: 'az', label: 'A → Z' },
-  { value: 'za', label: 'Z → A' },
-  { value: 'most_skins', label: 'Most Skins' },
-  { value: 'fewest_skins', label: 'Fewest Skins' },
-]
-
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
-
-// Reveal-on-hover, with a touch fallback (no :hover → show always).
-const revealFade =
-  'opacity-0 motion-safe:transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100'
 
 type Density = 'comfortable' | 'compact'
 const DENSITY_KEY = 'sb:championDensity'
 
+const DESCRIPTION =
+  'Every League of Legends champion and their skins, ranked by SkinBattle community battles. Pick a champion to see its best skins.'
+
+// Same normalisation the URL gets, so a trailing space while typing does not
+// bounce the field back.
+const normalQuery = (value: string) => normalizeChampionsSearch({ q: value }).q ?? ''
+
 export const Route = createFileRoute('/champions/')({
-  // The roster and each champion's skin count come from the games catalog
-  // (server/catalog.ts championRoster), the same rows the champion page
-  // counts - so a card can never say 21 where the page says 20. The Go API's
-  // copy counted the base look and drifted by a skin or two.
-  loader: async () => {
-    const { champions } = await fetchCatalog()
-    return { champions }
-  },
+  // One lean payload: roster, per-champion skin counts (the same rows the
+  // champion page counts), top skin and drought. No full skin list.
+  validateSearch: (s: Record<string, unknown>) => normalizeChampionsSearch(s),
+  loader: () => fetchChampionsCatalog(),
   head: () => ({
     meta: [
       { title: 'Champions | SkinBattle' },
       {
         name: 'description',
-        content:
-          'Every League of Legends champion and their skins, ranked by SkinBattle community battles. Pick a champion to see its best skins.',
+        content: DESCRIPTION,
       },
       ...ogMeta({
         title: 'Champions | SkinBattle',
-        description:
-          'Every League of Legends champion and their skins, ranked by SkinBattle community battles. Pick a champion to see its best skins.',
-        card: 'games',
+        description: DESCRIPTION,
+        imagePath: '/og/champions',
         path: '/champions',
       }),
     ],
@@ -72,14 +76,59 @@ export const Route = createFileRoute('/champions/')({
   component: ChampionsPage,
 })
 
-const firstLetter = (champion: CatalogChampionEntry) =>
-  championDisplayName(champion.championId).charAt(0).toUpperCase()
 
 // ─── roster card ─────────────────────────────────────────────────────────────
 
-function ChampionCard({ champion }: { champion: CatalogChampionEntry }) {
+const pill =
+  'rounded-full border px-2 py-0.5 text-[11px] font-bold uppercase leading-4 tracking-wider tabular-nums'
+
+function proofLine(champion: CatalogChampionEntry, sort: ChampionsSort) {
+  if (sort === 'drought' && champion.droughtDays !== null) {
+    return <>{n(champion.droughtDays)}d since last skin</>
+  }
+  if (champion.topSkin) {
+    return (
+      <>
+        <span className="text-(--ab-gold)">#1</span>{' '}
+        {displaySkinName(champion.topSkin.name, champion.championId)} ·{' '}
+        {n(champion.topSkin.rating)} Elo
+      </>
+    )
+  }
+  return (
+    <>
+      {champion.skinCount} {champion.skinCount === 1 ? 'skin' : 'skins'} · unrated
+    </>
+  )
+}
+
+function compactProof(champion: CatalogChampionEntry, sort: ChampionsSort) {
+  if (sort === 'drought' && champion.droughtDays !== null) {
+    return <>{n(champion.droughtDays)}d</>
+  }
+  if (champion.topSkin) {
+    return (
+      <>
+        <span className="text-(--ab-gold)">#1</span> {n(champion.topSkin.rating)} Elo
+      </>
+    )
+  }
+  return null
+}
+
+function ChampionCard({
+  champion,
+  sort,
+  compact,
+}: {
+  champion: CatalogChampionEntry
+  sort: ChampionsSort
+  compact: boolean
+}) {
   const name = championDisplayName(champion.championId)
   const skinCount = champion.skinCount
+  const badge = championDroughtBadge(champion.droughtDays, { always: sort === 'drought' })
+  const proof = compact ? compactProof(champion, sort) : proofLine(champion, sort)
 
   return (
     <li
@@ -89,7 +138,7 @@ function ChampionCard({ champion }: { champion: CatalogChampionEntry }) {
       <Link
         to="/champions/$id"
         params={{ id: champion.championId.toLowerCase() }}
-        aria-label={`${name} wardrobe`}
+        aria-label={`${name}, ${skinCount} ${skinCount === 1 ? 'skin' : 'skins'}`}
         className="absolute inset-0 z-0 block"
       >
         <img
@@ -107,19 +156,45 @@ function ChampionCard({ champion }: { champion: CatalogChampionEntry }) {
       </Link>
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 z-[1] bg-linear-to-t from-[#060b14]/92 via-[#060b14]/20 to-transparent"
+        className="pointer-events-none absolute inset-0 z-[1] bg-linear-to-t from-[#060b14]/95 via-[#060b14]/35 to-transparent"
       />
       <span aria-hidden className="card-sheen" />
-      {/* Skin count earns its keep on hover; the resting card is just art + name. */}
-      <span
-        className={`pointer-events-none absolute right-1 top-1 z-20 rounded-full bg-[#050a12]/90 sm:right-2 sm:top-2 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-(--ab-gold) outline outline-white/12 -outline-offset-1 ${revealFade}`}
-      >
-        {skinCount} {skinCount === 1 ? 'skin' : 'skins'}
-      </span>
+
+      {/* Top row: drought badge left, skin count right. Always visible. */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-1 p-1 sm:p-2">
+        {badge ? (
+          <span
+            title={`${n(champion.droughtDays ?? 0)} days since last skin`}
+            className={`${pill} ${
+              badge.club
+                ? 'border-(--ab-gold)/55 bg-[#050a12]/90 text-(--ab-gold)'
+                : 'border-(--ab-live)/45 bg-[#050a12]/90 text-[#8efaf0]'
+            } ${compact ? 'max-sm:hidden' : ''}`}
+          >
+            <span className="sr-only">Drought </span>
+            {badge.label}
+          </span>
+        ) : (
+          <span />
+        )}
+        <span aria-hidden className={`${pill} border-white/12 bg-[#050a12]/90 text-[#d7deea]`}>
+          {compact ? skinCount : `${skinCount} ${skinCount === 1 ? 'skin' : 'skins'}`}
+        </span>
+      </div>
+
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-1.5 sm:p-2">
         <h2 className="text-shadow-hero truncate font-sans text-sm font-bold tracking-tight text-white sm:text-[15px]">
           {name}
         </h2>
+        {proof && (
+          <p
+            className={`text-shadow-hero truncate font-sans font-semibold leading-4 text-[#c8d1e0] tabular-nums ${
+              compact ? 'hidden text-[11px] sm:block' : 'text-xs'
+            }`}
+          >
+            {proof}
+          </p>
+        )}
       </div>
     </li>
   )
@@ -127,13 +202,53 @@ function ChampionCard({ champion }: { champion: CatalogChampionEntry }) {
 
 // ─── page ────────────────────────────────────────────────────────────────────
 
-function ChampionsPage() {
-  const { champions } = Route.useLoaderData()
+const firstLetter = (champion: CatalogChampionEntry) =>
+  championDisplayName(champion.championId).charAt(0).toUpperCase()
 
-  const [query, setQuery] = useState('')
-  const [sortBy, setSortBy] = useState('az')
+const chip = (active: boolean) =>
+  `inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full border px-4 text-xs font-bold whitespace-nowrap transition-colors sm:text-sm ${
+    active
+      ? 'border-(--ab-gold)/45 bg-(--ab-gold)/14 text-(--ab-gold)'
+      : 'border-white/12 bg-[#0a1220] text-[#c8d1e0] hover:border-white/25 hover:text-white'
+  }`
+
+function ChampionsPage() {
+  const { champions, totalSkins } = Route.useLoaderData()
+  const search = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const sort: ChampionsSort = search.sort ?? 'az'
+  const filter: ChampionFilter = search.filter ?? 'all'
+
   const [density, setDensity] = useState<Density>('comfortable')
   const [hoveredLetter, setHoveredLetter] = useState<number | null>(null)
+
+  // The field is local so typing never waits on the router; the URL follows
+  // every keystroke with replace, so Back from a champion restores it.
+  const [draft, setDraft] = useState(search.q ?? '')
+  useEffect(() => {
+    const q = search.q ?? ''
+    setDraft((current) => (normalQuery(current) === q ? current : q))
+  }, [search.q])
+
+  const update = (patch: Partial<ChampionsCatalogSearch>) =>
+    navigate({
+      search: (prev) => normalizeChampionsSearch({ ...prev, ...patch }),
+      replace: true,
+      resetScroll: false,
+    })
+
+  const changeQuery = (value: string) => {
+    setDraft(value)
+    update({ q: value })
+  }
+  const clearFilters = () => {
+    setDraft('')
+    navigate({
+      search: (prev) => normalizeChampionsSearch({ sort: prev.sort }),
+      replace: true,
+      resetScroll: false,
+    })
+  }
 
   // Density preference persists across visits. Read in an effect so SSR and
   // the first client render agree.
@@ -144,11 +259,6 @@ function ChampionsPage() {
     setDensity(d)
     localStorage.setItem(DENSITY_KEY, d)
   }
-
-  const totalSkins = useMemo(
-    () => champions.reduce((n, c) => n + c.skinCount, 0),
-    [champions],
-  )
 
   // Index the display name (a derived value) and the id.
   const searcher = useMemo(
@@ -164,29 +274,41 @@ function ChampionsPage() {
     [champions],
   )
 
-  const visible = useMemo(() => {
-    const filtered = searcher.search(query).map((r) => r.c)
-    const byId = (a: CatalogChampionEntry, b: CatalogChampionEntry) =>
-      a.championId.localeCompare(b.championId)
-    switch (sortBy) {
-      case 'za':
-        filtered.sort((a, b) => byId(b, a))
-        break
-      case 'most_skins':
-        filtered.sort((a, b) => b.skinCount - a.skinCount || byId(a, b))
-        break
-      case 'fewest_skins':
-        filtered.sort((a, b) => a.skinCount - b.skinCount || byId(a, b))
-        break
-      default:
-        filtered.sort(byId)
+  const query = normalQuery(draft)
+  const matchedIds = useMemo(
+    () =>
+      query
+        ? new Set(searcher.search(query).map((r) => r.c.championId))
+        : undefined,
+    [searcher, query],
+  )
+  const textMatched = useMemo(
+    () => (matchedIds ? champions.filter((c) => matchedIds.has(c.championId)) : champions),
+    [champions, matchedIds],
+  )
+
+  const visible = useMemo(
+    () => filterAndSortChampions(champions, { sort, filter }, matchedIds),
+    [champions, sort, filter, matchedIds],
+  )
+
+  const chipCounts = useMemo(() => {
+    const counts = new Map<ChampionFilter, number>()
+    for (const option of CHAMPION_FILTER_OPTIONS) {
+      counts.set(
+        option.value,
+        textMatched.filter((c) => championMatchesFilter(c, option.value)).length,
+      )
     }
-    return filtered
-  }, [searcher, query, sortBy])
+    return counts
+  }, [textMatched])
+
+  const filtersActive = hasActiveChampionFilters({ q: query, filter })
+  const droughtLens = sort === 'drought' || filter === 'club-1000' || filter === 'two-years'
 
   // First champion per letter in the current order - the jump-rail targets.
   // Only meaningful while the roster is alphabetical.
-  const alphabetical = sortBy === 'az' || sortBy === 'za'
+  const alphabetical = sort === 'az' || sort === 'za'
   const letterTarget = useMemo(() => {
     const map = new Map<string, string>()
     if (!alphabetical) return map
@@ -198,17 +320,16 @@ function ChampionsPage() {
   }, [visible, alphabetical])
 
   const jumpTo = (id: string) => {
-    document
-      .getElementById(`champ-${id}`)
-      ?.scrollIntoView({
-        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-          ? 'instant'
-          : 'smooth',
-        block: 'start',
-      })
+    document.getElementById(`champ-${id}`)?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'instant'
+        : 'smooth',
+      block: 'start',
+    })
   }
 
   const compact = density === 'compact'
+  const filterLabel = CHAMPION_FILTER_OPTIONS.find((o) => o.value === filter)?.label
 
   return (
     <div className={`${pageContainerWide} isolate`}>
@@ -219,13 +340,17 @@ function ChampionsPage() {
       <PageHeader
         eyebrow="The Catalog"
         title="Champions"
-        subtitle={`Browse all ${champions.length} League of Legends champions and see how their skins rank in SkinBattle community battles: ${totalSkins.toLocaleString()} skins, not counting base looks.`}
+        subtitle={`Browse all ${champions.length} League of Legends champions and see how their skins rank in SkinBattle community battles: ${n(totalSkins)} skins, not counting base looks.`}
       />
 
-      <CatalogTabs current="/champions" />
+      <CatalogTabs
+        current="/champions"
+        skinCount={totalSkins}
+        championCount={champions.length}
+      />
 
-      {/* Toolbar: search / sort / density */}
-      <div className="mb-6 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 sm:grid-cols-[minmax(0,20rem)_11rem_auto_1fr] sm:gap-3">
+      {/* Toolbar: search / sort / density / count */}
+      <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 sm:grid-cols-[minmax(0,20rem)_12rem_auto_1fr] sm:gap-3">
         {/* Full row on phones so the field never wraps mid-toolbar */}
         <div className="ab-catalog-toolbar relative col-span-full min-w-0 sm:col-span-1">
           <FontAwesomeIcon
@@ -234,8 +359,8 @@ function ChampionsPage() {
           />
           <input
             type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            value={draft}
+            onChange={(e) => changeQuery(e.target.value)}
             placeholder="Filter champions…"
             aria-label="Filter champions"
             className="block min-h-11 w-full rounded-full border border-white/12 bg-[#0a1220]! pr-4 pl-9 text-base placeholder-grey1 sm:text-sm"
@@ -243,12 +368,10 @@ function ChampionsPage() {
         </div>
         <div className={`ab-catalog-toolbar ${catalogSort}`}>
           <Dropdown
-            options={sortOptions}
-            onSelect={setSortBy}
-            label={
-              sortOptions.find((o) => o.value === sortBy)?.label ?? 'Sort By'
-            }
-            selectedValue={sortBy}
+            options={CHAMPION_SORT_OPTIONS}
+            onSelect={(value) => update({ sort: value as ChampionsSort })}
+            label={CHAMPION_SORT_OPTIONS.find((o) => o.value === sort)?.label ?? 'Sort By'}
+            selectedValue={sort}
           />
         </div>
         <div className={densityTrack} role="group" aria-label="Grid density">
@@ -271,9 +394,55 @@ function ChampionsPage() {
             <FontAwesomeIcon icon={faTableCells} className="h-4" />
           </button>
         </div>
-        <p className="justify-self-end whitespace-nowrap text-xs text-grey1 tabular-nums sm:text-sm">
+        <p
+          aria-live="polite"
+          className="justify-self-end whitespace-nowrap text-xs text-grey1 tabular-nums sm:text-sm"
+        >
           {visible.length} of {champions.length}
         </p>
+      </div>
+
+      {/* Quick filters with live counts */}
+      <div className="mb-6 flex flex-wrap items-center gap-2">
+        <div
+          role="group"
+          aria-label="Quick filters"
+          className="-mx-1 flex max-w-full gap-2 overflow-x-auto px-1 [scrollbar-width:none]"
+        >
+          {CHAMPION_FILTER_OPTIONS.map((option) => {
+            const active = option.value === filter
+            return (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => update({ filter: option.value })}
+                className={chip(active)}
+              >
+                {option.label}
+                <span
+                  className={`tabular-nums text-[11px] font-semibold ${active ? 'text-(--ab-gold)/80' : 'text-grey1'}`}
+                >
+                  {chipCounts.get(option.value) ?? 0}
+                </span>
+              </button>
+            )
+          })}
+          {filtersActive && (
+            <button type="button" onClick={clearFilters} className={chip(false)}>
+              <FontAwesomeIcon icon={faXmark} className="h-3 text-(--ab-gold)" />
+              Clear filters
+            </button>
+          )}
+        </div>
+        {droughtLens && (
+          <Link
+            to="/rankings/drought"
+            className="inline-flex min-h-11 items-center text-xs font-bold text-(--ab-gold) hover:text-white sm:ml-auto sm:text-sm"
+          >
+            Open full Drought Index →
+          </Link>
+        )}
       </div>
 
       {/* Roster: the A–Z index is bound to the left of the grid. It starts at
@@ -289,18 +458,7 @@ function ChampionsPage() {
             {ALPHABET.map((letter, i) => {
               const target = letterTarget.get(letter)
               const d = hoveredLetter == null ? 99 : Math.abs(i - hoveredLetter)
-              const scale =
-                d === 0
-                  ? 2.3
-                  : d === 1
-                    ? 1.75
-                    : d === 2
-                      ? 1.4
-                      : d === 3
-                        ? 1.18
-                        : d === 4
-                          ? 1.06
-                          : 1
+              const scale = [2.3, 1.75, 1.4, 1.18, 1.06][d] ?? 1
               return (
                 <button
                   key={letter}
@@ -327,9 +485,13 @@ function ChampionsPage() {
           {visible.length === 0 ? (
             <EmptyState
               icon={faMagnifyingGlass}
-              title={`No champions match “${query}”`}
-              message="Try a different name, or clear the search to see the full roster."
-              action={{ label: 'Clear search', onClick: () => setQuery('') }}
+              title={
+                query
+                  ? `No champions match “${query}”${filter !== 'all' ? ` with ${filterLabel}` : ''}`
+                  : `No champions match ${filterLabel}`
+              }
+              message="Try a different name or filter, or reset to see the full roster."
+              action={{ label: 'Reset filters', onClick: clearFilters }}
               compact
             />
           ) : (
@@ -346,6 +508,8 @@ function ChampionsPage() {
                 <ChampionCard
                   key={champion.championId}
                   champion={champion}
+                  sort={sort}
+                  compact={compact}
                 />
               ))}
             </ul>
