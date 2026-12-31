@@ -1094,8 +1094,16 @@ html {
 
 .ab-side0 .ab-fighter-label { left: 3%; }
 .ab-side1 .ab-fighter-label { left: 13%; }
+/* Reserve exactly two title lines, so a pool swap from a one-line name to a
+   two-line one never moves the champion tag or the pick prompt (zero CLS). */
 .ab-fighter strong {
-  max-width: 100%;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  width: 100%;
+  height: 2.2em;
   font: 800 var(--text-5xl)/1.1 var(--font-serif);
   text-wrap: balance;
   overflow-wrap: anywhere;

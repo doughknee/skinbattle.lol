@@ -108,6 +108,7 @@ function HomePage() {
     [showdowns],
   )
   const upsets = showdowns.filter((s) => s.isUpset)
+  const poolLoading = selectedPool !== confirmedPool
 
   function restorePool() {
     const previous = showdowns.find((s) => s.championSlug === confirmedPool)
@@ -132,7 +133,7 @@ function HomePage() {
   return (
     <div className="overflow-clip bg-(--ab-base) font-sans font-semibold tabular-nums">
       <div className="mx-auto w-[calc(100%-2*clamp(16px,4vw,68px))] max-w-[1480px] pt-[calc(var(--ab-nav-height)+clamp(12px,2svh,22px))] pb-16">
-        <div className="grid grid-cols-1 gap-4 min-[761px]:grid-cols-[64fr_36fr] min-[761px]:gap-[clamp(18px,2vw,32px)]">
+        <div className="grid grid-cols-1 gap-4 min-[761px]:gap-[clamp(18px,2vw,32px)] lg:grid-cols-[64fr_36fr]">
           <section
             ref={arena}
             className="relative isolate min-w-0 scroll-mt-[calc(var(--ab-nav-height)+18px)]"
@@ -186,14 +187,22 @@ function HomePage() {
             </div>
           </section>
           {qb && (
-            <div className="col-span-full -mt-1 min-w-0 min-[761px]:order-last">
-              {selectedPool === confirmedPool ? (
-                <TasteStrip key={selectedPool ?? 'all'} picks={picks} selectedPool={selectedPool} />
-              ) : (
-                <p role="status" className="grid min-h-11 place-items-center text-sm text-(--ab-dim)">
-                  Loading picks…
-                </p>
-              )}
+            // Keep the confirmed pool's strip in place while a new pool loads,
+            // so swapping pools fades instead of resizing the rows below it.
+            <div className="relative col-span-full -mt-1 min-h-11 min-w-0 lg:order-last">
+              <div
+                inert={poolLoading}
+                aria-hidden={poolLoading || undefined}
+                className={`motion-safe:transition-opacity motion-safe:duration-150 ${poolLoading ? 'opacity-0' : ''}`}
+              >
+                <TasteStrip key={confirmedPool ?? 'all'} picks={picks} selectedPool={confirmedPool} />
+              </div>
+              <p
+                role="status"
+                className={`pointer-events-none absolute inset-x-0 top-0 grid h-11 place-items-center text-sm text-(--ab-dim) motion-safe:transition-opacity motion-safe:duration-150 ${poolLoading ? '' : 'opacity-0'}`}
+              >
+                {poolLoading ? 'Loading picks…' : ''}
+              </p>
             </div>
           )}
           <DailyArcade art={home?.arcadeArt} hub={hub} />
@@ -338,7 +347,7 @@ function ShowdownDock({
 }
 
 const arcadePill =
-  'absolute top-2 right-2 inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-[10px] leading-4 min-[761px]:static min-[761px]:text-xs min-[981px]:px-3 min-[981px]:py-1.5'
+  'absolute top-2 right-2 inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-[10px] leading-4 min-[761px]:top-3 min-[761px]:right-3 min-[761px]:px-3 min-[761px]:py-1.5 min-[761px]:text-xs lg:static'
 
 const arcadeCards = [
   {
@@ -413,8 +422,8 @@ function DailyArcade({
   return (
     <section className="min-w-0">
       <div className={`${sectionHead} flex-wrap justify-between gap-1`}>
-        <h2 className={`${heading} min-[761px]:max-[860px]:text-base min-[860px]:max-[981px]:text-lg min-[761px]:max-[981px]:tracking-[-0.04em]`}>Daily Arcade</h2>
-        <div className="flex flex-col items-end gap-0.5 text-xs leading-3.5 text-(--ab-dim) min-[480px]:max-[761px]:flex-row min-[480px]:max-[761px]:items-center min-[480px]:max-[761px]:gap-3">
+        <h2 className={heading}>Daily Arcade</h2>
+        <div className="flex flex-col items-end gap-0.5 text-xs leading-3.5 text-(--ab-dim) min-[480px]:max-lg:flex-row min-[480px]:max-lg:items-center min-[480px]:max-lg:gap-3">
           {sweep && (
             <span
               className="inline-flex items-center gap-2 font-bold text-(--ab-gold) tabular-nums"
@@ -427,7 +436,7 @@ function DailyArcade({
           <span className="whitespace-nowrap">Resets in <DailyResetTime /></span>
         </div>
       </div>
-      <div className="grid grid-cols-2 grid-rows-[repeat(2,126px)] gap-2.5 min-[761px]:h-[var(--ab-frame-height)] min-[761px]:grid-cols-1 min-[761px]:grid-rows-4">
+      <div className="grid grid-cols-2 grid-rows-[repeat(2,126px)] gap-2.5 min-[761px]:grid-rows-[repeat(2,144px)] min-[761px]:gap-3 lg:h-[var(--ab-frame-height)] lg:grid-cols-1 lg:grid-rows-4 lg:gap-2.5">
         {arcade.map((game) => {
           const item = sweep?.items.find((g) => g.id === game.id)
           const url = art?.[game.key]
@@ -435,7 +444,7 @@ function DailyArcade({
             <Link
               key={game.key}
               to={game.to}
-              className="ab-art-card group relative isolate flex min-h-[126px] min-w-0 items-end justify-between gap-2 overflow-hidden rounded-md border border-white/12 bg-[#0b1322] p-2.5 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-[border-color,box-shadow] duration-200 after:hidden hover:border-[#d6b66f]/60 hover:shadow-[0_10px_28px_rgba(0,0,0,0.55)] focus-visible:outline-offset-[-3px]! min-[761px]:min-h-11 min-[761px]:items-center min-[761px]:px-4"
+              className="ab-art-card group relative isolate flex min-h-[126px] min-w-0 items-end justify-between gap-2 overflow-hidden rounded-md border border-white/12 bg-[#0b1322] p-2.5 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-[border-color,box-shadow] duration-200 after:hidden hover:border-[#d6b66f]/60 hover:shadow-[0_10px_28px_rgba(0,0,0,0.55)] focus-visible:outline-offset-[-3px]! min-[761px]:p-3.5 lg:min-h-11 lg:items-center lg:px-4 lg:py-2.5"
             >
               {url && (
                 <img
@@ -449,7 +458,7 @@ function DailyArcade({
               )}
               <span
                 aria-hidden
-                className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(0deg,rgba(6,10,18,0.94)_0%,rgba(6,10,18,0.68)_52%,rgba(6,10,18,0.18)_100%)] min-[761px]:bg-[linear-gradient(90deg,rgba(6,10,18,0.94)_0%,rgba(6,10,18,0.78)_44%,rgba(6,10,18,0.22)_100%)]"
+                className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(0deg,rgba(6,10,18,0.94)_0%,rgba(6,10,18,0.68)_52%,rgba(6,10,18,0.18)_100%)] lg:bg-[linear-gradient(90deg,rgba(6,10,18,0.94)_0%,rgba(6,10,18,0.78)_44%,rgba(6,10,18,0.22)_100%)]"
               />
               <span className="flex min-w-0 flex-col items-start gap-0.5 text-shadow-hero min-[981px]:gap-1">
                 <span className="flex items-center gap-1.5 whitespace-nowrap text-[10px] leading-3.5 font-extrabold uppercase tracking-[0.12em] min-[981px]:gap-2 min-[981px]:tracking-[0.14em] text-(--ab-gold)">
@@ -459,7 +468,7 @@ function DailyArcade({
                 <b className="font-sans text-base leading-tight font-extrabold tracking-tight text-white lg:text-lg">
                   {game.name}
                 </b>
-                <span className="text-xs leading-3.5 text-[#e2e7f0] min-[981px]:leading-4 lg:text-sm">
+                <span className="text-xs leading-3.5 text-balance text-[#e2e7f0] min-[761px]:text-sm min-[761px]:leading-4">
                   {game.blurb}
                 </span>
               </span>
@@ -664,7 +673,6 @@ function CommunityPicks({ initial }: { initial: RecentCommunityPick[] }) {
                     width={22}
                     height={22}
                     src={skinThumb(pick.winnerSplashUrl, 64, 75)}
-                    loading="lazy"
                     decoding="async"
                     data-raw={pick.winnerSplashUrl}
                     onError={fallbackToRaw}

@@ -22,8 +22,10 @@ function HoneyfruitIcon({ className = '' }: { className?: string }) {
 // The footer is the full sitemap, curated into intent columns (siteMap.ts).
 // Everything the lean three-door navbar leaves out lives here.
 
+// Every footer link keeps a real tap target: 44px on phones, 40px on
+// tablets, and 28px on desktop (WCAG 2.5.8 asks for 24px minimum).
 const footerAction =
-  'inline-flex min-h-11 min-w-11 items-center text-(--ab-dim) transition-colors duration-150 hover:text-white md:min-h-0 md:min-w-0 md:py-0.5'
+  'inline-flex min-h-11 min-w-11 items-center text-(--ab-dim) transition-colors duration-150 hover:text-white md:min-h-10 md:min-w-0 lg:min-h-7'
 
 function Column({
   title,
@@ -39,7 +41,7 @@ function Column({
       <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-(--ab-gold)">
         {title}
       </p>
-      <ul className="space-y-0 text-sm md:space-y-1">
+      <ul className="space-y-0 text-sm lg:space-y-0.5">
         {pages.map((p) => (
           // Tab links share a pathname (/profile), so the key needs the label.
           <li key={`${p.to}-${p.label}`}>
