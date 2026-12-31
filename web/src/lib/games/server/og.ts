@@ -21,7 +21,7 @@ import { communityBattleCount } from './quickbattle'
 import { splashdleOgInfo } from './splashdle'
 import { PALETTE, OG_RED } from '~/lib/brand'
 import type { AnswerConfidence, AnswerVoters } from '../answer'
-import type { RankingsState } from '../types'
+import type { DroughtState, RankingsState } from '../types'
 
 export const OG_CARDS = [
   'games',
@@ -35,6 +35,7 @@ export const OG_CARDS = [
   'leaderboards',
 ] as const
 export type OgCard = (typeof OG_CARDS)[number]
+type StandardCard = Exclude<OgCard, 'drought'>
 
 const W = 1200
 const H = 630
@@ -374,7 +375,7 @@ function topSkin(): { name: string; splashUrl: string } | null {
 // ─── the generic cards ──────────────────────────────────────────────────────
 //
 // Every surface without a verdict of its own - the home page, the battle
-// modes, the dailies, the Mirror, the leaderboards, the Drought Index - shares
+// modes, the dailies, the Mirror, the leaderboards - shares
 // one layout built to the same rule as the verdict cards: at most five lines,
 // the two that matter large, nothing under 30px, the ask in the footer, and
 // the black-and-blur backdrop with the crisp art on the right wherever a skin
@@ -474,7 +475,7 @@ function standardCard(opts: {
 
 const PLAY_CTA = "Play today's · free · no account needed"
 
-async function buildCard(card: OgCard): Promise<Node> {
+async function buildCard(card: StandardCard): Promise<Node> {
   const db = getDb()
   await ensureCatalog(db)
   const battles = communityBattleCount(db)
@@ -629,27 +630,6 @@ async function buildCard(card: OgCard): Promise<Node> {
         cta: 'Sign in to get on the board',
       })
     }
-    case 'drought': {
-      const { droughtIndex } = await import('./insights')
-      const drought = await droughtIndex()
-      const leader = drought.rows[0]
-      return standardCard({
-        bg: leader ? await shareBackground(leader.lastSkinSplashUrl) : null,
-        context: 'The Drought Index',
-        title: leader ? `${n(leader.days)} days without a skin` : 'Days since the last skin',
-        lines: [
-          pitch(
-            leader
-              ? `${leader.championName}'s last skin was ${leader.lastSkinName}. Every champion, ranked by the wait.`
-              : 'Every champion, ranked by the wait.',
-          ),
-          ...(drought.stats.overTwoYears > 0
-            ? [stat(`${n(drought.stats.overTwoYears)} champions have waited two years or more`)]
-            : []),
-        ],
-        cta: "See every champion's wait · free",
-      })
-    }
   }
 }
 
@@ -657,7 +637,7 @@ async function buildCard(card: OgCard): Promise<Node> {
 
 // Cards are cached per UTC day (stat lines and the Splashdle crop change
 // daily; scrapers re-fetch rarely anyway).
-async function renderCard(card: OgCard): Promise<Buffer> {
+async function renderCard(card: StandardCard): Promise<Buffer> {
   const dir = join(DATA_DIR, 'cache')
   mkdirSync(dir, { recursive: true })
   const path = join(dir, `og-${card}-v4-${puzzleDay()}.png`)
@@ -891,7 +871,7 @@ export async function skinOgResponse(skinId: string): Promise<Response> {
       community?.rating ?? 0, community?.uncertainty ?? 0, ratedTotal, puzzleDay(),
     ].join('-')
     const filename = `${prefix}${key}.png`
-    return await cachedRankingCard(prefix, filename, async () => {
+    return await cachedRankingCard(filename, rankingCacheFamily(prefix), async () => {
       const [bg, heading] = await Promise.all([
         fetchAsDataUri(skin.splashUrl), skinHeading(skin.name, meta),
       ])
@@ -968,10 +948,10 @@ function rankingBrand(): Node {
   )
 }
 
-type RankingCardMeta = SkinOgMeta | ReturnType<typeof buildRankingOgMeta>
+type RankingCardMeta = SkinOgMeta | ReturnType<typeof buildRankingOgMeta> | ReturnType<typeof buildDroughtOgMeta>
 
 function rankingStatus({ mode, label, proof }: RankingCardMeta, fontSize = 22): Node {
-  const live = mode === 'provisional'
+  const live = mode === 'provisional' || mode === 'live'
   return el(
     'div',
     { alignItems: 'center', gap: 12, fontSize },
@@ -995,7 +975,7 @@ function rankingStatus({ mode, label, proof }: RankingCardMeta, fontSize = 22): 
   )
 }
 
-function rankingRow(name: string, rank: number, fontSize: number): Node {
+function rankingRow(name: string, rank: number, fontSize: number, trailing?: Node): Node {
   const first = rank === 1
   return el(
     'div',
@@ -1034,6 +1014,7 @@ function rankingRow(name: string, rank: number, fontSize: number): Node {
       textOverflow: 'ellipsis',
       flexShrink: 1,
     }),
+    ...(trailing ? [trailing] : []),
   )
 }
 
@@ -1137,9 +1118,15 @@ function rankingCard(
   )
 }
 
+// A longer skin-line slug can share this prefix. The mode must follow immediately.
+function rankingCacheFamily(prefix: string) {
+  return (name: string) =>
+    name.startsWith(prefix) && /^(single|provisional|settled|empty)-/.test(name.slice(prefix.length))
+}
+
 async function cachedRankingCard(
-  prefix: string,
   filename: string,
+  sameCard: (name: string) => boolean,
   build: () => Promise<{ node: Node; cacheable: boolean }>,
 ): Promise<Response> {
   const dir = join(DATA_DIR, 'cache')
@@ -1157,9 +1144,7 @@ async function cachedRankingCard(
     if (!cacheable) return rankingPng(png, 60)
     writeFileSync(path, png)
     for (const name of readdirSync(dir)) {
-      if (!name.startsWith(prefix) || !name.endsWith('.png') || name === filename) continue
-      // A longer skin-line slug can share this prefix. The mode must follow immediately.
-      if (!/^(single|provisional|settled|empty)-/.test(name.slice(prefix.length))) continue
+      if (name === filename || !name.endsWith('.png') || !sameCard(name)) continue
       try {
         unlinkSync(join(dir, name))
       } catch {
@@ -1197,7 +1182,7 @@ export async function rankingsOgResponse(slice: string): Promise<Response> {
     const prefix = `og-rankings-v7-${slice}-`
     // Keep the v7 prefix for pruning, but refresh cards cached before the layout change.
     const filename = `${prefix}${meta.mode}-${podiumKey}-${battles}-${voters}-${state.totalCount}-r2-${puzzleDay()}.png`
-    return await cachedRankingCard(prefix, filename, async () => {
+    return await cachedRankingCard(filename, rankingCacheFamily(prefix), async () => {
       const title = state.title.replace(/\bskins\b/g, 'Skins')
       const heading = meta.mode === 'single' ? title.replace(/\bSkins$/, 'Skin') : title
       const [bg, [titleSize, ...sizes]] = await Promise.all([
@@ -1232,6 +1217,79 @@ export async function rankingsOgResponse(slice: string): Promise<Response> {
     console.error(`og rankings card render failed (${slice}):`, err)
     return new Response('Card unavailable', { status: 500 })
   }
+}
+
+export function buildDroughtOgMeta({ date, rows, stats }: DroughtState) {
+  const top = rows.slice(0, 3)
+  const leader = top[0]
+  const over1000 = rows.filter((row) => row.days >= 1000).length
+  const { overTwoYears, champions } = stats
+  const proof = over1000 > 0 ? `${n(over1000)} in 1,000-Day Club`
+    : overTwoYears > 0 ? `${n(overTwoYears)} waiting 2+ yrs`
+    : `${n(champions)} ${champions === 1 ? 'champion' : 'champions'} tracked`
+
+  const podium = top.map(({ championId, days }) => `${encodeURIComponent(championId)}-${days}`).join('-') || 'empty'
+  // Catalog corrections can change the printed names or artwork on the same day.
+  const catalog = createHash('sha256')
+    .update(JSON.stringify([top.map((row) => row.championName), leader?.lastSkinSplashUrl]))
+    .digest('hex').slice(0, 16)
+  const key = [date, podium, over1000, overTwoYears, champions, catalog].join('-')
+  return {
+    top, filename: `og-drought-v7-${key}.png`,
+    mode: 'live', label: 'LIVE DROUGHT INDEX', proof,
+    headline: leader
+      ? `${n(leader.days)} ${leader.days === 1 ? 'Day' : 'Days'} Without a Skin`
+      : 'Longest Skin Waits',
+    hook: 'Where is your main?', cta: 'Check the wait →',
+  } as const
+}
+
+function droughtRow(name: string, days: number, rank: number, nameWidth: number): Node {
+  // Inter's digits are proportional in satori even with tabular-nums. Give
+  // each digit a fixed advance so the units line up across all three rows.
+  const chars = [...`${n(days)}d`]
+  const cells = chars.map((char) => char === ',' ? 10 : 24)
+  const dayWidth = cells.reduce<number>((sum, width) => sum + width, 0)
+  // 676px column less padding, medal, both gaps, rim and glyph overhang.
+  const available = 676 - 40 - 66 - 32 - 8 - dayWidth
+  const fontSize = Math.min(rank === 1 ? 40 : 34, Math.floor(100 * available / nameWidth))
+  const count = el(
+    'div',
+    {
+      marginLeft: 'auto', flexShrink: 0, fontSize: 36,
+      color: rank === 1 ? '#f0d27a' : '#eef3fa',
+    },
+    ...chars.map((char, i) => text(char, { width: cells[i], textAlign: 'center' })),
+  )
+  return rankingRow(name, rank, fontSize, count)
+}
+
+async function droughtOgResponse(): Promise<Response> {
+  const { droughtIndex } = await import('./insights')
+  const meta = buildDroughtOgMeta(await droughtIndex())
+  const { top, headline, filename } = meta
+  const leader = top[0]
+  return cachedRankingCard(filename, (name) => /^og-drought-v(4|7)-/.test(name), async () => {
+    const [bg, [titleWidth, ...nameWidths]] = await Promise.all([
+      leader ? fetchAsDataUri(leader.lastSkinSplashUrl) : null,
+      measureOgText([headline], top.map((row) => row.championName)),
+    ])
+    const heading = el(
+      'div',
+      { flexDirection: 'column', gap: 12 },
+      rankingStatus(meta, 24),
+      text(headline, {
+        fontFamily: 'Cinzel', fontWeight: 700, fontSize: Math.min(64, Math.floor(65600 / titleWidth)),
+        maxWidth: 660, whiteSpace: 'nowrap', lineHeight: 1.08, color: '#ffffff',
+      }),
+    )
+    const rows = top.map((row, i) => droughtRow(row.championName, row.days, i + 1, nameWidths[i]))
+    const panel = rows.length
+      ? el('div', { flexDirection: 'column', gap: 8 }, ...rows)
+      : text('Release dates loading · Check the full index', { fontSize: 30, color: '#e2e8f2' })
+    const node = rankingCard(bg, heading, panel, meta, rows.length < 3 ? 'sparse' : 'podium')
+    return { node, cacheable: !leader || bg !== null }
+  })
 }
 
 // The downloadable share image: the sharer's tiers, thumbnails and all, with
@@ -1409,7 +1467,9 @@ export async function ogCardResponse(card: string): Promise<Response> {
     return new Response('Not found', { status: 404 })
   }
   try {
-    const png = await renderCard(card as OgCard)
+    const id = card as OgCard
+    if (id === 'drought') return await droughtOgResponse()
+    const png = await renderCard(id)
     return new Response(new Uint8Array(png), {
       headers: {
         'content-type': 'image/png',

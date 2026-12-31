@@ -1,12 +1,19 @@
-import { readdirSync, rmSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Jimp } from 'jimp'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { DroughtState } from '../types'
 import { setMeta } from './catalog'
 import { puzzleDay } from './daily'
 import { appendEvent, getDb } from './db'
 import { factsFor } from './facts'
-import { buildRankingOgMeta, buildSkinOgMeta, rankingsOgResponse, skinOgResponse } from './og'
+import { droughtIndex } from './insights'
+import {
+  buildDroughtOgMeta, buildRankingOgMeta, buildSkinOgMeta,
+  ogCardResponse, rankingsOgResponse, skinOgResponse,
+} from './og'
+
+vi.mock('./insights', () => ({ droughtIndex: vi.fn() }))
 
 // db.ts resolves its data directory at import time. Isolate both SQLite and
 // the PNG cache so every run exercises the renderer without touching dev data.
@@ -173,6 +180,158 @@ describe('rankingsOgResponse', () => {
 
   it('returns 404 for an invalid slice', async () => {
     expect((await rankingsOgResponse('champion-unknown')).status).toBe(404)
+  })
+})
+
+describe("ogCardResponse('drought')", () => {
+  const dir = join(dataDir, 'cache')
+  const cards = () => readdirSync(dir).filter((name) => /^og-drought-v(4|7)-.*\.png$/.test(name))
+
+  beforeEach(() => {
+    mkdirSync(dir, { recursive: true })
+    for (const name of cards()) rmSync(join(dir, name))
+    vi.mocked(fetch).mockClear()
+  })
+
+  function drought(...waits: number[]): DroughtState {
+    const names = ['Aurelion Sol', 'Tahm Kench', 'Renata Glasc', 'Kennen', 'Skarner']
+    return {
+      date: '2026-12-31', snapshotAt: '2026-12-30', patch: '16.24', undated: [],
+      rows: waits.map((days, i) => ({
+        rank: i + 1, championId: names[i].replaceAll(' ', ''), championName: names[i], days,
+        lastSkinId: String(i + 1), lastSkinSlug: 'last', lastSkinName: 'Last',
+        lastSkinSplashUrl: `/last-${i + 1}.jpg`, lastSkinDate: '2023-01-01', skinCount: 1,
+      })),
+      stats: {
+        champions: waits.length, longestDays: waits[0] ?? 0,
+        overTwoYears: waits.filter((days) => days >= 730).length,
+        averageDays: waits.length ? Math.round(waits.reduce((a, b) => a + b) / waits.length) : 0,
+      },
+    }
+  }
+
+  async function render(state: DroughtState, maxAge = 3600) {
+    vi.mocked(droughtIndex).mockResolvedValueOnce(state)
+    const response = await ogCardResponse('drought')
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe('image/png')
+    expect(response.headers.get('cache-control')).toBe(`public, max-age=${maxAge}`)
+    const png = Buffer.from(await response.arrayBuffer())
+    expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a')
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630])
+    return png
+  }
+
+  it('counts the whole club, renders three medals and aligns waits beside long names', async () => {
+    const state = drought(1406, 1200, 1100, 1000, 999)
+    const meta = buildDroughtOgMeta(state)
+    expect(meta).toMatchObject({
+      headline: '1,406 Days Without a Skin', proof: '4 in 1,000-Day Club',
+      hook: 'Where is your main?', cta: 'Check the wait →',
+    })
+    expect(meta.top).toEqual(state.rows.slice(0, 3))
+    const png = await render(state)
+    expect(fetch).toHaveBeenCalledExactlyOnceWith('/last-1.jpg', expect.anything())
+    expect(cards()).toEqual([
+      expect.stringMatching(/^og-drought-v7-2026-12-31-AurelionSol-1406-TahmKench-1200-RenataGlasc-1100-4-5-5-/),
+    ])
+    const image = await Jimp.fromBuffer(png)
+    expect(image.getPixelColor(1000, 300)).not.toBe(0x050a12ff)
+    const headlineRows = new Set<number>()
+    let headlineRight = 0
+    image.scan(0, 148, 1200, 92, (x, y) => {
+      if (image.getPixelColor(x, y) !== 0xffffffff) return
+      headlineRows.add(y)
+      headlineRight = Math.max(headlineRight, x)
+    })
+    expect([...headlineRows].filter((y) => !headlineRows.has(y - 1))).toHaveLength(1)
+    expect(headlineRight).toBeLessThanOrEqual(56 + 660)
+
+    const medals = new Set<number>()
+    image.scan(70, 245, 80, 240, (x, y) => { medals.add(image.getPixelColor(x, y)) })
+    for (const color of [0xd6b66fff, 0xeef3faff, 0xc98a55ff]) expect(medals.has(color)).toBe(true)
+
+    // The three trailing "d" glyphs must end at the same edge, inside the panel.
+    const edges = [265, 350, 415].map((top, i) => {
+      let right = 0
+      image.scan(540, top, 200, 52, (x, y) => {
+        if (image.getPixelColor(x, y) === (i === 0 ? 0xf0d27aff : 0xeef3faff)) right = Math.max(right, x)
+      })
+      return right
+    })
+    expect(Math.min(...edges)).toBeGreaterThan(700)
+    expect(Math.max(...edges)).toBeLessThan(713)
+    expect(Math.max(...edges) - Math.min(...edges)).toBeLessThanOrEqual(2)
+  })
+
+  it.each([
+    { waits: [], proof: '0 champions tracked' },
+    { waits: [729], proof: '1 champion tracked' },
+    { waits: [999, 730], proof: '2 waiting 2+ yrs' },
+    { waits: [729, 500, 0], proof: '3 champions tracked' },
+  ])('caches a card with $proof', async ({ waits, proof }) => {
+    const state = drought(...waits)
+    const meta = buildDroughtOgMeta(state)
+    expect(meta.proof).toBe(proof)
+    expect(meta.top).toHaveLength(waits.length)
+    const png = await render(state)
+    expect(cards()).toEqual([meta.filename])
+    expect(fetch).toHaveBeenCalledTimes(waits.length ? 1 : 0)
+    if (!waits.length) expect(meta.filename).toContain('-empty-')
+    const image = await Jimp.fromBuffer(png)
+    // The footer remains anchored even without a full podium.
+    expect(image.getPixelColor(720, 555)).toBe(0xd6b66fff)
+  })
+
+  it('reuses the disk PNG and replaces only v4/v7 drought cards as each input changes', async () => {
+    const other = 'og-games-v4-2026-12-30.png'
+    writeFileSync(join(dir, other), 'other')
+    writeFileSync(join(dir, 'og-drought-v4-2026-12-31.png'), 'legacy')
+    const state = drought(1406, 1200, 1100, 1000)
+    const png = await render(state)
+    expect(cards()).toHaveLength(1)
+    let [previous] = cards()
+    expect(readFileSync(join(dir, previous)).equals(png)).toBe(true)
+    expect((await render(state)).equals(png)).toBe(true)
+    expect(fetch).toHaveBeenCalledTimes(1)
+
+    async function refresh(next: DroughtState) {
+      await render(next)
+      const current = cards()
+      expect(current).toHaveLength(1)
+      expect(current[0]).not.toBe(previous)
+      previous = current[0]
+    }
+    await refresh(drought(1406, 1200, 1100, 999)) // club count only
+    await refresh(drought(1406, 1200, 1100, 729)) // two-year count only
+    await refresh(drought(1406, 1200, 1100)) // tracked count only
+    const next = drought(1406, 1200, 1099)
+    await refresh(next)
+    next.rows[1].championId = 'Kennen'
+    await refresh(next)
+    next.rows[1].championName = 'Kennen'
+    await refresh(next)
+    next.rows[0].lastSkinSplashUrl = '/corrected.jpg'
+    await refresh(next)
+    next.date = '2027-01-01'
+    await refresh(next)
+    expect(readdirSync(dir)).toContain(other)
+  })
+
+  it('never writes a missing splash fallback and retries the same key on recovery', async () => {
+    const state = drought(1406, 1200, 1100)
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 500 }))
+    const fallback = await Jimp.fromBuffer(await render(state, 60))
+    expect(fallback.getPixelColor(1000, 300)).toBe(0x050a12ff)
+    expect(cards()).toEqual([])
+
+    vi.mocked(fetch).mockRejectedValueOnce(new Error('offline'))
+    await render(state, 60)
+    expect(cards()).toEqual([])
+    const recovered = await Jimp.fromBuffer(await render(state))
+    expect(recovered.getPixelColor(1000, 300)).not.toBe(0x050a12ff)
+    expect(cards()).toHaveLength(1)
+    expect(fetch).toHaveBeenCalledTimes(3)
   })
 })
 
