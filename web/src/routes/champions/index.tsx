@@ -9,6 +9,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons'
 import { fallbackToRaw, skinThumb } from '~/lib/img'
 import CatalogTabs, { catalogSort } from '~/components/CatalogTabs'
+import { densityButton, densityTrack, pageContainerWide, panelCard } from '~/lib/ui'
 import Dropdown from '~/components/Dropdown'
 import EmptyState from '~/components/EmptyState'
 import ErrorState from '~/components/ErrorState'
@@ -83,7 +84,7 @@ function ChampionCard({ champion }: { champion: CatalogChampionEntry }) {
   return (
     <li
       id={`champ-${champion.championId}`}
-      className="ab-catalog-card card-sheen-host group relative aspect-[16/9] w-full scroll-mt-28 overflow-hidden rounded-md border border-white/10 bg-[#0a1220] hover:border-[#d6b66f]/55 focus-within:border-[#d6b66f]/55 [content-visibility:auto] [contain-intrinsic-size:180px_102px]"
+      className={`${panelCard} ab-catalog-card card-sheen-host group relative aspect-[16/9] w-full scroll-mt-28 overflow-hidden hover:border-(--ab-gold)/55 focus-within:border-(--ab-gold)/55 [content-visibility:auto] [contain-intrinsic-size:180px_102px]`}
     >
       <Link
         to="/champions/$id"
@@ -106,12 +107,12 @@ function ChampionCard({ champion }: { champion: CatalogChampionEntry }) {
       </Link>
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 z-[1] bg-[linear-gradient(0deg,#03070ffa,#050a12c9_22%,transparent_66%)]"
+        className="pointer-events-none absolute inset-0 z-[1] bg-linear-to-t from-[#060b14]/92 via-[#060b14]/20 to-transparent"
       />
       <span aria-hidden className="card-sheen" />
       {/* Skin count earns its keep on hover; the resting card is just art + name. */}
       <span
-        className={`pointer-events-none absolute right-1 top-1 z-20 rounded-full bg-[#050a12]/90 sm:right-2 sm:top-2 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-gold2 outline outline-white/12 -outline-offset-1 ${revealFade}`}
+        className={`pointer-events-none absolute right-1 top-1 z-20 rounded-full bg-[#050a12]/90 sm:right-2 sm:top-2 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-(--ab-gold) outline outline-white/12 -outline-offset-1 ${revealFade}`}
       >
         {skinCount} {skinCount === 1 ? 'skin' : 'skins'}
       </span>
@@ -210,23 +211,26 @@ function ChampionsPage() {
   const compact = density === 'compact'
 
   return (
-    <div className="container mx-auto max-w-5xl px-6 pt-28 pb-16">
+    <div className={`${pageContainerWide} isolate`}>
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-96 bg-[radial-gradient(ellipse_70%_100%_at_25%_0%,color-mix(in_srgb,var(--ab-gold)_12%,transparent),transparent)]"
+      />
       <PageHeader
-        eyebrow="The catalog"
+        eyebrow="The Catalog"
         title="Champions"
         subtitle={`Browse all ${champions.length} League of Legends champions and see how their skins rank in SkinBattle community battles: ${totalSkins.toLocaleString()} skins, not counting base looks.`}
-        className="mb-8"
       />
 
       <CatalogTabs current="/champions" />
 
       {/* Toolbar: search / sort / density */}
-      <div className="ab-catalog-toolbar mb-6 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 sm:grid-cols-[minmax(0,20rem)_11rem_auto_1fr] sm:gap-3">
+      <div className="mb-6 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 sm:grid-cols-[minmax(0,20rem)_11rem_auto_1fr] sm:gap-3">
         {/* Full row on phones so the field never wraps mid-toolbar */}
-        <div className="relative col-span-full min-w-0 sm:col-span-1">
+        <div className="ab-catalog-toolbar relative col-span-full min-w-0 sm:col-span-1">
           <FontAwesomeIcon
             icon={faMagnifyingGlass}
-            className="pointer-events-none absolute left-3 top-1/2 h-3.5 -translate-y-1/2 text-gold2"
+            className="pointer-events-none absolute left-3 top-1/2 h-3.5 -translate-y-1/2 text-(--ab-gold)"
           />
           <input
             type="search"
@@ -234,10 +238,10 @@ function ChampionsPage() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter champions…"
             aria-label="Filter champions"
-            className="block min-h-11 w-full bg-white/[0.04]! pr-4 pl-9 text-base placeholder-grey1 sm:text-sm"
+            className="block min-h-11 w-full rounded-full border border-white/12 bg-[#0a1220]! pr-4 pl-9 text-base placeholder-grey1 sm:text-sm"
           />
         </div>
-        <div className={catalogSort}>
+        <div className={`ab-catalog-toolbar ${catalogSort}`}>
           <Dropdown
             options={sortOptions}
             onSelect={setSortBy}
@@ -247,13 +251,13 @@ function ChampionsPage() {
             selectedValue={sortBy}
           />
         </div>
-        <div className="flex shrink-0 gap-1" role="group" aria-label="Grid density">
+        <div className={densityTrack} role="group" aria-label="Grid density">
           <button
             onClick={() => changeDensity('comfortable')}
             aria-label="Comfortable grid"
             aria-pressed={!compact}
             title="Comfortable grid"
-            className="grid size-11 shrink-0 cursor-pointer place-items-center aria-[pressed=false]:bg-white/[0.04]!"
+            className={densityButton}
           >
             <FontAwesomeIcon icon={faTableCellsLarge} className="h-4" />
           </button>
@@ -262,7 +266,7 @@ function ChampionsPage() {
             aria-label="Compact grid"
             aria-pressed={compact}
             title="Compact grid"
-            className="grid size-11 shrink-0 cursor-pointer place-items-center aria-[pressed=false]:bg-white/[0.04]!"
+            className={densityButton}
           >
             <FontAwesomeIcon icon={faTableCells} className="h-4" />
           </button>
@@ -308,7 +312,7 @@ function ChampionsPage() {
                   style={{ transform: `scale(${scale})` }}
                   className={`flex h-6 w-6 items-center justify-center font-sans text-xs font-bold leading-none motion-safe:transition-transform motion-safe:duration-150 motion-reduce:transform-none! ${
                     target
-                      ? 'cursor-pointer text-gold2 hover:text-gold1'
+                      ? 'cursor-pointer text-(--ab-gold) hover:text-white'
                       : 'cursor-default text-grey2/60'
                   }`}
                 >

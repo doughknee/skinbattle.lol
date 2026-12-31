@@ -3,6 +3,7 @@ import { faMagnifyingGlassPlus } from '@fortawesome/free-solid-svg-icons'
 import { Link } from '@tanstack/react-router'
 import { openLightbox } from '~/components/Lightbox'
 import { championDisplayName, displaySkinName } from '~/lib/skinName'
+import { panelCard } from '~/lib/ui'
 import { skinSlug } from '~/lib/games/slug'
 import { fallbackToRaw, skinThumb } from '~/lib/img'
 
@@ -39,7 +40,7 @@ export default function SkinCard({
   const slug = skinSlug(skin.name, skin.id)
 
   return (
-    <div className="ab-catalog-card card-sheen-host group relative w-full overflow-hidden bg-hextech-black/60">
+    <div className={`${panelCard} ab-catalog-card card-sheen-host group relative w-full overflow-hidden hover:border-(--ab-gold)/55 focus-within:border-(--ab-gold)/55`}>
       {/* Splash is the click target - it leads to the skin's page. */}
       <Link
         to="/skins/$slug"
@@ -62,18 +63,13 @@ export default function SkinCard({
       </Link>
       {/* Gold light rake on hover. */}
       <span aria-hidden className="card-sheen" />
-      {/* Frame on its own overlay so the hover zoom can't paint over it. */}
-      <span
-        aria-hidden
-        className="pointer-events-none absolute inset-0 z-10 inset-ring inset-ring-[#c8aa6e]/25 motion-safe:transition-shadow group-hover:inset-ring-(--ab-gold)"
-      />
 
       {rank != null && (
         <span
           aria-label={`Ranked #${rank}`}
           title={rankContext ? `#${rank} ${rankContext}` : undefined}
-          className={`pointer-events-none absolute left-2 top-2 z-20 bg-hextech-black/85 px-2 py-0.5 font-serif text-sm font-bold outline -outline-offset-1 ${
-            rank === 1 ? 'text-gold2 outline-gold2' : 'text-gold1 outline-gold5'
+          className={`pointer-events-none absolute left-2 top-2 z-20 rounded-full bg-[#050a12]/90 px-2 py-0.5 font-serif text-sm font-bold outline -outline-offset-1 ${
+            rank === 1 ? 'text-(--ab-gold) outline-(--ab-gold)/60' : 'text-white outline-white/20'
           }`}
         >
           #{rank}
@@ -92,7 +88,7 @@ export default function SkinCard({
         }
         aria-label={`View ${skinName} splash art full screen`}
         title="View full splash art"
-        className={`absolute right-2 top-2 z-20 flex h-8 w-8 cursor-zoom-in items-center justify-center bg-hextech-black/88 text-grey1 outline outline-icon/30 -outline-offset-1 hover:text-gold1 hover:outline-gold2 ${reveal}`}
+        className={`absolute right-2 top-2 z-20 flex h-8 w-8 cursor-zoom-in items-center justify-center rounded-full bg-[#050a12]/90 text-white outline outline-white/20 -outline-offset-1 hover:text-(--ab-gold) hover:outline-(--ab-gold) ${reveal}`}
       >
         <FontAwesomeIcon icon={faMagnifyingGlassPlus} className="h-3.5" />
       </button>
@@ -103,12 +99,12 @@ export default function SkinCard({
           <Link
             to="/champions/$id"
             params={{ id: championId.toLowerCase() }}
-            className="text-shadow-hero pointer-events-auto block text-xs font-semibold uppercase tracking-widest text-gold2 transition duration-150 hover:text-gold1"
+            className="text-shadow-hero pointer-events-auto block text-xs font-semibold uppercase tracking-widest text-(--ab-gold) transition duration-150 hover:text-white"
           >
             {championName}
           </Link>
         )}
-        <p className="line-clamp-2 min-h-[2.5rem] text-sm leading-snug text-gold1 group-hover:text-gold2 lg:font-serif lg:font-bold">
+        <p className="line-clamp-2 min-h-[2.5rem] text-sm leading-snug text-white group-hover:text-(--ab-gold) lg:font-serif lg:font-bold">
           {skinName}
         </p>
       </div>

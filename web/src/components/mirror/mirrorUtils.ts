@@ -1,7 +1,7 @@
 import type { MirrorSkin, MirrorState, TierName } from '~/lib/games/types'
 
 export const TIER_STYLE = {
-  S: { color: 'text-[#c8aa6e]', band: '1590+', cards: 2 },
+  S: { color: 'text-(--ab-gold)', band: '1590+', cards: 2 },
   A: { color: 'text-[#0ac8b9]', band: '1520-1589', cards: 4 },
   B: { color: 'text-[#67bcff]', band: '1480-1519', cards: 5 },
   C: { color: 'text-[#bf9aff]', band: '1410-1479', cards: 3 },
@@ -28,12 +28,6 @@ export interface Group {
 
 export const fmt = (n: number) => n.toLocaleString('en-US')
 export const signed = (n: number) => (n > 0 ? '+' : '') + fmt(n)
-export const chip = (active = false) =>
-  `inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 border px-3 py-1.5 text-sm font-bold transition-colors hover:border-(--ab-gold)/70 ${
-    active
-      ? 'border-(--ab-gold)/70 bg-[#c8aa6e]/15 text-(--ab-gold)'
-      : 'border-[#c8aa6e]/25 bg-[#0b1524] text-gold1'
-  }`
 
 const alphabetical = (a: Group, b: Group) => a.name.localeCompare(b.name, 'en')
 const mostRated = (a: Group, b: Group) => b.skins.length - a.skins.length || alphabetical(a, b)

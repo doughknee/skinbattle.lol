@@ -10,6 +10,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faArrowUpRightFromSquare } from '@fortawesome/free-solid-svg-icons'
 import { Spinner } from '~/components/Skeletons'
 import { toast } from '~/components/Toaster'
+import { btnPrimarySm, btnSecondarySm, eyebrowClass, panelCard } from '~/lib/ui'
 import { useAuth } from '~/lib/useAuth'
 import { getPublicConfig } from '~/lib/config'
 import {
@@ -24,14 +25,12 @@ import {
 } from '~/lib/socialLink'
 
 // Shared controls for the identity and security sections of the Account card.
-export const sectionLabel =
-  'mb-3 text-xs font-bold uppercase tracking-[0.18em] text-(--ab-gold)'
-export const accountButton =
-  'inline-flex min-h-11 max-w-full shrink-0 cursor-pointer items-center justify-center gap-2 border border-[#c8aa6e]/35 bg-[#0b1524] px-3 py-2 text-sm font-bold wrap-anywhere text-gold1 transition-colors hover:border-(--ab-gold)/70 hover:bg-[#142034] focus-visible:border-(--ab-gold) disabled:cursor-not-allowed disabled:opacity-40'
+export const sectionLabel = `${eyebrowClass} mb-3`
+export const accountButton = `${btnSecondarySm} max-w-full shrink-0 py-2 wrap-anywhere focus-visible:border-(--ab-gold)`
+const submitButton = `${btnPrimarySm} max-w-full shrink-0 py-2 wrap-anywhere normal-case! tracking-normal!`
 export const inputClass =
-  'min-h-11 min-w-0 w-full border border-[#c8aa6e]/35 bg-[#0b1524] px-3 text-base text-gold1 placeholder:text-grey1/70 focus:border-(--ab-gold) focus:ring-1 focus:ring-(--ab-gold) sm:text-sm'
-const proofPanel =
-  'mt-3 border border-(--ab-line) bg-[#070d18] p-3 wrap-anywhere sm:p-4'
+  'min-h-11 min-w-0 w-full rounded-full border border-white/12 bg-[#0a1220] px-4 text-base text-white placeholder:text-(--ab-dim) focus:border-(--ab-gold)/60 focus:ring-1 focus:ring-(--ab-gold) sm:text-sm'
+const proofPanel = `${panelCard} mt-3 p-3 wrap-anywhere sm:p-4`
 
 // Identity-proof records live ~10 minutes server-side; reuse one across
 // operations but refresh comfortably before the edge.
@@ -286,7 +285,7 @@ function VerifyIdentityPanel({
             <button
               onClick={submitPassword}
               disabled={!password || busy}
-              className={accountButton}
+              className={submitButton}
             >
               {busy ? <Spinner className="h-4 w-4" /> : 'Verify'}
             </button>
@@ -310,7 +309,7 @@ function VerifyIdentityPanel({
         <div>
           {!codeSent ? (
             <div className="flex flex-wrap items-center gap-2">
-              <button onClick={sendCode} disabled={busy} className={accountButton}>
+              <button onClick={sendCode} disabled={busy} className={submitButton}>
                 {busy ? <Spinner className="h-4 w-4" /> : `Send code to ${email}`}
               </button>
               <button onClick={onCancel} disabled={busy} className={accountButton}>
@@ -333,7 +332,7 @@ function VerifyIdentityPanel({
               <button
                 onClick={submitCode}
                 disabled={!code.trim() || busy}
-                className={accountButton}
+                className={submitButton}
               >
                 {busy ? <Spinner className="h-4 w-4" /> : 'Verify'}
               </button>
@@ -410,7 +409,7 @@ function EmailRow({
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="text-sm text-grey1">Email</div>
-          <div className="text-base font-semibold wrap-anywhere text-gold1">
+          <div className="text-base font-semibold wrap-anywhere text-white">
             {account.primaryEmail ?? 'Not set'}
           </div>
         </div>
@@ -521,7 +520,7 @@ function EmailEditor({
           <button
             onClick={sendCode}
             disabled={!plausible || busy}
-            className={accountButton}
+            className={submitButton}
           >
             {busy ? <Spinner className="h-4 w-4" /> : 'Send code'}
           </button>
@@ -529,7 +528,7 @@ function EmailEditor({
       ) : (
         <div>
           <p className="mb-2 text-sm text-grey1">
-            We sent a code to <span className="text-gold1">{trimmed}</span>.
+            We sent a code to <span className="text-white">{trimmed}</span>.
           </p>
           <div className="flex flex-wrap items-center gap-2 sm:[&>input]:flex-1">
             <input
@@ -546,7 +545,7 @@ function EmailEditor({
             <button
               onClick={submit}
               disabled={!code.trim() || busy}
-              className={accountButton}
+              className={submitButton}
             >
               {busy ? <Spinner className="h-4 w-4" /> : 'Confirm'}
             </button>
@@ -590,7 +589,7 @@ function PasswordRow({
       <div className="flex items-center justify-between gap-3">
         <div>
           <div className="text-sm text-grey1">Password</div>
-          <div className="text-base font-semibold text-gold1">
+          <div className="text-base font-semibold text-white">
             {hasPassword ? '••••••••' : 'Not set'}
           </div>
         </div>
@@ -674,7 +673,7 @@ function PasswordEditor({
           className={inputClass}
         />
         <div className="flex flex-wrap items-center gap-2 sm:[&>input]:flex-1">
-          <button onClick={submit} disabled={!ready || busy} className={accountButton}>
+          <button onClick={submit} disabled={!ready || busy} className={submitButton}>
             {busy ? <Spinner className="h-4 w-4" /> : 'Save password'}
           </button>
           {mismatch && (
@@ -758,14 +757,14 @@ function SocialRow({
 
   return (
     <div className="mb-2">
-      <div className="flex items-center justify-between gap-3 border border-white/10 bg-[#070d18] px-3 py-2">
+      <div className={`${panelCard} flex items-center justify-between gap-3 px-3 py-2`}>
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           {connector.logo && (
-            <img src={connector.logo} alt="" className="h-5 w-5" />
+            <img src={connector.logo} alt="" className="h-5 w-5 rounded-md" />
           )}
-          <span className="font-bold wrap-anywhere text-gold1">{connector.name}</span>
+          <span className="font-bold wrap-anywhere text-white">{connector.name}</span>
           {linked && (
-            <span className="text-xs font-bold text-(--ab-live)">
+            <span className="rounded-full bg-(--ab-live)/10 px-2 py-1 text-xs font-bold text-(--ab-live)">
               Connected
             </span>
           )}

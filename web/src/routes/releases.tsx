@@ -8,8 +8,15 @@ import {
   faWrench,
 } from '@fortawesome/free-solid-svg-icons'
 import PageHeader from '~/components/PageHeader'
+import {
+  btnChip,
+  btnSecondarySm,
+  pageContainerFocused,
+  panelCard,
+  panelCardGold,
+  sectionTitleClass,
+} from '~/lib/ui'
 import { RELEASES, type ReleaseEntry } from '~/lib/releases'
-import { btnSecondarySm } from '~/lib/ui'
 
 export const Route = createFileRoute('/releases')({
   head: () => ({
@@ -53,17 +60,17 @@ function Entry({ entry }: { entry: ReleaseEntry }) {
       />
       <span
         aria-hidden
-        className="absolute left-0 top-7 size-[11px] rotate-45 bg-(--ab-gold)"
+        className="absolute left-0 top-7 size-[11px] rounded-full bg-(--ab-gold)"
       />
 
-      <header className="rounded-sm border border-white/10 bg-[#0a1220] p-4 sm:p-5">
+      <header className={`${panelCardGold} p-4 sm:p-5`}>
         <time
           dateTime={entry.date}
           className="inline-flex rounded-full border border-(--ab-gold)/45 bg-(--ab-gold)/10 px-3 py-1 text-xs font-bold tracking-wider text-(--ab-gold) uppercase tabular-nums"
         >
           {formatDate(entry.date)}
         </time>
-        <h2 className="mt-3 font-sans text-xl font-bold text-balance tracking-tight text-white sm:text-2xl md:text-3xl">
+        <h2 className={`${sectionTitleClass} mt-3 text-balance`}>
           {entry.title}
         </h2>
       </header>
@@ -72,7 +79,7 @@ function Entry({ entry }: { entry: ReleaseEntry }) {
         {entry.highlights.map((h) => (
           <li
             key={h}
-            className="flex gap-3 rounded-sm border border-white/10 bg-[#0a1220] p-4 sm:p-5"
+            className={`flex gap-3 ${panelCard} p-4 sm:p-5`}
           >
             <FontAwesomeIcon
               icon={faStar}
@@ -85,7 +92,7 @@ function Entry({ entry }: { entry: ReleaseEntry }) {
 
       {entry.fixes.length > 0 && (
         <details className="group mt-3">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-1 text-sm text-(--ab-dim) transition duration-150 hover:text-gold1 [&::-webkit-details-marker]:hidden">
+          <summary className={`${btnChip} list-none [&::-webkit-details-marker]:hidden`}>
             <FontAwesomeIcon icon={faWrench} className="h-3 shrink-0" />
             Also fixed ({entry.fixes.length})
             <FontAwesomeIcon
@@ -108,12 +115,11 @@ function Entry({ entry }: { entry: ReleaseEntry }) {
 
 function ReleasesPage() {
   return (
-    <div className="container mx-auto max-w-3xl px-4 pt-24 pb-16 sm:px-6 md:pt-28">
+    <div className={pageContainerFocused}>
       <PageHeader
         eyebrow="Fresh off the forge"
         title="Releases"
         subtitle="What just shipped, in plain language. New toys up top, quiet fixes tucked below."
-        className="mb-8 [&>p:first-child]:text-xs [&>p:first-child]:font-bold [&>p:first-child]:tracking-[0.18em] [&>p:first-child]:text-(--ab-gold) sm:[&>p:first-child]:text-sm sm:[&>p:first-child]:tracking-[0.28em]"
       />
 
       <ol className="animate-fade-up">
@@ -126,7 +132,7 @@ function ReleasesPage() {
         <p className="w-full text-sm text-(--ab-dim) sm:w-auto sm:flex-1">
           Curious where all this is heading?
         </p>
-        <Link to="/roadmap" className={`${btnSecondarySm} min-h-11 w-full sm:w-auto`}>
+        <Link to="/roadmap" className={`${btnSecondarySm} w-full sm:w-auto`}>
           <FontAwesomeIcon icon={faRoad} className="h-4" />
           See the roadmap
         </Link>

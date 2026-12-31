@@ -1,6 +1,6 @@
 import { faLock } from '@fortawesome/free-solid-svg-icons'
 import { useAuth } from '~/lib/useAuth'
-import { btnPrimary } from '~/lib/ui'
+import { btnPrimarySm } from '~/lib/ui'
 import { StatePanel } from './EmptyState'
 
 // Centered "sign in to continue" gate, shared by auth-only pages.
@@ -17,7 +17,7 @@ export default function AuthPrompt({
       <StatePanel icon={faLock}>
         <h1 className="ab-page-title">{title}</h1>
         <p className="mt-3 mb-8 max-w-md text-(--ab-dim) sm:text-lg">{message}</p>
-        <button onClick={login} className={`${btnPrimary} w-full sm:w-auto`}>
+        <button onClick={login} className={`${btnPrimarySm} w-full sm:w-auto`}>
           Sign In
         </button>
       </StatePanel>

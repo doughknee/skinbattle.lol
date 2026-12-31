@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
-import { btnPrimarySm, btnSecondarySm } from '~/lib/ui'
+import { btnPrimarySm, btnSecondarySm, panelCard, panelCardGold } from '~/lib/ui'
 
 // Designed empty state for zero-data sections (no votes yet, etc.).
 // `compact` is for per-section empties that repeat on one page; the default
@@ -25,7 +25,7 @@ export default function EmptyState({
   return (
     <StatePanel icon={icon} compact={compact}>
       <h3
-        className={`mb-2 font-serif font-bold text-gold1 ${compact ? 'text-lg' : 'text-2xl'}`}
+        className={`mb-2 font-serif font-extrabold tracking-tight text-balance text-white ${compact ? 'text-lg' : 'text-2xl'}`}
       >
         {title}
       </h3>
@@ -66,18 +66,14 @@ export function StatePanel({
 }) {
   return (
     <div
-      className={`ab-cut animate-fade-in relative flex w-full min-w-0 flex-col items-center border border-(--ab-line) bg-linear-to-br from-[#121e33] to-[#070d18] px-5 text-center wrap-anywhere sm:px-8 ${compact ? 'py-7' : 'py-10 sm:py-14'}`}
+      className={`${danger ? panelCard : panelCardGold} animate-fade-in flex w-full min-w-0 flex-col items-center px-5 text-center wrap-anywhere sm:px-8 ${compact ? 'py-7' : 'py-10 sm:py-14'}`}
     >
-      <span
-        aria-hidden
-        className={`absolute inset-x-0 top-0 h-0.5 bg-linear-to-r from-transparent to-transparent ${danger ? 'via-danger-border' : 'via-(--ab-gold)'}`}
-      />
       <div
         aria-hidden
         className={`flex shrink-0 items-center justify-center rounded-full border ${compact ? 'mb-4 size-12' : 'mb-5 size-16'} ${
           danger
-            ? 'border-danger-border/60 bg-danger-surface/50 text-danger shadow-[0_0_24px_#f8717133,inset_0_0_16px_#f8717122]'
-            : 'border-(--ab-gold)/60 bg-(--ab-gold)/10 text-(--ab-gold) shadow-[0_0_24px_#ffbd4a33,inset_0_0_16px_#ffbd4a22]'
+            ? 'border-danger-border/60 bg-danger-surface/50 text-danger'
+            : 'border-(--ab-gold)/60 bg-(--ab-gold)/10 text-(--ab-gold)'
         }`}
       >
         <FontAwesomeIcon icon={icon} className={compact ? 'h-5' : 'h-6'} />

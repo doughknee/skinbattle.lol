@@ -7,6 +7,7 @@ import {
   faShareNodes,
   faShuffle,
 } from '@fortawesome/free-solid-svg-icons'
+import { eyebrowClass, pageContainerFocused, panelCard } from '~/lib/ui'
 import { usePostHog } from '~/lib/posthog'
 import { fallbackToRaw, skinThumb } from '~/lib/img'
 import { Link } from '@tanstack/react-router'
@@ -92,7 +93,7 @@ function ResultsBoard({
           return (
             <li
               key={i}
-              className="flex min-h-14 rounded-md items-center border border-white/10 bg-[#0a1220] px-3 text-sm text-(--ab-dim)"
+              className={`${panelCard} flex min-h-14 items-center px-3 text-sm text-(--ab-dim)`}
             >
               Round {i + 1}
             </li>
@@ -101,7 +102,7 @@ function ResultsBoard({
         return (
           <li
             key={i}
-            className={`flex min-h-14 rounded-md items-center gap-3 border border-white/10 bg-[#0a1220] px-3 py-1 text-sm ${
+            className={`${panelCard} flex min-h-14 items-center gap-3 px-3 py-1 text-sm ${
               i === results.length - 1 ? 'animate-history-in' : ''
             }`}
           >
@@ -109,10 +110,10 @@ function ResultsBoard({
               {verdict(r)}
             </span>
             <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
-              <span className="truncate font-bold text-gold1 sm:flex-1" title={r.name}>{r.name}</span>
+              <span className="truncate font-bold text-white sm:flex-1" title={r.name}>{r.name}</span>
               <span className="text-xs text-grey1 sm:text-sm">
                 {!r.correct && <span>You chose {rp(r.guess)} · </span>}
-                <b className="text-gold1">{rp(r.actual)}</b>
+                <b className="text-white">{rp(r.actual)}</b>
               </span>
             </span>
             <ConsensusStat
@@ -134,10 +135,10 @@ const verdictColor = (r: PriceRoundResult) =>
 
 function chipStyle(tier: number, result: PriceRoundResult | null) {
   if (!result) {
-    return 'border-white/12 bg-[#0b1322] text-white enabled:hover:border-[#d6b66f]/60 enabled:hover:bg-[#d6b66f]/10 motion-safe:enabled:active:scale-[0.97] disabled:opacity-60'
+    return 'border-white/10 bg-[#0a1220] text-white enabled:hover:border-(--ab-gold)/60 enabled:hover:bg-(--ab-gold)/10 enabled:active:border-(--ab-gold) motion-safe:enabled:active:scale-[0.97] disabled:opacity-60'
   }
   if (tier === result.actual) return 'border-(--ab-gold) bg-(--ab-gold) text-(--ab-base)'
-  if (tier !== result.guess) return 'border-white/10 bg-[#0b1322] text-(--ab-dim) opacity-50'
+  if (tier !== result.guess) return 'border-white/10 bg-[#0a1220] text-(--ab-dim) opacity-50'
   return result.oneOff
     ? 'border-blue2/60 bg-blue5/50 text-blue2'
     : 'border-danger-border/60 bg-danger-surface/50 text-danger'
@@ -151,7 +152,7 @@ function FeedbackBar({ result }: { result: PriceRoundResult | null }) {
           <b className={verdictColor(result)}>{verdict(result)}</b>
           {result.oneOff && ' (one tier off)'}
           {!result.correct && ` · You chose ${rp(result.guess)}`}
-          {' · '}<b className="text-gold1">{rp(result.actual)}</b>
+          {' · '}<b className="text-white">{rp(result.actual)}</b>
           {result.legacy && ' · Legacy vault'}
         </p>
       ) : (
@@ -282,23 +283,23 @@ function PriceCheckPage() {
     // Content cascades up on mount (see `entering`); the class drops once the
     // cascade finishes so it only plays once per visit, not on every re-render.
     <div
-      className={`${entering ? 'stagger ' : ''}container mx-auto max-w-3xl px-6 pt-28 pb-16`}
+      className={`${pageContainerFocused} ${entering ? 'stagger' : ''}`}
     >
       <GameBreadcrumb label="Price Point" completedIds={completedDailyIds(sweep)} />
-      <header className="mb-6">
-        <p className="mb-2 text-sm font-semibold uppercase tracking-[0.3em] text-gold2">
+      <header className="mb-5">
+        <p className={`${eyebrowClass} mb-2`}>
           Daily · what did it cost?
         </p>
         <h1 className="ab-page-title">Price Point</h1>
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-grey1 sm:gap-x-4 sm:gap-y-2">
-          <b className="text-gold1">Puzzle #{state.puzzleNumber}</b>
+          <b className="text-white">Puzzle #{state.puzzleNumber}</b>
           <DailyPips
             results={state.results.map((r) => r.correct ? 'exact' : r.oneOff ? 'close' : 'miss')}
             total={state.totalRounds}
             playing={!finished && !revealing}
           />
           <span className="whitespace-nowrap">
-            Round <b className="text-gold1">{result ? state.results.length : state.current?.round}</b> of {state.totalRounds}
+            Round <b className="text-white">{result ? state.results.length : state.current?.round}</b> of {state.totalRounds}
             {' · '}{state.score} exact
           </span>
         </div>
@@ -337,15 +338,15 @@ function PriceCheckPage() {
             disabled={!active}
             aria-keyshortcuts={String(i + 1)}
             aria-label={rp(t)}
-            className={`flex h-16 min-h-11 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border font-bold tabular-nums transition duration-150 focus-visible:outline-offset-[-3px]! disabled:cursor-default ${chipStyle(t, result)}`}
+            className={`flex h-16 min-h-11 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border font-bold tabular-nums transition duration-150 focus-visible:outline-offset-[-3px]! disabled:cursor-default ${chipStyle(t, result)}`}
           >
             <span className="flex items-center gap-2">
-              <span aria-hidden className={`size-2 rotate-45 border ${t === result?.actual ? 'border-gold5 bg-gold4' : 'border-(--ab-gold) bg-gold2/50'}`} />
+              <span aria-hidden className={`size-2 rotate-45 border ${t === result?.actual ? 'border-(--ab-base) bg-(--ab-base)/60' : 'border-(--ab-gold) bg-(--ab-gold)/50'}`} />
               {t.toLocaleString('en-US')}
             </span>
             <span className="flex h-4 items-center gap-1.5 text-xs">
               {result && t === result.actual ? 'Answer' : result && t === result.guess ? 'Your pick' : 'RP'}
-              {!result && <kbd aria-hidden className="hidden rounded border border-white/15 bg-black/30 px-1.5 text-[11px] leading-4 text-(--ab-dim) md:block">{i + 1}</kbd>}
+              {!result && <kbd aria-hidden className="hidden size-5 place-items-center rounded-full border border-white/15 bg-black/30 text-[11px] leading-none text-(--ab-dim) md:grid">{i + 1}</kbd>}
             </span>
           </button>
         ))}
@@ -389,7 +390,7 @@ function PriceCheckPage() {
           </Link>
         )}
         {state.streak.current > 0 && (
-          <span className="flex items-center gap-1.5 text-sm font-bold text-gold2">
+          <span className="flex items-center gap-1.5 text-sm font-bold text-(--ab-gold)">
             <FontAwesomeIcon icon={faFire} className="h-3.5" />
             {state.streak.current}-day streak
             {state.streak.best > state.streak.current && (
@@ -399,7 +400,7 @@ function PriceCheckPage() {
         )}
         {finished && state.status === 'won' && (
           <span className="flex items-center gap-1.5 text-sm text-grey1">
-            <FontAwesomeIcon icon={faCoins} className="h-3.5 text-gold2" />
+            <FontAwesomeIcon icon={faCoins} className="h-3.5 text-(--ab-gold)" />
             Sharp eye for the shop.
           </span>
         )}

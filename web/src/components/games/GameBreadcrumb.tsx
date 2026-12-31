@@ -4,12 +4,11 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCheck } from '@fortawesome/free-solid-svg-icons'
 import type { DailySweepGameId } from '~/lib/games/types'
 import { DAILY_ARCADE } from '~/lib/siteMap'
+import { btnPrimarySm, btnSecondarySm } from '~/lib/ui'
+import { tabDockPill } from '../TabDock'
 
-const dailyButton =
-  'inline-flex min-h-11 min-w-11 max-w-full cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2 text-center font-sans text-sm transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50'
-
-export const dailyCta = `${dailyButton} cta-sheen bg-(--ab-gold) font-extrabold text-(--ab-base) hover:bg-[#e4c784]`
-export const dailySecondary = `${dailyButton} border border-white/12 bg-white/[0.04] font-bold text-[#e2e7f0] hover:border-[#d6b66f]/45 hover:bg-white/[0.08] hover:text-white`
+export const dailyCta = btnPrimarySm
+export const dailySecondary = btnSecondarySm
 
 const edgeFade =
   'pointer-events-none absolute inset-y-0 w-10 from-[#0a1220] via-[#0a1220]/85 to-transparent motion-safe:transition-opacity motion-safe:duration-150'
@@ -75,11 +74,7 @@ export default function GameBreadcrumb({
             to={page.to}
             activeOptions={{ exact: true, includeSearch: false }}
             aria-current={page.label === label ? 'page' : undefined}
-            className={`relative flex min-h-11 min-w-11 grow shrink-0 scroll-mx-8 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 text-xs font-bold transition-colors focus-visible:outline-offset-[-3px]! ${
-              page.label === label
-                ? 'bg-[#d6b66f]/16 text-[#f3e6c8] inset-ring inset-ring-[#d6b66f]/50'
-                : 'text-[#d2d8e4] hover:bg-white/5 hover:text-(--ab-gold)'
-            }`}
+            className={`${tabDockPill(page.label === label)} relative grow scroll-mx-8`}
           >
             <FontAwesomeIcon icon={page.icon} className="h-3.5!" />
             {page.label}

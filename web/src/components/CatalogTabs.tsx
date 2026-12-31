@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faLayerGroup, faUsers } from '@fortawesome/free-solid-svg-icons'
+import TabDock, { tabDockPill } from './TabDock'
 
 // The catalog is ONE door with two lenses (ROUTES.md): every skin flat at
 // /skins, the same catalog grouped by champion at /champions. This bar is what
@@ -13,8 +14,9 @@ const LENSES = [
 ] as const
 
 // Scope the shared Dropdown's trigger and menu to the two catalog views.
+// Match the global !important focus outline while using the dock's gold.
 export const catalogSort =
-  'min-w-0 [&_button[aria-haspopup]]:min-h-11 [&_button[aria-haspopup]]:bg-white/[0.04]! [&_button[aria-haspopup]+div]:rounded-md [&_button[aria-haspopup]+div]:bg-[#0b1322] [&_button[aria-haspopup]+div]:outline-white/12 [&_button[aria-haspopup]+div]:backdrop-filter-none'
+  'min-w-0 [&_button[aria-haspopup]]:min-h-11 [&_button[aria-haspopup]]:rounded-full [&_button[aria-haspopup]]:border [&_button[aria-haspopup]]:border-white/12 [&_button[aria-haspopup]]:bg-[#0a1220]! [&_button[aria-haspopup]:not(:focus-visible)]:outline-none [&_button[aria-haspopup]]:focus-visible:outline-2 [&_button[aria-haspopup]]:focus-visible:outline-(--ab-gold)! [&_button[aria-haspopup]]:focus-visible:outline-offset-2 [&_button[aria-haspopup]_svg]:text-(--ab-gold) [&_button[aria-haspopup]+div]:rounded-lg [&_button[aria-haspopup]+div]:bg-[#0b1322] [&_button[aria-haspopup]+div]:outline-white/12 [&_button[aria-haspopup]+div]:backdrop-filter-none'
 
 export default function CatalogTabs({
   current,
@@ -22,10 +24,7 @@ export default function CatalogTabs({
   current: '/skins' | '/champions'
 }) {
   return (
-    <nav
-      aria-label="Catalog view"
-      className="mb-5 flex flex-wrap items-center gap-1 border-b border-white/10"
-    >
+    <TabDock ariaLabel="Catalog view" className="mb-5">
       {LENSES.map((lens) => {
         const active = lens.to === current
         return (
@@ -33,17 +32,13 @@ export default function CatalogTabs({
             key={lens.to}
             to={lens.to}
             aria-current={active ? 'page' : undefined}
-            className={`-mb-px flex min-h-11 items-center gap-2 border-b-2 px-4 font-sans text-sm font-bold motion-safe:transition-colors ${
-              active
-                ? 'border-(--ab-gold) bg-white/[0.04] text-white'
-                : 'border-transparent text-(--ab-dim) hover:bg-white/[0.03] hover:text-white'
-            }`}
+            className={tabDockPill(active)}
           >
             <FontAwesomeIcon icon={lens.icon} className="h-3.5" />
             {lens.label}
           </Link>
         )
       })}
-    </nav>
+    </TabDock>
   )
 }

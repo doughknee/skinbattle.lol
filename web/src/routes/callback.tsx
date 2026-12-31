@@ -21,7 +21,7 @@ function Reconnecting() {
     <div className="fixed inset-0 flex flex-col items-center justify-center gap-6 bg-linear-220 from-gradientTop via-blue7 to-gradientBottom">
       <Spinner className="h-10 w-10" />
       <p
-        className="animate-pulse text-3xl font-serif font-bold text-gold2"
+        className="animate-pulse font-serif text-3xl font-bold text-white"
         role="status"
       >
         Reconnecting to the Rift...
@@ -83,10 +83,10 @@ function CallbackPage() {
   if (error || stranded) {
     return (
       <div className="fixed inset-0 flex flex-col items-center justify-center gap-6 bg-linear-220 from-gradientTop via-blue7 to-gradientBottom px-6 text-center">
-        <p className="font-serif text-3xl font-bold text-gold2">
+        <p className="font-serif text-3xl font-bold text-white">
           Sign-in didn&apos;t complete
         </p>
-        <p className="max-w-md text-sm text-grey1">
+        <p className="max-w-md text-sm text-(--ab-dim)">
           This can happen if the page was refreshed mid-login or the link
           expired. Trying again usually fixes it.
         </p>

@@ -16,7 +16,8 @@ import {
 } from '@fortawesome/free-solid-svg-icons'
 import ErrorState from '~/components/ErrorState'
 import JsonLd from '~/components/JsonLd'
-import ShareRanking, { rankingSurface } from '~/components/ShareRanking'
+import TabDock, { tabDockPill } from '~/components/TabDock'
+import ShareRanking from '~/components/ShareRanking'
 import { RankingSummary } from '~/components/Verdict'
 import { fetchRankings, fetchRankingsIndex, fetchRoadmap } from '~/lib/games/serverFns'
 import { canonicalLink, ogMeta } from '~/lib/games/ogMeta'
@@ -28,6 +29,7 @@ import {
   settleCta,
   unfurlAsk,
 } from '~/lib/games/settle'
+import { btnChip, btnSecondarySm, eyebrowClass, pageContainerWide, panelCard, sectionTitleClass } from '~/lib/ui'
 import { createSearcher } from '~/lib/search'
 import type {
   RankingRow,
@@ -168,10 +170,6 @@ function DatasetDetails({
 
 // ─── slice picker ───────────────────────────────────────────────────────────
 
-const activePill = 'border-[#d6b66f]/55 bg-[#d6b66f]/14 text-[#f3e6c8]'
-const inactivePill = 'border-white/12 bg-white/[0.04] text-[#c5cedd] hover:border-[#d6b66f]/50 hover:text-white'
-const pillBase = 'flex min-h-11 min-w-11 max-w-full items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors duration-150 focus-visible:outline-offset-[-3px]!'
-
 function PickChip({
   link,
   current,
@@ -188,7 +186,7 @@ function PickChip({
       params={{ slice: link.slice }}
       onClick={onPick}
       aria-current={active ? 'page' : undefined}
-      className={`${pillBase} ${active ? activePill : inactivePill}`}
+      className={`${btnChip} max-w-full aria-[current=page]:border-(--ab-gold)/55 aria-[current=page]:bg-(--ab-gold)/15 aria-[current=page]:text-(--ab-gold)`}
     >
       <span className="min-w-0 [overflow-wrap:anywhere]">{link.label}</span>
       {link.count > 0 && (
@@ -272,14 +270,14 @@ function SliceBar({
   const shown = capped ? links.slice(0, TRAY_CAP) : links
 
   return (
-    <div ref={ref} className="relative">
-      <div className="flex flex-wrap items-center justify-center gap-2">
+    <div ref={ref} className="relative flex justify-center">
+      <TabDock ariaLabel="Ranking filters">
         <Link
           to="/rankings/$slice"
           params={{ slice: 'all' }}
           onClick={close}
           aria-current={current === 'all' ? 'page' : undefined}
-          className={`${pillBase} ${current === 'all' ? activePill : inactivePill}`}
+          className={tabDockPill(current === 'all')}
         >
           Full ranking
         </Link>
@@ -295,13 +293,7 @@ function SliceBar({
                 setOpenKey(isOpen ? null : g.key)
               }}
               aria-expanded={isOpen}
-              className={`${pillBase} cursor-pointer ${
-                isActive
-                  ? activePill
-                  : isOpen
-                    ? 'border-[#d6b66f]/50 bg-white/[0.08] text-white'
-                    : inactivePill
-              }`}
+              className={`${tabDockPill(isActive)} ${isOpen && !isActive ? 'bg-white/[0.08] text-white' : ''}`}
             >
               {isActive && currentLabel ? (
                 <>
@@ -318,10 +310,10 @@ function SliceBar({
             </button>
           )
         })}
-      </div>
+      </TabDock>
 
       {open && (
-        <div className="animate-pop absolute inset-x-0 top-full z-30 mt-2 max-h-96 overflow-y-auto rounded-md border border-white/12 bg-[#0b1322] p-4 shadow-2xl [overflow-wrap:anywhere]">
+        <div className="animate-pop absolute inset-x-0 top-full z-30 mt-2 max-h-96 overflow-y-auto rounded-lg border border-white/12 bg-[#0b1322] p-4 shadow-2xl [overflow-wrap:anywhere]">
           {open.searchable && (
             <div className="relative mb-3">
               <FontAwesomeIcon
@@ -334,7 +326,7 @@ function SliceBar({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={`Find a ${open.name.toLowerCase()}…`}
-                className="min-h-11 w-full rounded-full border border-white/12 bg-white/[0.045] pl-9 pr-4 text-base text-white transition-colors hover:border-[#d6b66f]/45 placeholder:text-(--ab-dim) focus:border-(--ab-gold) focus-visible:outline-offset-[-3px]! sm:text-sm"
+                className="min-h-11 w-full rounded-full border border-white/12 bg-[#0a1220] pl-9 pr-4 text-base text-white transition-colors hover:border-(--ab-gold)/45 placeholder:text-(--ab-dim) focus:border-(--ab-gold) focus-visible:outline-offset-[-3px]! sm:text-sm"
               />
             </div>
           )}
@@ -387,7 +379,7 @@ function SliceDirectory({
       aria-label="All rankings"
       className="mt-12 border-t border-icon/15 pt-6"
     >
-      <h2 className="mb-3 font-sans text-lg font-bold text-white">
+      <h2 className={`${sectionTitleClass} mb-3`}>
         Explore every ranking
       </h2>
       <div className="flex flex-col gap-2">
@@ -399,7 +391,7 @@ function SliceDirectory({
             <details
               key={g.key}
               open={hasCurrent}
-              className="group rounded-md border border-white/10 bg-[#0a1220] transition-colors open:border-[#d6b66f]/35 hover:border-[#d6b66f]/45"
+              className={`${panelCard} group transition-colors open:border-(--ab-gold)/35 hover:border-(--ab-gold)/45`}
             >
               <summary className="min-h-11 flex cursor-pointer select-none items-center px-4 font-sans text-sm font-bold text-white transition-colors hover:text-(--ab-gold) focus-visible:outline-offset-[-3px]! [&::-webkit-details-marker]:hidden">
                 {g.name}
@@ -568,7 +560,7 @@ function RankingSlicePage() {
   ]
 
   return (
-    <div className={rankingSurface}>
+    <div className={pageContainerWide}>
       <JsonLd
         data={[
           breadcrumbJsonLd(trail),
@@ -590,13 +582,13 @@ function RankingSlicePage() {
                     </span>
                   )}
                   {last ? (
-                    <span aria-current="page" className="text-gold2">
+                    <span aria-current="page" className="text-(--ab-gold)">
                       {crumb.name}
                     </span>
                   ) : (
                     <Link
                       to={crumb.path}
-                      className="inline-flex min-h-11 items-center transition duration-150 hover:text-gold1"
+                      className="inline-flex min-h-11 items-center transition duration-150 hover:text-white"
                     >
                       {crumb.name}
                     </Link>
@@ -606,7 +598,9 @@ function RankingSlicePage() {
             })}
           </ol>
         </nav>
-        <RankingHeading>{state.title.replace(/\bskins\b/, 'Skins')}</RankingHeading>
+        <RankingHeading eyebrow="Community Rankings">
+          {state.title.replace(/\bskins\b/, 'Skins')}
+        </RankingHeading>
       </header>
 
       <div className="relative z-30 mb-4 md:mb-6">
@@ -638,7 +632,7 @@ function RankingSlicePage() {
             to="/battle/tier-drop"
             search={{ set: tierBoard }}
             onClick={() => ctaClick('tier-drop')}
-            className={`${pillBase} ${inactivePill}`}
+            className={btnSecondarySm}
           >
             <FontAwesomeIcon icon={faLayerGroup} className="h-4" />
             Rank in Tier Drop
@@ -657,8 +651,9 @@ function RankingSlicePage() {
       </RankingSummary>
 
       {rows.length > 0 && (
-        <>
-          <p className="mb-3 text-sm text-(--ab-dim)" aria-live="polite">
+        <section className="mt-10">
+          <h2 className={eyebrowClass}>Full leaderboard</h2>
+          <p className="mt-1 mb-4 text-sm text-(--ab-dim)" aria-live="polite">
             {rows.length < state.ratedCount
               ? `Top ${n(rows.length)} of ${n(state.ratedCount)} ranked skins`
               : `${n(state.ratedCount)} ranked ${state.ratedCount === 1 ? 'skin' : 'skins'}`}
@@ -671,7 +666,7 @@ function RankingSlicePage() {
                 type="button"
                 onClick={loadMore}
                 disabled={loadingMore}
-                className={`${pillBase} ${inactivePill} cursor-pointer disabled:cursor-wait disabled:opacity-60`}
+                className={`${btnSecondarySm} disabled:cursor-wait!`}
               >
                 <FontAwesomeIcon icon={faChevronDown} className="h-3.5" />
                 {loadingMore
@@ -685,7 +680,7 @@ function RankingSlicePage() {
               That's the whole list. Every ranked skin in this slice is above.
             </p>
           )}
-        </>
+        </section>
       )}
 
       <div className="mt-10 flex flex-wrap items-center gap-3">
@@ -698,7 +693,7 @@ function RankingSlicePage() {
             Rankings that need you
           </Link>
         )}
-        <Link to="/rankings/drought" className={`${pillBase} ${inactivePill}`}>
+        <Link to="/rankings/drought" className={btnSecondarySm}>
           <FontAwesomeIcon icon={faHourglassHalf} className="h-4" />
           Drought Index
         </Link>

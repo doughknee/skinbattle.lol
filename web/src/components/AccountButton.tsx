@@ -24,7 +24,7 @@ function AccountAvatar({ championId }: { championId: string }) {
     <img
       src={championIconUrl(championId, version)}
       alt=""
-      className="size-8 shrink-0 rounded-full border border-[#d6b66f]/50 object-cover"
+      className="size-8 shrink-0 rounded-full border border-(--ab-gold)/50 object-cover"
     />
   )
 }
@@ -104,8 +104,8 @@ export default function AccountButton() {
       title={isAuthenticated ? 'Your profile' : 'Sign in'}
       className={`flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-full border transition-all duration-150 ${
         isAuthenticated
-          ? 'border-white/12 bg-white/[0.05] text-sm font-bold text-gold1 hover:border-[#d6b66f]/50 xl:pl-1.5 xl:pr-3.5'
-          : 'border-[#d6b66f]/50 bg-[#d6b66f]/14 text-xs font-extrabold uppercase tracking-[0.08em] text-[#f3e6c8] hover:border-(--ab-gold) hover:bg-(--ab-gold) hover:text-(--ab-base) xl:px-4'
+          ? 'border-white/12 bg-white/[0.05] text-sm font-bold text-white hover:border-(--ab-gold)/50 xl:pl-1.5 xl:pr-3.5'
+          : 'border-(--ab-gold)/50 bg-(--ab-gold)/14 text-xs font-extrabold uppercase tracking-[0.08em] text-white hover:border-(--ab-gold) hover:bg-(--ab-gold) hover:text-(--ab-base) xl:px-4'
       }`}
     >
       {isAuthenticated && profile.avatarChampionId ? (

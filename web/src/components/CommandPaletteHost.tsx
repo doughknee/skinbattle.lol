@@ -262,7 +262,7 @@ export default function CommandPaletteHost({
 
   return (
     <div
-      className="animate-fade-in [animation-duration:200ms] fixed inset-0 z-[90] bg-hextech-black/70 backdrop-blur-sm"
+      className="animate-fade-in [animation-duration:200ms] fixed inset-0 z-[90] bg-(--ab-base)/70 backdrop-blur-sm"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) setOpen(false)
       }}
@@ -274,11 +274,11 @@ export default function CommandPaletteHost({
         aria-label="Search pages, champions, and skins"
         className="animate-pop mx-auto mt-[12vh] w-full max-w-xl px-4"
       >
-        <div className="bg-hextech-black/95 shadow-2xl outline outline-gold2/40 -outline-offset-1">
-          <div className="flex items-center gap-3 border-b border-icon/20 px-4">
+        <div className="rounded-lg border border-white/12 bg-[#0a1220] shadow-2xl">
+          <div className="flex items-center gap-3 border-b border-white/12 px-4">
             <FontAwesomeIcon
               icon={faMagnifyingGlass}
-              className="h-4 text-gold2"
+              className="h-4 text-(--ab-gold)"
             />
             <input
               ref={inputRef}
@@ -288,9 +288,9 @@ export default function CommandPaletteHost({
               onKeyDown={onInputKeyDown}
               placeholder="Search pages, champions, and skins…"
               aria-label="Search pages, champions, and skins"
-              className="h-12 w-full bg-transparent text-gold1 placeholder-grey1 outline-none"
+              className="h-12 w-full bg-transparent text-white placeholder:text-(--ab-dim) outline-none"
             />
-            <kbd className="shrink-0 px-1.5 py-0.5 text-[10px] font-bold text-grey1 outline outline-icon/30">
+            <kbd className="shrink-0 rounded border border-white/15 px-1.5 py-0.5 text-[10px] font-bold text-(--ab-dim)">
               ESC
             </kbd>
           </div>
@@ -304,13 +304,13 @@ export default function CommandPaletteHost({
               loadingCatalog ? (
                 <li
                   role="status"
-                  className="flex items-center justify-center gap-2.5 px-4 py-6 text-sm text-grey1"
+                  className="flex items-center justify-center gap-2.5 px-4 py-6 text-sm text-(--ab-dim)"
                 >
                   <Spinner className="h-4 w-4" />
                   Loading the roster…
                 </li>
               ) : (
-                <li className="px-4 py-6 text-center text-sm text-grey1">
+                <li className="px-4 py-6 text-center text-sm text-(--ab-dim)">
                   {catalogStatus === 'error' ? 'No page' : 'Nothing'} matches “{query}”.
                 </li>
               )
@@ -318,7 +318,7 @@ export default function CommandPaletteHost({
               results.map((entry, i) => (
                 <li key={entry.key} data-index={i}>
                   {(i === 0 || results[i - 1].kind !== entry.kind) && (
-                    <p className="px-4 pb-1 pt-2 text-xs font-semibold uppercase tracking-widest text-gold2/70">
+                    <p className="px-4 pb-1 pt-2 text-xs font-semibold uppercase tracking-widest text-(--ab-gold)">
                       {GROUP_LABELS[entry.kind]}
                     </p>
                   )}
@@ -329,8 +329,8 @@ export default function CommandPaletteHost({
                     onMouseMove={() => setActiveIndex(i)}
                     className={`flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left ${
                       i === activeIndex
-                        ? 'bg-gold5/25 text-gold1'
-                        : 'text-grey1'
+                        ? 'bg-(--ab-gold)/16 text-(--ab-gold)'
+                        : 'text-(--ab-dim)'
                     }`}
                   >
                     <FontAwesomeIcon
@@ -341,12 +341,12 @@ export default function CommandPaletteHost({
                             ? faUser
                             : faShirt
                       }
-                      className="h-3.5 w-4 shrink-0 text-gold2/80"
+                      className="h-3.5 w-4 shrink-0 text-(--ab-gold)"
                     />
                     <span className="min-w-0 flex-1 truncate text-sm font-semibold">
                       {entry.label}
                     </span>
-                    <span className="shrink-0 max-w-[45%] truncate text-xs italic text-grey1">
+                    <span className="shrink-0 max-w-[45%] truncate text-xs italic text-(--ab-dim)">
                       {entry.sub}
                     </span>
                   </button>
@@ -356,7 +356,7 @@ export default function CommandPaletteHost({
             {loadingCatalog && results.length > 0 && (
               <li
                 role="status"
-                className="flex items-center gap-2.5 px-4 py-3 text-xs text-grey1"
+                className="flex items-center gap-2.5 px-4 py-3 text-xs text-(--ab-dim)"
               >
                 <Spinner className="h-3.5 w-3.5" />
                 Loading champions and skins…
@@ -366,12 +366,12 @@ export default function CommandPaletteHost({
           {catalogStatus === 'error' && (
             <div
               role="status"
-              className="flex items-center justify-between gap-3 border-t border-icon/20 px-4 py-2 text-sm text-grey1"
+              className="flex items-center justify-between gap-3 border-t border-white/12 px-4 py-2 text-sm text-(--ab-dim)"
             >
               Couldn’t load champions and skins.
               <button
                 type="button"
-                className="cursor-pointer py-2 font-semibold text-gold2 hover:text-gold1"
+                className="cursor-pointer py-2 font-semibold text-(--ab-gold) hover:text-white"
                 onClick={() => {
                   inputRef.current?.focus()
                   setCatalogStatus('loading')
@@ -382,7 +382,7 @@ export default function CommandPaletteHost({
             </div>
           )}
         </div>
-        <p className="mt-2 text-center text-xs text-grey1/80">
+        <p className="mt-2 text-center text-xs text-(--ab-dim)/80">
           ↑↓ to navigate · Enter to open · Esc to close
         </p>
       </div>

@@ -96,10 +96,10 @@ function SocialCallback() {
     <main className="flex min-h-[60vh] flex-col items-center justify-center gap-6 px-6 text-center">
       {error ? (
         <>
-          <h1 className="font-serif text-2xl font-bold text-gold1">
+          <h1 className="font-serif text-2xl font-bold text-white">
             Connection failed
           </h1>
-          <p className="max-w-md text-sm text-grey1">{error}</p>
+          <p className="max-w-md text-sm text-(--ab-dim)">{error}</p>
           <button
             onClick={() =>
               navigate({ to: '/profile', search: { tab: 'account' } })
@@ -112,7 +112,7 @@ function SocialCallback() {
       ) : (
         <>
           <Spinner className="h-8 w-8" />
-          <p className="text-sm text-grey1">Connecting your account…</p>
+          <p className="text-sm text-(--ab-gold)">Connecting your account…</p>
         </>
       )}
     </main>

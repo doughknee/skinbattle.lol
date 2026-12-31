@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { canonicalLink, ogMeta } from '~/lib/games/ogMeta'
 import PageHeader from '~/components/PageHeader'
+import { pageContainerFocused, panelCard, sectionTitleClass } from '~/lib/ui'
 
 // Plain-language terms for a free fan project: what the site is, the Riot
 // disclaimers, and the few rules that keep the rankings honest.
@@ -38,7 +39,7 @@ function Section({
 }) {
   return (
     <section className="py-7 first:pt-0 last:pb-0">
-      <h2 className="mb-3 font-sans text-xl font-bold tracking-tight text-white sm:text-2xl">
+      <h2 className={`${sectionTitleClass} mb-3`}>
         {title}
       </h2>
       <div className="space-y-4 leading-7 text-slate-300">{children}</div>
@@ -48,15 +49,14 @@ function Section({
 
 function TermsPage() {
   return (
-    <div className="container mx-auto max-w-3xl px-4 pt-24 pb-16 sm:px-6 md:pt-28">
+    <div className={pageContainerFocused}>
       <PageHeader
         eyebrow="The ground rules"
         title="Terms of Use"
         subtitle={`Effective ${EFFECTIVE}`}
-        className="mb-8 [&>p:first-child]:text-xs [&>p:first-child]:font-bold [&>p:first-child]:tracking-[0.18em] [&>p:first-child]:text-(--ab-gold) sm:[&>p:first-child]:text-sm sm:[&>p:first-child]:tracking-[0.28em]"
       />
 
-      <div className="animate-fade-up rounded-sm border border-white/10 bg-[#0a1220] divide-y divide-white/[0.07] p-6 wrap-anywhere sm:p-8">
+      <div className={`animate-fade-up ${panelCard} divide-y divide-white/[0.07] p-6 wrap-anywhere sm:p-8`}>
         <Section title="What this is">
           <p>
             skinbattle.lol is a free, non-commercial fan project for ranking
@@ -105,7 +105,7 @@ function TermsPage() {
             <Link
               to="/profile"
               search={{ tab: 'account' }}
-              className="text-(--ab-gold) underline underline-offset-4 hover:text-gold1"
+              className="text-(--ab-gold) underline underline-offset-4 hover:text-white"
             >
               Profile → Account
             </Link>
@@ -129,7 +129,7 @@ function TermsPage() {
             tracks the latest revision). Material changes will be noted on the{' '}
             <Link
               to="/releases"
-              className="text-(--ab-gold) underline underline-offset-4 hover:text-gold1"
+              className="text-(--ab-gold) underline underline-offset-4 hover:text-white"
             >
               Releases
             </Link>{' '}
@@ -138,7 +138,7 @@ function TermsPage() {
               href="https://github.com/doughknee/skinbattle.lol/issues"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-(--ab-gold) underline underline-offset-4 hover:text-gold1"
+              className="text-(--ab-gold) underline underline-offset-4 hover:text-white"
             >
               open an issue on GitHub
             </a>

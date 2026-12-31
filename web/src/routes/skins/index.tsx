@@ -9,6 +9,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons'
 import { fallbackToRaw, skinThumb } from '~/lib/img'
 import CatalogTabs, { catalogSort } from '~/components/CatalogTabs'
+import { btnSecondarySm, densityButton, densityTrack, pageContainerWide, panelCard } from '~/lib/ui'
 import Dropdown from '~/components/Dropdown'
 import EmptyState from '~/components/EmptyState'
 import ErrorState from '~/components/ErrorState'
@@ -73,7 +74,7 @@ function SkinCard({ skin, compact }: { skin: CatalogSkinEntry; compact: boolean 
     // Reserve the splash plus the caption even while the browser skips an
     // offscreen link. Its intrinsic size estimate never sizes the grid row.
     <li
-      className={`ab-catalog-card card-sheen-host group relative min-w-0 overflow-hidden rounded-md border border-white/10 bg-[#0a1220] hover:border-[#d6b66f]/55 focus-within:border-[#d6b66f]/55 before:block before:aspect-video ${compact ? 'pb-14' : 'pb-16'}`}
+      className={`${panelCard} ab-catalog-card card-sheen-host group relative min-w-0 overflow-hidden hover:border-(--ab-gold)/55 focus-within:border-(--ab-gold)/55 before:block before:aspect-video ${compact ? 'pb-14' : 'pb-16'}`}
     >
       <Link
         to="/skins/$slug"
@@ -163,23 +164,26 @@ function AllSkinsPage() {
   const compact = density === 'compact'
 
   return (
-    <div className="container mx-auto max-w-5xl px-6 pt-28 pb-16">
+    <div className={`${pageContainerWide} isolate`}>
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-96 bg-[radial-gradient(ellipse_70%_100%_at_25%_0%,color-mix(in_srgb,var(--ab-gold)_12%,transparent),transparent)]"
+      />
       <PageHeader
-        eyebrow="The catalog"
+        eyebrow="The Catalog"
         title="All Skins"
         subtitle={`Every League of Legends skin you can own: ${skins.length.toLocaleString()} across ${championCount} champions, not counting each champion's base look. Open any one for its rating, rank, and price.`}
-        className="mb-8"
       />
 
       <CatalogTabs current="/skins" />
 
       {/* Toolbar: search / sort / density - the same controls as the By
           Champion lens, so switching views doesn't switch idioms. */}
-      <div className="ab-catalog-toolbar mb-6 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 sm:grid-cols-[minmax(0,20rem)_11rem_auto_1fr] sm:gap-3">
-        <div className="relative col-span-full min-w-0 sm:col-span-1">
+      <div className="mb-6 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 sm:grid-cols-[minmax(0,20rem)_11rem_auto_1fr] sm:gap-3">
+        <div className="ab-catalog-toolbar relative col-span-full min-w-0 sm:col-span-1">
           <FontAwesomeIcon
             icon={faMagnifyingGlass}
-            className="pointer-events-none absolute left-3 top-1/2 h-3.5 -translate-y-1/2 text-gold2"
+            className="pointer-events-none absolute left-3 top-1/2 h-3.5 -translate-y-1/2 text-(--ab-gold)"
           />
           <input
             type="search"
@@ -187,10 +191,10 @@ function AllSkinsPage() {
             onChange={(e) => filterSkins(e.target.value)}
             placeholder="Filter skins…"
             aria-label="Filter skins"
-            className="block min-h-11 w-full bg-white/[0.04]! pr-4 pl-9 text-base placeholder-grey1 sm:text-sm"
+            className="block min-h-11 w-full rounded-full border border-white/12 bg-[#0a1220]! pr-4 pl-9 text-base placeholder-grey1 sm:text-sm"
           />
         </div>
-        <div className={catalogSort}>
+        <div className={`ab-catalog-toolbar ${catalogSort}`}>
           <Dropdown
             options={sortOptions}
             onSelect={(value) => {
@@ -203,13 +207,13 @@ function AllSkinsPage() {
             selectedValue={sortBy}
           />
         </div>
-        <div className="flex shrink-0 gap-1" role="group" aria-label="Grid density">
+        <div className={densityTrack} role="group" aria-label="Grid density">
           <button
             onClick={() => changeDensity('comfortable')}
             aria-label="Comfortable grid"
             aria-pressed={!compact}
             title="Comfortable grid"
-            className="grid size-11 shrink-0 cursor-pointer place-items-center aria-[pressed=false]:bg-white/[0.04]!"
+            className={densityButton}
           >
             <FontAwesomeIcon icon={faTableCellsLarge} className="h-4" />
           </button>
@@ -218,7 +222,7 @@ function AllSkinsPage() {
             aria-label="Compact grid"
             aria-pressed={compact}
             title="Compact grid"
-            className="grid size-11 shrink-0 cursor-pointer place-items-center aria-[pressed=false]:bg-white/[0.04]!"
+            className={densityButton}
           >
             <FontAwesomeIcon icon={faTableCells} className="h-4" />
           </button>
@@ -255,7 +259,7 @@ function AllSkinsPage() {
             <div className="mt-6 flex justify-center">
               <button
                 type="button"
-                className="min-h-11 cursor-pointer rounded-full border border-white/12 bg-white/[0.045] px-4 py-2 text-sm font-semibold text-[#e2e7f0] transition-colors hover:border-[#d6b66f]/50 hover:text-white"
+                className={btnSecondarySm}
                 onClick={() => setLimit((count) => count + PAGE_SIZE)}
               >
                 Show more skins ({remaining.toLocaleString('en-US')} remaining)

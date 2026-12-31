@@ -12,7 +12,8 @@ import {
 } from '~/components/PodiumCard'
 import ErrorState from '~/components/ErrorState'
 import JsonLd from '~/components/JsonLd'
-import ShareRanking, { rankingSurface } from '~/components/ShareRanking'
+import TabDock, { tabDockPill } from '~/components/TabDock'
+import ShareRanking from '~/components/ShareRanking'
 import { RankingSummary } from '~/components/Verdict'
 import { ChampionDetailSkeleton } from '~/components/Skeletons'
 import { fallbackToRaw, skinThumb } from '~/lib/img'
@@ -25,7 +26,7 @@ import {
   readSessionBattles,
   unfurlAsk,
 } from '~/lib/games/settle'
-import { btnGoldChamfer } from '~/lib/ui'
+import { btnChip, btnPrimarySm, pageContainerWide, panelCard } from '~/lib/ui'
 import type { RankingRow } from '~/lib/games/types'
 
 // The champion page is the site's widest answer surface: 173 of them, one per
@@ -265,7 +266,7 @@ function ChampionPage() {
   const unrated = wardrobe.length - rows.length
 
   return (
-    <div className={rankingSurface}>
+    <div className={pageContainerWide}>
       {/* The ranked list and this markup are built from the same `rows` array
           in the same order, so ItemList positions are the visible positions -
           nothing re-sorts on the client. */}
@@ -290,8 +291,22 @@ function ChampionPage() {
         ]}
       />
 
-      <header className="mb-4 md:mb-6">
-        <RankingHeading>
+      <header>
+        <nav aria-label="Breadcrumb" className="mb-2 text-sm font-semibold">
+          <ol className="flex flex-wrap items-center gap-2 text-grey1">
+            <li>
+              <Link
+                to="/champions"
+                className="inline-flex min-h-11 items-center transition duration-150 hover:text-white"
+              >
+                Champions
+              </Link>
+            </li>
+            <li aria-hidden className="text-icon/50">/</li>
+            <li aria-current="page" className="text-(--ab-gold)">{name}</li>
+          </ol>
+        </nav>
+        <RankingHeading eyebrow="Champion Rankings">
           Best {name} Skins{' '}
           {rows.length >= 3 && (
             <span className="whitespace-nowrap">
@@ -300,6 +315,22 @@ function ChampionPage() {
           )}
         </RankingHeading>
       </header>
+
+      <div className="mt-4 mb-6 flex justify-center">
+        <TabDock ariaLabel="Champion view">
+          {['Leaderboard', 'All Skins', 'Tier Drop'].map((label) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={view === label}
+              onClick={() => setView(label)}
+              className={tabDockPill(view === label)}
+            >
+              {label}
+            </button>
+          ))}
+        </TabDock>
+      </div>
 
       <VisualPodium
         rows={rows}
@@ -327,24 +358,6 @@ function ChampionPage() {
           championSlug={slug}
         />
       </RankingSummary>
-
-      <div
-        role="group"
-        aria-label={`${name} ranking views`}
-        className="mb-4 flex justify-center gap-1 border-b border-white/10 md:mb-6"
-      >
-        {['Leaderboard', 'All Skins', 'Tier Drop'].map((label) => (
-          <button
-            key={label}
-            type="button"
-            aria-pressed={view === label}
-            onClick={() => setView(label)}
-            className="-mb-px min-h-11 flex-1 cursor-pointer border-b-2 border-transparent py-2 font-sans text-sm font-bold text-(--ab-dim) transition-colors hover:bg-white/[0.03] hover:text-white aria-pressed:border-(--ab-gold) aria-pressed:bg-white/[0.04] aria-pressed:text-white md:flex-none md:px-6 md:text-base"
-          >
-            {label}
-          </button>
-        ))}
-      </div>
 
       {view === 'Leaderboard' && (
         <section aria-label={`${name} skin rankings`}>
@@ -382,7 +395,7 @@ function ChampionPage() {
                 type="button"
                 aria-pressed={sortBy === value}
                 onClick={() => setSortBy(value)}
-                className="min-h-11 cursor-pointer rounded-full border border-white/12 bg-white/[0.04] px-4 text-sm font-semibold text-[#c5cedd] transition-colors hover:border-[#d6b66f]/50 hover:text-white aria-pressed:border-[#d6b66f]/55 aria-pressed:bg-[#d6b66f]/14 aria-pressed:text-[#f3e6c8]"
+                className={`${btnChip} aria-pressed:border-(--ab-gold)/55 aria-pressed:bg-(--ab-gold)/15 aria-pressed:text-(--ab-gold)`}
               >
                 {label}
               </button>
@@ -396,7 +409,7 @@ function ChampionPage() {
                   key={skin.id}
                   to="/skins/$slug"
                   params={{ slug: skin.slug }}
-                  className="group relative flex min-w-0 flex-col overflow-hidden rounded-md border border-white/10 bg-[#0a1220] transition-colors hover:border-[#d6b66f]/55 focus-visible:inset-ring-2 focus-visible:inset-ring-white"
+                  className={`${panelCard} group relative flex min-w-0 flex-col overflow-hidden transition-colors hover:border-(--ab-gold)/55 focus-visible:inset-ring-2 focus-visible:inset-ring-white`}
                 >
                   <div className="aspect-video overflow-hidden">
                     <img
@@ -428,7 +441,7 @@ function ChampionPage() {
       )}
 
       {view === 'Tier Drop' && (
-        <section aria-label="Tier Drop" className="rounded-md border border-white/10 bg-[#0a1220] p-4 text-center md:p-6">
+        <section aria-label="Tier Drop" className={`${panelCard} p-4 text-center md:p-6`}>
           {wardrobe.length >= MIN_TIER_BOARD ? (
             <>
               <div className="mb-6 flex gap-1">
@@ -439,7 +452,7 @@ function ChampionPage() {
                     data-raw={skin.splashUrl}
                     onError={fallbackToRaw}
                     alt=""
-                    className="h-32 min-w-0 flex-1 rounded-md object-cover object-[50%_28%] md:h-52"
+                    className="h-32 min-w-0 flex-1 rounded-lg object-cover object-[50%_28%] md:h-52"
                   />
                 ))}
               </div>
@@ -447,7 +460,7 @@ function ChampionPage() {
                 to="/battle/tier-drop"
                 search={{ set: `champion:${champion.id}` }}
                 onClick={() => ctaClick('tier-drop')}
-                className={`${btnGoldChamfer} max-w-full py-3`}
+                className={`${btnPrimarySm} max-w-full py-3`}
               >
                 <FontAwesomeIcon icon={faLayerGroup} className="shrink-0" />
                 Rank all {wardrobe.length} {name} skins in Tier Drop
@@ -462,7 +475,7 @@ function ChampionPage() {
       )}
 
       {champion.lore && (
-        <details className="mt-10 rounded-md border border-white/10 bg-[#0a1220] px-4 text-(--ab-dim) transition-colors hover:border-[#d6b66f]/45">
+        <details className={`${panelCard} mt-10 px-4 text-(--ab-dim) transition-colors hover:border-(--ab-gold)/45`}>
           <summary className="min-h-11 cursor-pointer py-4 font-sans text-lg font-bold text-white hover:text-(--ab-gold)">
             About {name} · {champion.title}
           </summary>

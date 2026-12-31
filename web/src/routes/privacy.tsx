@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { canonicalLink, ogMeta } from '~/lib/games/ogMeta'
 import PageHeader from '~/components/PageHeader'
+import { pageContainerFocused, panelCard, sectionTitleClass } from '~/lib/ui'
 
 // Plain-language privacy policy. The site collects very little, so the page
 // says exactly what and why instead of hiding behind boilerplate. Keep this
@@ -40,7 +41,7 @@ function Section({
 }) {
   return (
     <section className="py-7 first:pt-0 last:pb-0">
-      <h2 className="mb-3 font-sans text-xl font-bold tracking-tight text-white sm:text-2xl">
+      <h2 className={`${sectionTitleClass} mb-3`}>
         {title}
       </h2>
       <div className="space-y-4 leading-7 text-slate-300">{children}</div>
@@ -50,15 +51,14 @@ function Section({
 
 function PrivacyPage() {
   return (
-    <div className="container mx-auto max-w-3xl px-4 pt-24 pb-16 sm:px-6 md:pt-28">
+    <div className={pageContainerFocused}>
       <PageHeader
         eyebrow="The fine print, in plain language"
         title="Privacy"
         subtitle={`Effective ${EFFECTIVE}`}
-        className="mb-8 [&>p:first-child]:text-xs [&>p:first-child]:font-bold [&>p:first-child]:tracking-[0.18em] [&>p:first-child]:text-(--ab-gold) sm:[&>p:first-child]:text-sm sm:[&>p:first-child]:tracking-[0.28em]"
       />
 
-      <div className="animate-fade-up rounded-sm border border-white/10 bg-[#0a1220] divide-y divide-white/[0.07] p-6 wrap-anywhere sm:p-8">
+      <div className={`animate-fade-up ${panelCard} divide-y divide-white/[0.07] p-6 wrap-anywhere sm:p-8`}>
         <Section title="The short version">
           <p>
             skinbattle.lol is a free, community-built fan project. There are
@@ -72,35 +72,35 @@ function PrivacyPage() {
 
         <Section title="What the site collects">
           <p>
-            <b className="text-gold1">Account details.</b> If you sign in, the
+            <b className="text-white">Account details.</b> If you sign in, the
             site's self-hosted sign-in service (Logto) stores your email
             address and username, plus your password or passkeys. Passwords
             and passkeys never touch the app itself.
           </p>
           <p>
-            <b className="text-gold1">Your battles.</b> Head-to-Head picks and
+            <b className="text-white">Your battles.</b> Head-to-Head picks and
             Tier Drop boards are stored against your account so your profile,
             your Mirror, and the community rankings work. That's the product.
           </p>
           <p>
-            <b className="text-gold1">A guest token.</b> If you play without
+            <b className="text-white">A guest token.</b> If you play without
             signing in, a random identifier is stored in a cookie and in your
             browser's local storage so your battles and streaks survive a
             refresh. It contains no personal information, and you can attach
             it to an account later by signing in.
           </p>
           <p>
-            <b className="text-gold1">Preferences and caches.</b> Your chosen
+            <b className="text-white">Preferences and caches.</b> Your chosen
             avatar, display username, and similar interface state live in your
             browser's local storage so pages paint instantly.
           </p>
           <p>
-            <b className="text-gold1">Server logs.</b> Like nearly every
+            <b className="text-white">Server logs.</b> Like nearly every
             website, the servers keep short-lived standard logs (IP address,
             user agent, requested URL) for debugging and abuse prevention.
           </p>
           <p>
-            <b className="text-gold1">Usage analytics.</b> PostHog, a
+            <b className="text-white">Usage analytics.</b> PostHog, a
             privacy-focused analytics service, records which pages are
             visited, what is clicked, and which errors are hit, so the site
             can tell what people actually use. It is sent no email and no
@@ -144,7 +144,7 @@ function PrivacyPage() {
             <Link
               to="/profile"
               search={{ tab: 'account' }}
-              className="text-(--ab-gold) underline underline-offset-4 hover:text-gold1"
+              className="text-(--ab-gold) underline underline-offset-4 hover:text-white"
             >
               Profile → Account
             </Link>
@@ -157,7 +157,7 @@ function PrivacyPage() {
               href="https://github.com/doughknee/skinbattle.lol/issues"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-(--ab-gold) underline underline-offset-4 hover:text-gold1"
+              className="text-(--ab-gold) underline underline-offset-4 hover:text-white"
             >
               open an issue on GitHub
             </a>{' '}
@@ -181,7 +181,7 @@ function PrivacyPage() {
               href="https://github.com/doughknee/skinbattle.lol/issues"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-(--ab-gold) underline underline-offset-4 hover:text-gold1"
+              className="text-(--ab-gold) underline underline-offset-4 hover:text-white"
             >
               open an issue on GitHub
             </a>

@@ -10,6 +10,7 @@ import {
   faVolumeHigh,
   faVolumeXmark,
 } from '@fortawesome/free-solid-svg-icons'
+import { btnChip } from '~/lib/ui'
 import { usePostHog } from '~/lib/posthog'
 import ErrorState from '~/components/ErrorState'
 import { toast } from '~/components/Toaster'
@@ -142,8 +143,7 @@ export const Route = createFileRoute('/battle/')({
   },
 })
 
-const control =
-  'inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 font-bold transition-colors hover:text-(--ab-gold) disabled:cursor-not-allowed disabled:text-(--ab-dim) disabled:opacity-70 min-[981px]:gap-2'
+const control = `${btnChip} whitespace-nowrap hover:border-(--ab-gold)/45! max-[1161px]:gap-1 max-[1161px]:px-2 max-[1161px]:text-xs min-[1161px]:px-3`
 const rankControl = `${control} col-start-2 row-start-1 justify-self-end text-right leading-tight min-[761px]:shrink-0`
 
 function shortName(row: RankingRow) {
@@ -171,10 +171,10 @@ function Challenger({
         data-raw={row.splashUrl}
         onError={fallbackToRaw}
         alt=""
-        className="h-8 w-[clamp(34px,10vw,54px)] shrink-0 rounded object-cover object-[center_38%] min-[761px]:w-9 min-[981px]:h-9 min-[981px]:w-11 min-[1161px]:h-10 min-[1161px]:w-[54px]"
+        className="h-8 w-[clamp(34px,10vw,54px)] shrink-0 rounded-md object-cover object-[center_38%] min-[761px]:w-9 min-[981px]:h-9 min-[981px]:w-11 min-[1161px]:h-10 min-[1161px]:w-[54px]"
       />
       <b className="text-(--ab-gold)">#{row.rank}</b>
-      <span className="hidden min-w-0 text-left leading-tight whitespace-normal min-[1161px]:line-clamp-2">
+      <span className="hidden min-w-0 text-left leading-tight whitespace-normal @min-[440px]:line-clamp-2">
         {shortName(row)}
       </span>
     </>
@@ -436,12 +436,12 @@ function BattlePage() {
           void refreshStandings()
         }}
       />
-      <div className="mx-auto grid h-[var(--ab-hud-height)] w-[calc(100%-2*clamp(16px,4vw,68px))] max-w-[1480px] grid-cols-[auto_1fr] grid-rows-[46px_44px] items-center gap-x-2 py-1 text-xs font-semibold tabular-nums min-[761px]:flex min-[761px]:justify-center min-[761px]:gap-2 min-[761px]:whitespace-nowrap min-[861px]:gap-3 min-[981px]:gap-[clamp(14px,1.5vw,32px)] min-[1161px]:text-sm min-[1600px]:text-base">
+      <div className="mx-auto grid h-[var(--ab-hud-height)] w-[calc(100%-2*clamp(16px,4vw,68px))] max-w-[1480px] grid-cols-[auto_1fr] grid-rows-[46px_44px] items-center gap-x-2 py-1 text-xs font-semibold tabular-nums min-[761px]:flex min-[761px]:justify-center min-[761px]:gap-2 min-[761px]:whitespace-nowrap min-[861px]:gap-3 min-[981px]:gap-[clamp(12px,1vw,20px)] min-[1161px]:text-sm min-[1600px]:text-base">
         <div
           ref={stripRef}
           role="group"
           aria-label={`${scope?.championName ?? 'Global'} top ${takeSize}`}
-          className="col-start-1 row-start-1 grid w-[clamp(184px,52vw,238px)] min-w-0 grid-cols-3 items-center gap-2 min-[761px]:w-[198px] min-[981px]:w-[252px] min-[981px]:gap-4 min-[1161px]:w-[min(50vw,760px)]"
+          className="@container col-start-1 row-start-1 grid w-[clamp(166px,52vw,238px)] min-w-0 grid-cols-3 items-center gap-2 min-[761px]:w-[198px] min-[981px]:w-[252px] min-[981px]:gap-4 min-[1161px]:w-[min(50vw,760px)]"
         >
           {standings.map((row) => (
             <Challenger
@@ -458,7 +458,10 @@ function BattlePage() {
             className={rankControl}
           >
             <FontAwesomeIcon icon={faCrown} className="shrink-0 text-(--ab-gold)" />
-            <span>{scope.championName} Rankings</span>
+            <span>
+              <span className="max-[1440px]:sr-only">{scope.championName} </span>
+              Rankings
+            </span>
           </Link>
         ) : (
           <Link to="/rankings/$slice" params={{ slice: 'all' }} className={rankControl}>
@@ -482,7 +485,7 @@ function BattlePage() {
               aria-expanded={takeOpen}
               aria-controls="personal-take"
               onClick={toggleTake}
-              className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full border border-[#d6b66f]/50 bg-[#d6b66f]/14 px-3 text-xs font-extrabold uppercase tracking-[0.08em] text-[#f3e6c8] transition-colors hover:border-(--ab-gold) hover:bg-(--ab-gold) hover:text-(--ab-base) aria-expanded:bg-(--ab-gold) aria-expanded:text-(--ab-base) min-[981px]:px-4"
+              className={`${control} aria-expanded:border-(--ab-gold)/45 aria-expanded:bg-(--ab-gold)/15 aria-expanded:text-[#f0d27a]`}
             >
               <FontAwesomeIcon icon={faCrown} className="h-3.5! shrink-0" /> My Top {takeSize}
             </button>
@@ -493,7 +496,7 @@ function BattlePage() {
             onClick={() => arenaRef.current?.shuffle()}
           >
             <FontAwesomeIcon icon={faShuffle} className="text-(--ab-gold)" />
-            <span className={unlocked ? 'max-[981px]:sr-only' : ''}>Shuffle</span>
+            <span className={unlocked ? 'max-[1161px]:sr-only' : ''}>Shuffle</span>
           </button>
           <button
             type="button"
@@ -501,11 +504,12 @@ function BattlePage() {
             disabled={!canUndo}
             onClick={() => void arenaRef.current?.undo()}
           >
-            <FontAwesomeIcon icon={faRotateLeft} className="text-(--ab-gold)" /> Undo
+            <FontAwesomeIcon icon={faRotateLeft} className="text-(--ab-gold)" />
+            <span className={unlocked ? 'max-[350px]:sr-only' : ''}>Undo</span>
           </button>
           <button
             type="button"
-            className={`${control} shrink-0 ${unlocked ? 'min-[981px]:w-[7.2em] min-[981px]:justify-start!' : 'w-[7.2em] justify-start!'}`}
+            className={`${control} shrink-0 ${unlocked ? 'min-[981px]:w-[9em]' : 'min-[370px]:w-[9em]'}`}
             aria-pressed={soundEnabled}
             onClick={toggleSound}
           >
@@ -513,11 +517,11 @@ function BattlePage() {
               icon={soundEnabled ? faVolumeHigh : faVolumeXmark}
               className="w-[1.5em] shrink-0 text-(--ab-gold)"
             />
-            <span className={unlocked ? 'max-[981px]:sr-only' : ''}>
+            <span className={unlocked ? 'max-[981px]:sr-only' : 'max-[370px]:sr-only'}>
               {soundEnabled === undefined ? 'Sound' : soundEnabled ? 'Sound on' : 'Sound off'}
             </span>
           </button>
-          <kbd className={`hidden items-center gap-1 rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1 font-sans text-xs text-(--ab-dim) ${unlocked ? '2xl:inline-flex' : 'xl:inline-flex'}`}>
+          <kbd className={`hidden min-h-11 items-center rounded-full border border-white/12 bg-[#0a1220] px-3 font-sans text-xs text-(--ab-dim) transition-colors hover:border-(--ab-gold)/45 ${unlocked ? '2xl:inline-flex' : 'xl:inline-flex'}`}>
             Keys 1 / 2
           </kbd>
         </div>

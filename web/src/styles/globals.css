@@ -745,15 +745,26 @@ html {
 }
 
 .ab-page-title {
-  color: #f4f6fb;
-  font: 800 var(--text-4xl)/1.1 var(--font-serif);
-  letter-spacing: -0.025em;
+  font-family: var(--font-serif);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  font-size: clamp(1.9rem, 4vw, 2.75rem);
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
 
-@media (min-width: 48rem) {
-  .ab-page-title { font-size: var(--text-5xl); }
+.ab-panel {
+  border-radius: 0.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #0a1220;
+}
+
+.ab-panel-gold {
+  border-radius: 0.5rem;
+  border: 1px solid rgba(214, 182, 111, 0.4);
+  background: #0a1220;
 }
 
 .ab-aura {
@@ -860,7 +871,10 @@ html {
   background: linear-gradient(135deg, color-mix(in srgb, currentColor 20%, transparent), #10192c);
 }
 .ab-mystery:hover { border-color: currentColor; }
-.cta-sheen { box-shadow: inset 0 1px rgba(255, 246, 214, 0.45), inset 0 -2px rgba(120, 90, 40, 0.55); }
+.cta-sheen {
+  box-shadow: inset 0 1px rgba(255, 246, 214, 0.45),
+    inset 0 -2px rgba(120, 90, 40, 0.55), var(--tw-shadow, 0 0 transparent);
+}
 
 /* Both catalog views use the same toolbar, including the shared Dropdown. */
 .ab-catalog-toolbar :is(input, button[aria-haspopup], button[aria-pressed]) {
@@ -916,14 +930,15 @@ html {
 .ab-btn-gold {
   position: relative;
   isolation: isolate;
-  overflow: clip;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
   background: var(--ab-gold);
   color: var(--ab-base);
-  clip-path: var(--ab-cut);
+  border-radius: 9999px;
+  clip-path: none;
   font-family: var(--font-sans);
   font-weight: 800;
   text-transform: uppercase;
@@ -934,7 +949,7 @@ html {
 }
 
 .ab-btn-gold:hover:not(:disabled) {
-  background: #e4c784;
+  background: #e5c882;
   transform: translateY(-1px);
 }
 
@@ -943,6 +958,7 @@ html {
     content: '';
     position: absolute;
     inset: 0;
+    border-radius: inherit;
     z-index: -1;
     pointer-events: none;
     background: linear-gradient(110deg, transparent 30%, #fff9dccc, transparent 70%);

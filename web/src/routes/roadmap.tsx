@@ -14,9 +14,18 @@ import {
   faTrophy,
   faWandMagicSparkles,
 } from '@fortawesome/free-solid-svg-icons'
+import PageHeader from '~/components/PageHeader'
+import {
+  btnChip,
+  btnPrimarySm,
+  btnSecondarySm,
+  eyebrowClass,
+  pageContainerFocused,
+  panelCard,
+  sectionTitleClass,
+} from '~/lib/ui'
 import ErrorState from '~/components/ErrorState'
 import { fetchRoadmap } from '~/lib/games/serverFns'
-import { btnChip, btnPrimarySm, btnSecondarySm } from '~/lib/ui'
 
 export const Route = createFileRoute('/roadmap')({
   loader: () => fetchRoadmap(),
@@ -48,7 +57,7 @@ export const Route = createFileRoute('/roadmap')({
 
 function StatChip({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-sm border border-white/10 bg-[#0a1220] flex flex-col justify-center px-2 py-4 text-center sm:p-5">
+    <div className={`${panelCard} flex flex-col justify-center px-2 py-4 text-center sm:p-5`}>
       <p className="text-xl font-extrabold tabular-nums text-(--ab-gold) sm:text-2xl md:text-3xl">
         {value}
       </p>
@@ -74,7 +83,7 @@ function Meter({
 }) {
   const pct = Math.max(0, Math.min(100, (value / goal) * 100))
   return (
-    <div className="rounded-sm border border-white/10 bg-[#0a1220] p-5">
+    <div className={`${panelCard} p-5`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h3 className="font-sans text-lg font-bold tracking-tight text-white">{title}</h3>
         <p className="text-sm font-semibold tabular-nums text-(--ab-live)">{detail}</p>
@@ -85,10 +94,10 @@ function Meter({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-label={title}
-        className="mt-4 h-2.5 bg-[#263449]"
+        className="mt-4 h-2.5 overflow-hidden rounded-full bg-[#263449]"
       >
         <div
-          className="h-full bg-(--ab-gold)"
+          className="h-full rounded-full bg-(--ab-gold)"
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -107,8 +116,8 @@ function Teaser({
   blurb: string
 }) {
   return (
-    <div className="flex gap-4 rounded-sm border border-white/10 bg-[#0a1220] p-5">
-      <div className="flex size-11 shrink-0 items-center justify-center rounded-sm border border-white/10 bg-white/[0.04]">
+    <div className={`flex gap-4 ${panelCard} p-5`}>
+      <div className="flex size-11 shrink-0 items-center justify-center rounded-full border border-(--ab-gold)/25 bg-(--ab-gold)/10">
         <FontAwesomeIcon icon={icon} className="h-5 text-(--ab-gold)" />
       </div>
       <div className="min-w-0 wrap-anywhere">
@@ -132,10 +141,10 @@ function Era({
 }) {
   return (
     <section className="animate-fade-up mt-10 sm:mt-14">
-      <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-(--ab-gold) sm:text-sm sm:tracking-[0.28em]">
+      <p className={`${eyebrowClass} mb-2`}>
         {kicker}
       </p>
-      <h2 className="mt-1 font-sans text-2xl font-bold tracking-tight text-white sm:text-3xl">{title}</h2>
+      <h2 className={`${sectionTitleClass} mt-1`}>{title}</h2>
       <p className="mt-2 max-w-2xl text-(--ab-dim)">{gate}</p>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         {teasers.map((t) => (
@@ -224,17 +233,12 @@ function RoadmapPage() {
   const n = (v: number) => v.toLocaleString('en-US')
 
   return (
-    <div className="container mx-auto max-w-4xl px-4 pt-24 pb-16 sm:px-6 md:pt-28">
-      <header className="animate-fade-up mb-8 max-w-3xl">
-        <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-(--ab-gold) sm:text-sm sm:tracking-[0.28em]">
-          Built in the open
-        </p>
-        <h1 className="ab-page-title">The Roadmap</h1>
-        <p className="mt-3 text-(--ab-dim) sm:text-lg">
-          Every battle you fight unlocks what comes next. Here is what is live,
-          what is loading, and exactly how close we are.
-        </p>
-      </header>
+    <div className={pageContainerFocused}>
+      <PageHeader
+        eyebrow="Built in the open"
+        title="The Roadmap"
+        subtitle="Every battle you fight unlocks what comes next. Here is what is live, what is loading, and exactly how close we are."
+      />
 
       <section
         aria-label="Live community totals"
@@ -248,7 +252,7 @@ function RoadmapPage() {
       </section>
 
       <section className="animate-fade-up mt-10 sm:mt-14">
-        <h2 className="font-sans text-2xl font-bold tracking-tight text-white sm:text-3xl">
+        <h2 className={sectionTitleClass}>
           Community milestones
         </h2>
         <p className="mt-2 max-w-2xl text-(--ab-dim)">
@@ -281,7 +285,7 @@ function RoadmapPage() {
       </section>
 
       <section className="animate-fade-up mt-10 sm:mt-14">
-        <h2 className="font-sans text-2xl font-bold tracking-tight text-white sm:text-3xl">
+        <h2 className={sectionTitleClass}>
           Already live
         </h2>
         <p className="mt-2 text-(--ab-dim)">
@@ -321,11 +325,11 @@ function RoadmapPage() {
         <p className="w-full text-(--ab-dim) sm:w-auto sm:flex-1">
           Every meter on this page moves one battle at a time.
         </p>
-        <Link to="/battle" className={`${btnPrimarySm} min-h-11 w-full sm:w-auto`}>
+        <Link to="/battle" className={`${btnPrimarySm} w-full sm:w-auto`}>
           <FontAwesomeIcon icon={faShuffle} className="h-4" />
           Fight one now
         </Link>
-        <Link to="/releases" className={`${btnSecondarySm} min-h-11 w-full sm:w-auto`}>
+        <Link to="/releases" className={`${btnSecondarySm} w-full sm:w-auto`}>
           What just shipped
         </Link>
       </div>

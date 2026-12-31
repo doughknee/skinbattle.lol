@@ -43,6 +43,8 @@ import {
   faVolumeXmark,
   faXmark,
 } from '@fortawesome/free-solid-svg-icons'
+import { btnPrimary, eyebrowClass, pageContainerFocused, panelCard, panelCardGold, sectionTitleClass } from '~/lib/ui'
+import { tabDockTrack } from '~/components/TabDock'
 import { usePostHog } from '~/lib/posthog'
 import ErrorState from '~/components/ErrorState'
 import {
@@ -149,12 +151,11 @@ export const Route = createFileRoute('/battle/tier-drop')({
 const TIERS: TierName[] = ['S', 'A', 'B', 'C', 'D']
 const MIN_PLACED = 4
 
-const iconAction = 'rounded-full flex size-11 min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center border border-white/12 bg-white/[0.05] text-(--ab-dim) transition-colors hover:border-[#d6b66f]/45 hover:text-(--ab-gold) focus-visible:outline-offset-[-3px]!'
-const field = 'rounded-md min-h-11 w-full border border-white/15 bg-(--ab-base) py-2 pr-3 text-base text-white placeholder:text-(--ab-dim) focus:border-[#d6b66f]/70 focus-visible:ring-2 focus-visible:ring-[#d6b66f]/20 focus-visible:outline-none! sm:text-sm'
-const panel = 'rounded-md border border-white/10 bg-[#0a1220]'
+const iconAction = 'rounded-full flex size-11 min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center border border-white/12 bg-[#0a1220] text-(--ab-dim) transition-colors hover:border-(--ab-gold)/45 hover:text-(--ab-gold) focus-visible:outline-offset-[-3px]!'
+const field = 'rounded-full min-h-11 w-full border border-white/12 bg-[#0a1220] py-2 pr-3 text-base text-white placeholder:text-(--ab-dim) focus:border-(--ab-gold)/60 focus-visible:ring-2 focus-visible:ring-(--ab-gold)/20 focus-visible:outline-none! sm:text-sm'
 
 // Keep the background separate so tiles can drag outside their zone.
-const zoneFrame = 'rounded-md pointer-events-none absolute inset-0 border transition-colors duration-150'
+const zoneFrame = 'rounded-lg pointer-events-none absolute inset-0 border transition-colors duration-150'
 const idleZone = 'border-white/10 bg-[#0a1220]'
 
 // Classic tier colors, kept muted enough to sit on the hextech canvas.
@@ -217,7 +218,7 @@ function DraggableTile({
   // gold-on-hover outline.
   const agree = compare ? compare.communityTier === compare.yourTier : false
   const ringClass = !compare
-    ? 'outline outline-icon/25 -outline-offset-2 transition-[outline-color] duration-150 group-hover:outline-gold2'
+    ? 'outline outline-icon/25 -outline-offset-2 transition-[outline-color] duration-150 group-hover:outline-(--ab-gold)'
     : `outline outline-2 -outline-offset-2 ${
         compare.hotTake
           ? 'outline-[#c8423a]'
@@ -286,7 +287,7 @@ function DraggableTile({
         draggable={false}
         className="pointer-events-none h-full w-full object-cover transition duration-300 group-hover:scale-105"
       />
-      <span className="pointer-events-none absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-hextech-black/95 to-transparent px-1 pb-0.5 pt-3 text-[11px] font-bold leading-tight text-gold1">
+      <span className="pointer-events-none absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-hextech-black/95 to-transparent px-1 pb-0.5 pt-3 text-[11px] font-bold leading-tight text-white">
         {skin.name}
       </span>
       {/* Border overlay — painted above the splash so a hover zoom can't clip it. */}
@@ -303,7 +304,7 @@ function DraggableTile({
           {compare.communityTier}
         </motion.span>
       ) : (
-        <span className="pointer-events-none absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-hextech-black/70 text-[11px] text-gold2 opacity-0 transition duration-150 group-hover:opacity-100">
+        <span className="pointer-events-none absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-hextech-black/70 text-[11px] text-(--ab-gold) opacity-0 transition duration-150 group-hover:opacity-100">
           <FontAwesomeIcon icon={faMagnifyingGlassPlus} />
         </span>
       )}
@@ -342,7 +343,7 @@ const AXIS_LABEL: Record<ReelItem['axis'], string> = {
   rarity: 'Rarity',
 }
 const AXIS_TONE: Record<ReelItem['axis'], string> = {
-  champion: 'border-gold2/60 text-gold1',
+  champion: 'border-(--ab-gold)/60 text-[#f0d27a]',
   line: 'border-blue3/60 text-blue1',
   year: 'border-[#3fa05a]/70 text-[#7fd49a]',
   price: 'border-[#d98a2b]/70 text-[#e8b365]',
@@ -437,14 +438,14 @@ function TierListLanding({ state }: { state: TierListState }) {
   const dailyTitle = state.board.title.replace(/^Rank /, '')
   const splash = state.board.skins[0]?.splashUrl
   const done = !!state.submitted
-  const actionCard = `${panel} group flex min-h-11 min-w-0 cursor-pointer items-center gap-4 p-5 text-left transition-colors hover:border-[#d6b66f]/50 hover:bg-[#101c30] disabled:opacity-50`
+  const actionCard = `${panelCard} group flex min-h-11 min-w-0 cursor-pointer items-center gap-4 p-5 text-left transition-colors hover:border-(--ab-gold)/45 hover:bg-[#101c30] disabled:opacity-50`
   const actionIcon = 'grid size-11 shrink-0 place-items-center rounded-full bg-white/[0.05] text-(--ab-gold) transition-colors group-hover:bg-(--ab-gold)/10'
 
   return (
-    <div className="container mx-auto max-w-3xl px-6 pt-28 pb-16">
+    <div className={pageContainerFocused}>
       <GameBreadcrumb label="Tier Drop" completedIds={completedDailyIds(sweep)} />
-      <header className="animate-fade-up mb-8">
-        <p className="mb-2 text-sm font-semibold uppercase tracking-[0.3em] text-gold2">
+      <header className="animate-fade-up mb-5">
+        <p className={`${eyebrowClass} mb-2`}>
           <FontAwesomeIcon icon={faLayerGroup} className="mr-2 h-3.5" />
           Daily · rank some skins
         </p>
@@ -484,7 +485,7 @@ function TierListLanding({ state }: { state: TierListState }) {
               : { scale: 1.01, transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] } }
           }
           whileTap={reduce ? undefined : { scale: 0.99, transition: { duration: 0.08 } }}
-          className="ab-art-card group relative flex min-h-64 w-full cursor-pointer items-center overflow-hidden rounded-md border border-white/12 bg-[#0a1220] p-5 text-left transition-colors after:hidden hover:border-[#d6b66f]/60 focus-visible:outline-offset-[-4px]! disabled:opacity-60 sm:min-h-72 sm:p-8"
+          className={`${panelCardGold} ab-art-card group relative flex min-h-64 w-full cursor-pointer items-center overflow-hidden p-5 text-left transition-colors after:hidden hover:border-(--ab-gold)/60 focus-visible:outline-offset-[-4px]! disabled:opacity-60 sm:min-h-72 sm:p-8`}
         >
           {splash && (
             <img
@@ -505,7 +506,7 @@ function TierListLanding({ state }: { state: TierListState }) {
             <span className="text-shadow-hero max-w-[13ch] font-sans text-3xl font-bold leading-tight tracking-tight text-balance text-white [overflow-wrap:anywhere] sm:text-5xl">
               {dailyTitle}
             </span>
-            <span className={`${dailyCta} [overflow-wrap:anywhere] group-hover:bg-[#e4c784] group-focus-visible:bg-[#e4c784]`}>
+            <span className={`${btnPrimary} max-w-full py-2 [overflow-wrap:anywhere] group-hover:bg-[#e5c882]! group-focus-visible:bg-[#e5c882]!`}>
               {done ? 'View your ranking' : `Rank ${dailyTitle}`}
               <FontAwesomeIcon icon={faArrowRight} className="shrink-0 transition-transform group-hover:translate-x-1" />
             </span>
@@ -702,9 +703,9 @@ function RandomCase({
 
         <div ref={viewportRef} className="relative w-full max-w-3xl overflow-x-hidden">
           {/* center reticle */}
-          <div className="pointer-events-none absolute inset-y-0 left-1/2 z-20 w-px -translate-x-1/2 bg-gold1" />
-          <div className="pointer-events-none absolute left-1/2 top-0 z-20 h-0 w-0 -translate-x-1/2 border-x-8 border-t-8 border-x-transparent border-t-gold1" />
-          <div className="pointer-events-none absolute bottom-0 left-1/2 z-20 h-0 w-0 -translate-x-1/2 border-x-8 border-b-8 border-x-transparent border-b-gold1" />
+          <div className="pointer-events-none absolute inset-y-0 left-1/2 z-20 w-px -translate-x-1/2 bg-[#f0d27a]" />
+          <div className="pointer-events-none absolute left-1/2 top-0 z-20 h-0 w-0 -translate-x-1/2 border-x-8 border-t-8 border-x-transparent border-t-[#f0d27a]" />
+          <div className="pointer-events-none absolute bottom-0 left-1/2 z-20 h-0 w-0 -translate-x-1/2 border-x-8 border-b-8 border-x-transparent border-b-[#f0d27a]" />
           {/* edge fades */}
           <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-20 bg-gradient-to-r from-hextech-black to-transparent" />
           <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-20 bg-gradient-to-l from-hextech-black to-transparent" />
@@ -729,7 +730,7 @@ function RandomCase({
               <div
                 key={i}
                 style={{ width: CARD_W }}
-                className={`rounded-md flex h-32 shrink-0 flex-col items-center justify-center gap-2 border bg-[#0a1220] px-2 text-center transition-[transform,box-shadow,opacity] duration-300 ${AXIS_TONE[item.axis]} ${
+                className={`rounded-lg flex h-32 shrink-0 flex-col items-center justify-center gap-2 border bg-[#0a1220] px-2 text-center transition-[transform,box-shadow,opacity] duration-300 ${AXIS_TONE[item.axis]} ${
                   landed && i === TARGET_INDEX
                     ? 'scale-110 shadow-[0_0_28px_rgba(214,170,74,0.55)]'
                     : landed
@@ -1024,18 +1025,18 @@ function Builder({
 
   return (
     <>
-      <div className="container mx-auto max-w-4xl px-4 pt-28 pb-16 md:px-6">
+      <div className={`${pageContainerFocused} max-w-4xl!`}>
       <GameBreadcrumb label="Tier Drop" completedIds={completedDailyIds(sweep)} />
       {banner}
       <header className="animate-fade-up mb-6">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm font-semibold uppercase tracking-[0.3em] text-gold2">
+          <p className={eyebrowClass}>
             <FontAwesomeIcon icon={faLayerGroup} className="mr-2 h-3.5" />
             Tier Drop
           </p>
           <div className="flex items-center gap-3">
             {rankedCount > 0 && (
-              <p className="flex items-center gap-1.5 text-sm font-bold text-gold2">
+              <p className="flex items-center gap-1.5 text-sm font-bold text-(--ab-gold)">
                 <FontAwesomeIcon icon={faFire} className="h-3.5" />
                 <span className="tabular-nums">
                   <AnimatedNumber value={rankedCount} /> ranked this session
@@ -1115,7 +1116,7 @@ function Builder({
                         animate={{ opacity: 1, y: 0, scale: 1, rotate: 0 }}
                         exit={{ opacity: 0, scale: 0.4 }}
                         transition={{ type: 'spring', stiffness: 460, damping: 17 }}
-                        className="pointer-events-none absolute -top-2.5 left-1/2 z-10 -translate-x-1/2 text-gold1 drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]"
+                        className="pointer-events-none absolute -top-2.5 left-1/2 z-10 -translate-x-1/2 text-(--ab-gold) drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]"
                       >
                         <FontAwesomeIcon icon={faCrown} className="h-3.5" />
                       </motion.span>
@@ -1168,7 +1169,7 @@ function Builder({
         {!locked && (
           <section className="mt-6">
           <div className="mb-2 flex items-center justify-between">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold2/80">
+            <p className={eyebrowClass}>
               Not yet placed
             </p>
             <p className="text-xs text-grey1 tabular-nums">
@@ -1211,7 +1212,7 @@ function Builder({
         <>
           {challengeActive && challenge && (
             <section className="mt-10">
-              <h2 className="mb-3 text-center font-sans text-lg font-bold text-white">
+              <h2 className={`${sectionTitleClass} mb-3 text-center`}>
                 How {challenge.sharerName ?? 'they'} ranked it
               </h2>
               <TierShowcase ranking={challenge.ranking} />
@@ -1246,7 +1247,7 @@ function Builder({
             <Link
               to="/rankings/$slice"
               params={{ slice: 'all' }}
-              className="inline-flex min-h-11 min-w-11 items-center text-sm text-grey1 underline-offset-2 transition duration-150 hover:text-gold1 hover:underline"
+              className="inline-flex min-h-11 min-w-11 items-center text-sm text-grey1 underline-offset-2 transition duration-150 hover:text-white hover:underline"
             >
               See the full rankings your verdicts build →
             </Link>
@@ -1367,7 +1368,7 @@ function SkinZoom({
         data-raw={skin.splashUrl}
         onError={fallbackToRaw}
         alt={`${skin.name} splash art`}
-        className="rounded-md max-h-[60vh] max-w-full border border-white/12 object-contain shadow-2xl"
+        className="rounded-lg max-h-[60vh] max-w-full border border-white/12 object-contain shadow-2xl"
       />
 
       <div className="text-center">
@@ -1385,7 +1386,7 @@ function SkinZoom({
           </div>
           {compare.agreementPct !== null && (
             <p className="text-sm text-grey1">
-              <FontAwesomeIcon icon={faUsers} className="mr-1.5 h-3 text-gold2/70" />
+              <FontAwesomeIcon icon={faUsers} className="mr-1.5 h-3 text-(--ab-gold)/70" />
               {compare.agreementPct}% of players placed it in {compare.yourTier}
             </p>
           )}
@@ -1407,7 +1408,7 @@ function SkinZoom({
               onClick={() => onPlace(t)}
               aria-label={`Place in tier ${t}`}
               className={`rounded-full flex min-h-11 w-11 cursor-pointer items-center justify-center font-serif text-lg font-bold outline -outline-offset-2 focus-visible:outline-offset-[-4px]! transition duration-150 hover:brightness-110 ${TIER_TONE[t]} ${
-                currentTier === t ? 'outline-2 outline-gold1' : 'outline-transparent'
+                currentTier === t ? 'outline-2 outline-[#f0d27a]' : 'outline-transparent'
               }`}
             >
               {t}
@@ -1506,7 +1507,7 @@ function BoardPicker({
             onClick={onClose}
           />
           <motion.div
-            className="relative flex h-[85dvh] max-h-[85dvh] w-full max-w-lg flex-col rounded-xl border border-white/12 bg-[#0b1322] shadow-2xl sm:h-[38rem]"
+            className={`${panelCard} relative flex h-[85dvh] max-h-[85dvh] w-full max-w-lg flex-col shadow-2xl sm:h-[38rem]`}
             initial={{ opacity: 0, scale: 0.96, y: 28 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 28 }}
@@ -1530,7 +1531,7 @@ function BoardPicker({
               </button>
             </header>
 
-            <div className="flex flex-wrap gap-1.5 px-4 pt-3">
+            <div role="group" aria-label="Set type" className={`${tabDockTrack} mt-3 max-w-[calc(100%-2rem)]! min-w-0 shrink-0 self-center overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}>
               {PICKER_TABS.map((t) => (
                 <button
                   key={t.key}
@@ -1538,14 +1539,15 @@ function BoardPicker({
                     setTab(t.key)
                     setQ('')
                   }}
-                  className={`relative min-h-11 min-w-11 cursor-pointer rounded-full px-3 py-1.5 text-sm font-bold transition-colors duration-150 focus-visible:outline-offset-[-3px]! ${
-                    tab === t.key ? 'text-gold1' : 'text-(--ab-dim) hover:text-(--ab-gold)'
+                  aria-pressed={tab === t.key}
+                  className={`relative min-h-11 min-w-11 shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors duration-150 focus-visible:outline-offset-[-3px]! sm:text-sm ${
+                    tab === t.key ? 'text-[#f0d27a]' : 'text-[#c8d1e0] hover:bg-white/[0.04] hover:text-white'
                   }`}
                 >
                   {tab === t.key && (
                     <motion.span
                       layoutId="picker-tab"
-                      className="absolute inset-0 rounded-full border border-[#d6b66f]/50 bg-[#d6b66f]/16"
+                      className="absolute inset-0 rounded-full bg-(--ab-gold)/16 inset-ring inset-ring-(--ab-gold)/45"
                       transition={{ type: 'spring', stiffness: 420, damping: 34 }}
                     />
                   )}
@@ -1600,7 +1602,7 @@ function BoardPicker({
                           <button
                             disabled={busy}
                             onClick={() => onPick(o.boardId)}
-                            className={`${panel} flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left text-sm text-gold1 transition-colors hover:border-[#d6b66f]/45 hover:bg-[#132035] focus-visible:outline-offset-[-3px]! disabled:cursor-wait disabled:opacity-50`}
+                            className={`${panelCard} flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left text-sm text-white transition-colors hover:border-(--ab-gold)/45 hover:bg-[#132035] focus-visible:outline-offset-[-3px]! disabled:cursor-wait disabled:opacity-50`}
                           >
                             <span className="truncate font-semibold">{o.label}</span>
                             <span className="shrink-0 text-xs tabular-nums text-grey1">
@@ -1616,7 +1618,7 @@ function BoardPicker({
             </div>
 
             {busy && (
-              <div className="border-t border-icon/15 py-2 text-center text-xs font-semibold text-gold2">
+              <div className="border-t border-icon/15 py-2 text-center text-xs font-semibold text-(--ab-gold)">
                 Dealing your board…
               </div>
             )}
@@ -1831,21 +1833,21 @@ function VerdictSummary({ rows }: { rows: TierResultRow[] }) {
       initial={{ opacity: 0, y: -8, scale: 0.97 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ type: 'spring', stiffness: 260, damping: 22 }}
-      className={`${panel} mb-6 p-4 text-center`}
+      className={`${panelCard} mb-6 p-4 text-center`}
     >
         <p className="font-sans text-lg font-bold text-white">
           You agree with the community on{' '}
-          <span className="tabular-nums text-gold2">
+          <span className="tabular-nums text-(--ab-gold)">
             <AnimatedNumber value={matched} />
           </span>{' '}
           of {total}
         </p>
-        <p className="mt-1 text-sm text-gold2">{taste}</p>
+        <p className="mt-1 text-sm text-(--ab-gold)">{taste}</p>
         {boldest.row && boldest.d >= 2 && (
           <p className="mt-2 text-sm text-grey1">
-            <FontAwesomeIcon icon={faFire} className="mr-1.5 h-3 text-gold2" />
+            <FontAwesomeIcon icon={faFire} className="mr-1.5 h-3 text-(--ab-gold)" />
             Boldest call:{' '}
-            <span className="font-bold text-gold1">{boldest.row.name}</span>. You
+            <span className="font-bold text-white">{boldest.row.name}</span>. You
             said {boldest.row.yourTier}, they rank it {boldest.row.communityTier}.
           </p>
         )}
@@ -1869,7 +1871,7 @@ function TierShowcase({ ranking }: { ranking: SharedRankingRow[] }) {
             >
               {t}
             </span>
-            <div className={`${panel} flex min-h-[3.75rem] min-w-0 flex-1 flex-wrap content-center items-center gap-2 p-2`}>
+            <div className={`${panelCard} flex min-h-[3.75rem] min-w-0 flex-1 flex-wrap content-center items-center gap-2 p-2`}>
               {skins.map((r) => (
                 <button
                   key={r.skinId}
@@ -1916,10 +1918,10 @@ function RevealView({
 }) {
   const sweep = useDailySweep()
   return (
-    <div className="container mx-auto max-w-3xl px-4 pt-28 pb-16 md:px-6">
+    <div className={pageContainerFocused}>
       <GameBreadcrumb label="Tier Drop" completedIds={completedDailyIds(sweep)} />
       <header className="animate-fade-up mb-6 text-center">
-        <p className="mb-2 text-sm font-semibold uppercase tracking-[0.3em] text-gold2">
+        <p className={`${eyebrowClass} mb-2`}>
           <FontAwesomeIcon icon={faShareNodes} className="mr-2 h-3.5" />
           Shared tier list
         </p>
@@ -1950,8 +1952,8 @@ function RevealView({
 
 function ShareNotice({ children }: { children: ReactNode }) {
   return (
-    <div className={`${panel} mb-6 flex items-center gap-2 px-4 py-3 text-sm text-gold1 [overflow-wrap:anywhere]`}>
-      <FontAwesomeIcon icon={faShareNodes} className="h-3.5 shrink-0 text-gold2" />
+    <div className={`${panelCard} mb-6 flex items-center gap-2 px-4 py-3 text-sm text-white [overflow-wrap:anywhere]`}>
+      <FontAwesomeIcon icon={faShareNodes} className="h-3.5 shrink-0 text-(--ab-gold)" />
       <span>{children}</span>
     </div>
   )
@@ -2002,8 +2004,8 @@ function Choice({
       onClick={onClick}
       className={`flex min-h-11 min-w-0 cursor-pointer items-start gap-2.5 px-3 py-2 text-left transition duration-150 focus-visible:outline-offset-[-3px]! ${
         active
-          ? 'rounded-md border border-[#d6b66f]/50 bg-[#d6b66f]/12'
-          : `${panel} hover:border-[#d6b66f]/45`
+          ? 'rounded-lg border border-(--ab-gold)/45 bg-(--ab-gold)/12'
+          : `${panelCard} hover:border-(--ab-gold)/45`
       }`}
       aria-pressed={active}
     >
@@ -2018,7 +2020,7 @@ function Choice({
         <FontAwesomeIcon icon={faCheck} />
       </span>
       <span className="flex flex-col">
-        <span className={`font-bold ${active ? 'text-gold1' : 'text-grey1'}`}>{title}</span>
+        <span className={`font-bold ${active ? 'text-[#f0d27a]' : 'text-grey1'}`}>{title}</span>
         <span className="text-xs text-grey1">{desc}</span>
       </span>
     </button>
@@ -2137,13 +2139,13 @@ function SharePanel({
       ) : (
         <motion.section
           key="share-panel"
-          className={`${panel} mt-8 overflow-hidden p-4`}
+          className={`${panelCard} mt-8 overflow-hidden p-4`}
           initial={{ opacity: 0, y: 16, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 12, transition: { duration: 0.18 } }}
           transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
         >
-          <h2 className="mb-3 font-sans text-lg font-bold text-white">
+          <h2 className={`${sectionTitleClass} mb-3`}>
         <FontAwesomeIcon icon={faShareNodes} className="mr-2 h-4" />
         Share your tier list
       </h2>
@@ -2208,11 +2210,11 @@ function SharePanel({
           {canShare ? 'Share link' : 'Copy link'}
         </button>
         <button onClick={downloadImage} disabled={busy} className={dailySecondary}>
-          <FontAwesomeIcon icon={faDownload} className="h-3.5 text-gold2" />
+          <FontAwesomeIcon icon={faDownload} className="h-3.5 text-(--ab-gold)" />
           Download image
         </button>
         <button onClick={copyImage} disabled={busy} className={dailySecondary}>
-          <FontAwesomeIcon icon={faImage} className="h-3.5 text-gold2" />
+          <FontAwesomeIcon icon={faImage} className="h-3.5 text-(--ab-gold)" />
           Copy image
         </button>
       </div>

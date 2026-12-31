@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faPalette } from '@fortawesome/free-solid-svg-icons'
+import { pageContainerFocused } from '~/lib/ui'
 import { usePostHog } from '~/lib/posthog'
 import ErrorState from '~/components/ErrorState'
 import { toast } from '~/components/Toaster'
@@ -180,7 +181,7 @@ function ChromaVisionPage() {
   const animateFrom = loadedWith.current.guessCount
 
   return (
-    <div className="container mx-auto max-w-3xl px-6 pt-28 pb-16 [&>header>p:first-child]:text-xs [&>header>p:first-child]:tracking-[0.16em] sm:[&>header>p:first-child]:text-sm sm:[&>header>p:first-child]:tracking-[0.3em]">
+    <div className={pageContainerFocused}>
       <GameBreadcrumb label="Chroma Vision" completedIds={completedDailyIds(sweep)} />
       <GuessHeader
         title="Chroma Vision"
@@ -221,7 +222,7 @@ function ChromaVisionPage() {
               <span>
                 <FontAwesomeIcon
                   icon={faPalette}
-                  className="mr-1.5 h-3 text-gold2"
+                  className="mr-1.5 h-3 text-(--ab-gold)"
                 />
                 Wrong guesses sharpen the mosaic. Gold
                 means right champion, wrong skin. Cyan means the right skin line.

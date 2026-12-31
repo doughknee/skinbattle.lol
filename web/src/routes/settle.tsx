@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react'
 import { usePostHog } from '~/lib/posthog'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faFlaskVial, faShuffle } from '@fortawesome/free-solid-svg-icons'
+import PageHeader from '~/components/PageHeader'
+import { btnChip, btnSecondarySm, pageContainerFocused, panelCard } from '~/lib/ui'
 import ErrorState from '~/components/ErrorState'
-import { btnChip, btnSecondarySm } from '~/lib/ui'
 import { fetchSettleHub } from '~/lib/games/serverFns'
 import { ogMeta } from '~/lib/games/ogMeta'
 import { robotsMeta } from '~/lib/games/seo'
@@ -76,17 +77,14 @@ function SettlePage() {
   }, [posthog])
 
   return (
-    <div className="container mx-auto max-w-4xl px-4 pt-24 pb-16 sm:px-6 md:pt-28">
-      <header className="animate-fade-up mb-8">
-        <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-(--ab-gold) sm:text-sm sm:tracking-[0.28em]">
-          Help settle
-        </p>
-        <h1 className="ab-page-title">Rankings that need you</h1>
+    <div className={pageContainerFocused}>
+      <PageHeader eyebrow="Help settle" title="Rankings that need you" className="mb-5" />
+      <div className="animate-fade-up mb-8">
         <p className="sr-only">
           {n(counts.provisional)} live rankings need votes · {n(counts.empty)} awaiting
           a first battle · {n(counts.settled)} settled
         </p>
-        <div aria-hidden="true" className="my-5 grid grid-cols-3 gap-2 sm:gap-3">
+        <div aria-hidden="true" className="mb-5 grid grid-cols-3 gap-2 sm:gap-3">
           {[
             { label: 'Live · Needs Votes', count: counts.provisional, tone: 'text-(--ab-live)' },
             { label: 'Awaiting First Battle', count: counts.empty, tone: 'text-slate-200' },
@@ -94,7 +92,7 @@ function SettlePage() {
           ].map(({ label, count, tone }) => (
             <div
               key={label}
-              className="rounded-sm border border-white/10 bg-[#0a1220] px-2 py-3 text-center sm:py-4"
+              className={`${panelCard} px-2 py-3 text-center sm:py-4`}
             >
               <p className={`text-2xl font-extrabold tabular-nums sm:text-3xl ${tone}`}>
                 {n(count)}
@@ -112,14 +110,14 @@ function SettlePage() {
           Each signed-out voter counts as half.{' '}
           <Link
             to="/methodology"
-            className="text-(--ab-gold) underline underline-offset-2 transition duration-150 hover:text-gold1"
+            className="text-(--ab-gold) underline underline-offset-2 transition duration-150 hover:text-white"
           >
             How a ranking settles
           </Link>
         </p>
-      </header>
+      </div>
 
-      <ol className="rounded-sm border border-white/10 bg-[#0a1220] divide-y divide-white/[0.07] empty:hidden">
+      <ol className={`${panelCard} divide-y divide-white/[0.07] empty:hidden`}>
         {shown.map((row) => (
           <li
             key={row.championId}
@@ -192,7 +190,7 @@ function SettlePage() {
           No rankings need votes right now. Explore the{' '}
           <Link
             to="/champions"
-            className="text-(--ab-gold) underline underline-offset-2 hover:text-gold1"
+            className="text-(--ab-gold) underline underline-offset-2 hover:text-white"
           >
             champion pages
           </Link>

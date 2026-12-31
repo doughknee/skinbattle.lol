@@ -19,7 +19,7 @@ export default function ErrorState({
   return (
     <div className="mx-auto max-w-2xl px-4 pt-28 pb-20 sm:px-6 md:pt-36">
       <StatePanel icon={faTriangleExclamation} danger>
-        <h1 className="font-serif text-3xl font-bold text-balance text-gold1">{title}</h1>
+        <h1 className="ab-page-title">{title}</h1>
         {message && <p className="mt-3 max-w-md leading-relaxed text-(--ab-dim)">{message}</p>}
         {(retry || back) && (
           <div className="mt-8 flex w-full flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">

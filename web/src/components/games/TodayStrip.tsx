@@ -16,6 +16,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons'
 import { msToNextReset } from '~/lib/games/dailyTz'
 import type { DailyHubState, DailySweepItem, DailySweepState, HubGame } from '~/lib/games/types'
+import { eyebrowClass, panelCard, sectionTitleClass } from '~/lib/ui'
 
 // The "more ways to play" strip that lives at the bottom of every game page -
 // the old games hub, compacted into a mode switcher. Head-to-Head (endless)
@@ -68,7 +69,7 @@ const GAME_CARDS: Record<
 // The entire row is a link except for the mode being played.
 type Tone = 'flagship' | 'fresh' | 'active' | 'done' | 'current'
 
-const modeGroup = 'divide-y divide-white/[0.07] overflow-hidden rounded-sm border border-white/10 bg-[#0a1220]'
+const modeGroup = `${panelCard} divide-y divide-white/[0.07] overflow-hidden`
 const cardTone: Record<Tone, string> = {
   flagship: 'border-l-(--ab-gold)/65',
   fresh: 'border-l-(--ab-gold)/40',
@@ -77,7 +78,7 @@ const cardTone: Record<Tone, string> = {
   done: 'border-l-emerald-400/30',
 }
 
-const pill = 'inline-flex max-w-full items-center gap-1.5 rounded-sm border px-2.5 py-1 text-xs font-semibold'
+const pill = 'inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold'
 const goldPill = `${pill} border-(--ab-gold)/25 bg-(--ab-gold)/5 text-(--ab-gold)`
 const playPill = `${goldPill} min-h-11 transition-colors group-hover:bg-(--ab-gold)/10`
 
@@ -102,7 +103,7 @@ function ModeCard({
   const row = `flex min-h-11 min-w-0 flex-wrap items-center gap-3 border-l-2 px-4 py-3 sm:flex-nowrap sm:gap-4 sm:py-4 ${cardTone[tone]}`
   const body = (
     <>
-      <div className="relative grid size-11 shrink-0 place-items-center rounded-sm border border-white/10 bg-white/[0.025]">
+      <div className="relative grid size-11 shrink-0 place-items-center rounded-md border border-white/10 bg-white/[0.025]">
         <FontAwesomeIcon
           icon={icon}
           className={`h-5 ${lit ? 'text-(--ab-gold)' : 'text-(--ab-dim)'}`}
@@ -144,7 +145,7 @@ function ModeCard({
 function HereChip() {
   return (
     <span className={`${pill} border-white/15 bg-white/5 text-(--ab-dim)`}>
-      <span className="h-1.5 w-1.5 rounded-full bg-gold2" aria-hidden />
+      <span className="h-1.5 w-1.5 rounded-full bg-(--ab-gold)" aria-hidden />
       You're here
     </span>
   )
@@ -173,7 +174,7 @@ function HeadToHeadCard({
         ) : (
           <>
             <p className="flex items-center gap-1.5 text-xs font-semibold text-(--ab-dim)">
-              <FontAwesomeIcon icon={faBolt} className="h-3.5 text-gold2" />
+              <FontAwesomeIcon icon={faBolt} className="h-3.5 text-(--ab-gold)" />
               {quickBattle.communityBattles > 0
                 ? `${quickBattle.communityBattles.toLocaleString('en-US')} battles & counting`
                 : 'Quick, endless, no signup'}
@@ -210,7 +211,7 @@ function TierListCard({ current, done }: { current: boolean; done: boolean }) {
         ) : (
           <>
             <p className="flex items-center gap-1.5 text-xs font-semibold text-(--ab-dim)">
-              <FontAwesomeIcon icon={faLayerGroup} className="h-3.5 text-gold2" />
+              <FontAwesomeIcon icon={faLayerGroup} className="h-3.5 text-(--ab-gold)" />
               Champions, lines, years & more
             </p>
             <span className={playPill}>
@@ -269,7 +270,7 @@ function StreakHook({ game }: { game: HubGame }) {
     >
       <FontAwesomeIcon
         icon={faFire}
-        className={`h-3.5 ${hook.lit ? 'text-gold2' : 'text-icon/50'} ${
+        className={`h-3.5 ${hook.lit ? 'text-(--ab-gold)' : 'text-icon/50'} ${
           hook.pulse ? 'animate-pulse' : ''
         }`}
       />
@@ -346,7 +347,7 @@ function DailyCard({
   const badge =
     done && !current ? (
       <span
-        className={`absolute -bottom-1 -right-1 flex size-5 items-center justify-center rounded-sm border bg-(--ab-base) ${
+        className={`absolute -bottom-1 -right-1 flex size-5 items-center justify-center rounded-full border bg-(--ab-base) ${
           won ? 'border-(--ab-gold) text-(--ab-gold)' : 'border-white/25 text-(--ab-dim)'
         }`}
       >
@@ -403,18 +404,18 @@ function Countdown() {
     return () => clearInterval(t)
   }, [])
   if (now === null) {
-    return <span className="tabular-nums text-gold1">--:--:--</span>
+    return <span className="tabular-nums text-[#f0d27a]">--:--:--</span>
   }
   const total = Math.floor(Math.max(0, msToNextReset(now)) / 1000)
   const h = Math.floor(total / 3600)
   const m = Math.floor((total % 3600) / 60)
   const s = total % 60
   return (
-    <span className="inline-flex h-[1.15em] items-center overflow-hidden leading-none tabular-nums text-gold1">
+    <span className="inline-flex h-[1.15em] items-center overflow-hidden leading-none tabular-nums text-[#f0d27a]">
       <Unit value={h} />
-      <span className="text-gold2">:</span>
+      <span className="text-(--ab-gold)">:</span>
       <Unit value={m} />
-      <span className="text-gold2">:</span>
+      <span className="text-(--ab-gold)">:</span>
       <Unit value={s} />
     </span>
   )
@@ -457,19 +458,17 @@ export default function TodayStrip({
           <DailySweepBanner sweep={sweep} variant="compact" />
         </div>
       )}
-      <h2 className="mb-6 font-serif text-2xl font-bold text-gold2">
+      <h2 className={`${sectionTitleClass} mb-6`}>
         More ways to play
       </h2>
 
       {/* Daily puzzles lead — they're time-bound (do them before the reset). */}
       <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <h3 className="text-xs font-semibold uppercase tracking-[0.25em] text-gold2/80">
-          Daily puzzles
-        </h3>
+        <h3 className={eyebrowClass}>Daily puzzles</h3>
         <p className="flex items-center gap-2 text-sm font-bold text-grey1">
           {done > 0 && (
             <>
-              <span className={done === total ? 'text-gold1' : undefined}>
+              <span className={done === total ? 'text-[#f0d27a]' : undefined}>
                 {done === total ? `All ${total} done` : `${done}/${total} done`}
               </span>
               <span aria-hidden className="text-icon/40">
@@ -489,9 +488,7 @@ export default function TodayStrip({
       </div>
 
       {/* Endless battles below — always open, no clock. */}
-      <h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.25em] text-gold2/80">
-        Battles · endless
-      </h3>
+      <h3 className={`${eyebrowClass} mb-2`}>Endless</h3>
       <div className={modeGroup}>
         <HeadToHeadCard
           quickBattle={hub.quickBattle}

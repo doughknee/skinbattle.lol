@@ -11,6 +11,7 @@ import SecuritySettings, {
 import { Spinner } from '~/components/Skeletons'
 import { toast } from '~/components/Toaster'
 import { api } from '~/lib/api'
+import { btnPrimarySm, panelCard } from '~/lib/ui'
 import { useAuth } from '~/lib/useAuth'
 import { championIconUrl, useDDragonVersion } from '~/lib/ddragon'
 import { announceProfileUpdate } from '~/lib/profileCache'
@@ -49,7 +50,7 @@ export default function AccountSettings({
   }
 
   return (
-    <div className="ab-cut animate-fade-up w-full max-w-lg border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] p-6 wrap-anywhere sm:p-8">
+    <div className={`${panelCard} animate-fade-up w-full max-w-lg p-6 wrap-anywhere sm:p-8`}>
       {me && <AvatarSection me={me} save={saveProfile} />}
       {me?.username && <UsernameSection me={me} save={saveProfile} />}
 
@@ -57,7 +58,7 @@ export default function AccountSettings({
 
       <LogoutButton />
 
-      <div className="mt-6 border-t border-danger-border/40 pt-6">
+      <div className="mt-6 border-t border-danger-border/40 pt-6 [&_button]:rounded-full">
         <p className="mb-1 text-xs font-semibold uppercase tracking-widest text-danger">
           Danger zone
         </p>
@@ -135,7 +136,7 @@ function UsernameSection({
             <button
               onClick={submit}
               disabled={!valid || saving}
-              className={accountButton}
+              className={btnPrimarySm}
             >
               {saving ? <Spinner className="h-4 w-4" /> : 'Save'}
             </button>
@@ -155,12 +156,12 @@ function UsernameSection({
         </div>
       ) : (
         <div className="flex items-center gap-3">
-          <div className="min-w-0 text-lg font-bold text-gold1">{me.username}</div>
+          <div className="min-w-0 text-lg font-bold text-white">{me.username}</div>
           <button
             onClick={startEditing}
             aria-label="Change username"
             title="Change username"
-            className={`${accountButton} w-11`}
+            className={`${accountButton} w-11 px-0!`}
           >
             <FontAwesomeIcon icon={faPen} className="h-3.5" />
           </button>
@@ -243,10 +244,10 @@ function AvatarSection({
           <img
             src={avatarUrl}
             alt={`${championDisplayName(me.avatar_champion_id!)} avatar`}
-            className="ab-cut-sm size-16 shrink-0 bg-linear-to-br from-[#fff1be] via-gold5 to-(--ab-gold) p-0.5"
+            className="size-16 shrink-0 rounded-md border border-(--ab-gold)/45 object-cover"
           />
         ) : (
-          <div className="ab-cut-sm flex size-16 shrink-0 items-center justify-center border border-(--ab-line) bg-[#0b1524]">
+          <div className="flex size-16 shrink-0 items-center justify-center rounded-md border border-white/10 bg-[#0a1220]">
             <FontAwesomeIcon icon={faUser} className="h-6 text-grey1" />
           </div>
         )}
@@ -270,7 +271,7 @@ function AvatarSection({
       </div>
 
       {pickerOpen && (
-        <div className="mt-4 border border-(--ab-line) bg-[#070d18] p-3 sm:p-4">
+        <div className={`${panelCard} mt-4 p-3 sm:p-4`}>
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -298,7 +299,7 @@ function AvatarSection({
                   disabled={saving}
                   title={c.name}
                   aria-label={`Use ${c.name} as avatar`}
-                  className={`aspect-square min-h-11 cursor-pointer bg-[#0b1524] outline -outline-offset-1 transition hover:outline-(--ab-gold) focus-visible:-outline-offset-2! disabled:cursor-not-allowed ${
+                  className={`aspect-square min-h-11 cursor-pointer overflow-hidden rounded-md bg-[#0a1220] outline -outline-offset-1 transition hover:outline-(--ab-gold) focus-visible:-outline-offset-2! disabled:cursor-not-allowed ${
                     c.id === me.avatar_champion_id
                       ? 'outline-(--ab-gold)'
                       : 'outline-icon/30'
@@ -308,7 +309,7 @@ function AvatarSection({
                     src={championIconUrl(c.id, ddVersion)}
                     alt=""
                     loading="lazy"
-                    className="h-full w-full"
+                    className="h-full w-full rounded-md object-cover"
                   />
                 </button>
               ))}
@@ -319,4 +320,3 @@ function AvatarSection({
     </div>
   )
 }
-

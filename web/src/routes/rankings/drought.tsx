@@ -8,6 +8,8 @@ import {
   faSortUp,
 } from '@fortawesome/free-solid-svg-icons'
 import ErrorState from '~/components/ErrorState'
+import PageHeader from '~/components/PageHeader'
+import { btnSecondarySm, eyebrowClass, pageContainerFocused, panelCard, sectionTitleClass } from '~/lib/ui'
 import JsonLd from '~/components/JsonLd'
 import { fetchDrought } from '~/lib/games/serverFns'
 import { fallbackToRaw, skinThumb } from '~/lib/img'
@@ -76,7 +78,7 @@ const fmtDate = (iso: string, month: 'short' | 'long' = 'short') =>
 const years = (days: number) => (days / 365.25).toFixed(1)
 
 const textLink =
-  '-mx-1 inline-flex min-h-11 min-w-11 max-w-full items-center px-1 transition-colors hover:text-gold1'
+  '-mx-1 inline-flex min-h-11 min-w-11 max-w-full items-center px-1 transition-colors hover:text-white'
 const sourceLink = `${textLink} text-(--ab-gold) underline underline-offset-4`
 
 // ─── the table ──────────────────────────────────────────────────────────────
@@ -133,7 +135,7 @@ function SortHeader({
       <button
         type="button"
         onClick={() => onSort(column.key)}
-        className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center gap-1 py-1 text-left transition-colors hover:text-gold1 sm:gap-2 ${
+        className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center gap-1 py-1 text-left transition-colors hover:text-white sm:gap-2 ${
           active ? 'text-(--ab-gold)' : ''
         }`}
       >
@@ -157,7 +159,7 @@ function DroughtTable({
   onSort: (key: SortKey) => void
 }) {
   return (
-    <div className="overflow-hidden rounded-md border border-white/10 bg-[#0a1220]">
+    <div className={`${panelCard} overflow-hidden`}>
       <table className="w-full table-fixed border-collapse text-left text-sm sm:table-auto sm:text-base">
         <caption className="sr-only">
           Days since each champion's last skin, longest wait first
@@ -222,7 +224,7 @@ function DroughtTable({
                 <Link
                   to="/skins/$slug"
                   params={{ slug: r.lastSkinSlug }}
-                  className="inline-flex min-h-11 min-w-11 max-w-full items-center py-1 [overflow-wrap:anywhere] text-grey1 transition duration-150 hover:text-gold1"
+                  className="inline-flex min-h-11 min-w-11 max-w-full items-center py-1 [overflow-wrap:anywhere] text-grey1 transition duration-150 hover:text-white"
                 >
                   {r.lastSkinName}
                 </Link>
@@ -264,11 +266,11 @@ function SourceBlock({ state }: { state: DroughtState }) {
   return (
     <section
       aria-labelledby="source-heading"
-      className="animate-fade-up mt-10 rounded-md border border-white/10 border-t-(--ab-gold)/60 bg-[#0a1220] p-5 sm:p-6"
+      className={`${panelCard} animate-fade-up mt-10 p-5 sm:p-6`}
     >
       <h2
         id="source-heading"
-        className="font-sans text-sm font-bold uppercase tracking-[0.2em] text-white"
+        className={sectionTitleClass}
       >
         What this rests on
       </h2>
@@ -309,7 +311,7 @@ function SourceBlock({ state }: { state: DroughtState }) {
       </p>
       <p className="mt-3 max-w-2xl text-sm text-grey1">
         Cite as: SkinBattle, “The Skin Drought Index”,{' '}
-        <span className="text-gold2">skinbattle.lol/rankings/drought</span>,
+        <span className="text-(--ab-gold)">skinbattle.lol/rankings/drought</span>,
         retrieved <time dateTime={state.date}>{fmtDate(state.date)}</time>.
       </p>
     </section>
@@ -354,7 +356,7 @@ function DroughtPage() {
   const leader = state.rows[0]
 
   return (
-    <div className="container mx-auto max-w-4xl px-4 pt-[calc(var(--ab-nav-height)+24px)] pb-16 sm:px-6">
+    <div className={pageContainerFocused}>
       <JsonLd
         data={[
           breadcrumbJsonLd([
@@ -376,59 +378,56 @@ function DroughtPage() {
         ]}
       />
 
-      <header className="animate-fade-up mb-6">
-        <nav aria-label="Breadcrumb" className="mb-3 text-sm font-semibold">
-          <ol className="flex flex-wrap items-center gap-x-2 text-grey1">
-            <li>
-              <Link to="/" className={textLink}>
-                Home
-              </Link>
-            </li>
-            <li aria-hidden className="text-icon/50">
-              /
-            </li>
-            <li>
-              <Link
-                to="/rankings/$slice"
-                params={{ slice: 'all' }}
-                className={textLink}
-              >
-                Rankings
-              </Link>
-            </li>
-            <li aria-hidden className="text-icon/50">
-              /
-            </li>
-            <li aria-current="page" className="text-gold2">
-              The Skin Drought Index
-            </li>
-          </ol>
-        </nav>
-        <h1 className="ab-page-title">
-          The Skin Drought Index
-        </h1>
-        <p className="mt-2 text-grey1">
-          Days since every champion's last skin, ranked. Settle the argument
-          with a link.
-        </p>
-      </header>
+      <nav aria-label="Breadcrumb" className="mb-3 text-sm font-semibold">
+        <ol className="flex flex-wrap items-center gap-x-2 text-grey1">
+          <li>
+            <Link to="/" className={textLink}>
+              Home
+            </Link>
+          </li>
+          <li aria-hidden className="text-icon/50">
+            /
+          </li>
+          <li>
+            <Link
+              to="/rankings/$slice"
+              params={{ slice: 'all' }}
+              className={textLink}
+            >
+              Rankings
+            </Link>
+          </li>
+          <li aria-hidden className="text-icon/50">
+            /
+          </li>
+          <li aria-current="page" className="text-(--ab-gold)">
+            The Skin Drought Index
+          </li>
+        </ol>
+      </nav>
+      <PageHeader
+        eyebrow="Rankings · Drought Index"
+        title="The Skin Drought Index"
+        subtitle="Days since every champion's last skin, ranked. Settle the argument with a link."
+        className="mb-6"
+      />
 
       {/* The direct answer, before the table. Which champion, how long, since
           what, and when - the four things the question actually asks. */}
       {leader && (
         <section
           aria-labelledby="answer-heading"
-          className="animate-fade-up rounded-md border border-white/10 border-t-(--ab-gold)/60 bg-[#0a1220]"
+          className="animate-fade-up rounded-lg border border-(--ab-gold)/35 bg-[#0a1220]"
         >
           <div className="grid items-center gap-6 p-5 sm:p-7 md:grid-cols-[1fr_280px]">
             <div className="min-w-0">
               <h2
                 id="answer-heading"
-                className="font-sans text-sm font-bold uppercase tracking-[0.2em] text-white"
+                className={eyebrowClass}
               >
                 The answer
               </h2>
-              <p className="mt-3 text-xl leading-snug text-gold1 md:text-2xl">
+              <p className="mt-3 text-xl leading-snug text-white md:text-2xl">
                 <Link
                   to="/champions/$id"
                   params={{ id: leader.championId.toLowerCase() }}
@@ -464,7 +463,7 @@ function DroughtPage() {
               alt={`${leader.lastSkinName} splash art`}
               fetchPriority="high"
               decoding="async"
-              className="aspect-video w-full rounded-md border border-white/12 object-cover"
+              className="aspect-video w-full rounded-md border border-white/12 object-cover shadow-[0_0_36px_-6px_color-mix(in_srgb,var(--ab-gold)_35%,transparent)]"
             />
           </div>
         </section>
@@ -481,7 +480,7 @@ function DroughtPage() {
             onChange={(e) => setFilter(e.target.value)}
             placeholder="Find a champion…"
             aria-label="Find a champion"
-            className="min-h-11 w-full rounded-full border border-white/12 bg-white/[0.045] pr-4 pl-9 text-white transition-colors placeholder:text-grey1 hover:border-[#d6b66f]/45 focus:border-(--ab-gold)"
+            className="min-h-11 w-full rounded-full border border-white/12 bg-[#0a1220] pr-4 pl-9 text-white transition-colors placeholder:text-grey1 hover:border-(--ab-gold)/45 focus:border-(--ab-gold)"
           />
         </div>
         <span className="shrink-0 text-sm text-grey1">
@@ -493,7 +492,7 @@ function DroughtPage() {
         {rows.length > 0 ? (
           <DroughtTable rows={rows} sort={sort} onSort={onSort} />
         ) : (
-          <p className="flex min-h-16 items-center justify-center rounded-md border border-white/10 bg-[#0a1220] p-4 text-sm text-grey1 [overflow-wrap:anywhere]">
+          <p className={`${panelCard} flex min-h-16 items-center justify-center p-4 text-sm text-grey1 [overflow-wrap:anywhere]`}>
             No champion matches "{filter.trim()}".
           </p>
         )}
@@ -514,7 +513,7 @@ function DroughtPage() {
         <Link
           to="/rankings/$slice"
           params={{ slice: 'all' }}
-          className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/12 bg-white/[0.045] px-4 py-2 text-sm font-semibold text-[#e2e7f0] transition-colors hover:border-[#d6b66f]/50 hover:text-white focus-visible:-outline-offset-4!"
+          className={btnSecondarySm}
         >
           Full ranking
         </Link>

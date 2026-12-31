@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faArrowRight, faCheck, faCopy, faTrophy } from '@fortawesome/free-solid-svg-icons'
@@ -8,7 +8,7 @@ import { msToNextReset, puzzleDay } from '~/lib/games/dailyTz'
 import { fetchDailyHub } from '~/lib/games/serverFns'
 import type { DailySweepGameId, DailySweepItem, DailySweepState } from '~/lib/games/types'
 import { usePostHog } from '~/lib/posthog'
-import { dailyCta } from './GameBreadcrumb'
+import { btnPrimarySm, btnSecondarySm, panelCard, panelCardGold } from '~/lib/ui'
 
 export function completedDailyIds(sweep: DailySweepState | null) {
   return sweep?.items.filter((item) => item.done).map((item) => item.id) ?? []
@@ -60,7 +60,24 @@ export function rolloverSweepIfStale(
 
 export function useDailySweep(initial?: DailySweepState | null, enabled = true) {
   const [sweep, setSweep] = useState(initial ?? null)
+  const wasEnabled = useRef(enabled)
+  const initialDay = initial?.date
+
+  // Route data may predate a completion received while this hook was active.
   useEffect(() => {
+    if (!initial) return
+    const today = puzzleDay()
+    if (initial.date < today) return
+    setSweep((previous) => {
+      if (!previous || initial.date > previous.date) return initial
+      if (initial.date === previous.date && initial.completed > previous.completed) return initial
+      return previous
+    })
+  }, [initial])
+
+  useEffect(() => {
+    const reactivated = !wasEnabled.current && enabled
+    wasEnabled.current = enabled
     if (!enabled) return
     let reset: number
     let retry: number | undefined
@@ -101,10 +118,9 @@ export function useDailySweep(initial?: DailySweepState | null, enabled = true) 
       lastReturn = now
       refresh()
     }
-    const today = puzzleDay()
-    setSweep(rolloverSweepIfStale(initial ?? null, today))
-    scheduleReset()
-    if (!initial || initial.date < today) void sync(true)
+    // Completions and midnight resets can both be missed while disabled.
+    if (reactivated || !initialDay || initialDay < puzzleDay()) refresh()
+    else scheduleReset()
     window.addEventListener(refreshEvent, refresh)
     window.addEventListener('focus', onReturn)
     document.addEventListener('visibilitychange', onReturn)
@@ -116,7 +132,7 @@ export function useDailySweep(initial?: DailySweepState | null, enabled = true) 
       window.removeEventListener('focus', onReturn)
       document.removeEventListener('visibilitychange', onReturn)
     }
-  }, [initial, enabled])
+  }, [initialDay, enabled])
   return sweep
 }
 
@@ -168,12 +184,12 @@ export function DailySweepBanner({
   const next = nextUnplayedDaily(sweep, currentId)
   if (!next) return null
   return (
-    <div className="ab-cut flex min-w-0 flex-wrap items-center justify-between gap-3 border border-(--ab-line) bg-[#080f1c] p-3">
+    <div className={`${panelCard} flex min-w-0 flex-wrap items-center justify-between gap-3 p-3`}>
       <p className="flex grow flex-wrap items-center justify-center gap-3 text-sm font-bold text-(--ab-gold)">
         <DailySweepPips completed={sweep.completed} />
         {sweep.completed} / {sweep.total} Dailies Cleared
       </p>
-      <Link to={next.to} className={`${dailyCta} min-w-11 grow px-3! normal-case! tracking-normal!`}>
+      <Link to={next.to} className={`${btnPrimarySm} min-w-11 grow px-3! normal-case! tracking-normal!`}>
         Play {next.label} <FontAwesomeIcon icon={faArrowRight} />
       </Link>
     </div>
@@ -208,12 +224,11 @@ function ClearedSweep({ sweep, compact }: { sweep: DailySweepState; compact: boo
   return (
     <section
       aria-label="Daily Sweep"
-      className="ab-cut min-w-0 bg-linear-to-br from-(--ab-gold) via-[#745225] to-(--ab-gold) p-px"
+      className={`${panelCardGold} min-w-0`}
     >
-      <div className={`ab-cut relative bg-[#080f1c] text-center ${compact ? 'p-3' : 'p-4 sm:p-5'}`}>
-        <div aria-hidden className="absolute inset-x-0 top-0 h-0.5 bg-linear-to-r from-transparent via-(--ab-live) to-(--ab-gold)" />
-        <h3 className={`font-serif font-extrabold text-balance text-(--ab-gold) ${compact ? 'text-lg' : 'text-xl sm:text-2xl'}`}>
-          <FontAwesomeIcon icon={faTrophy} className="mr-2 text-base" />
+      <div className={`text-center ${compact ? 'p-3' : 'p-4 sm:p-5'}`}>
+        <h3 className={`font-serif font-extrabold text-balance text-white ${compact ? 'text-lg' : 'text-xl sm:text-2xl'}`}>
+          <FontAwesomeIcon icon={faTrophy} className="mr-2 text-base text-(--ab-gold)" />
           All 4 Dailies Cleared
         </h3>
         <p className="mt-1 text-xs font-semibold text-(--ab-dim)">
@@ -221,24 +236,24 @@ function ClearedSweep({ sweep, compact }: { sweep: DailySweepState; compact: boo
         </p>
         <dl className="my-3 grid grid-cols-2 gap-2">
           {sweep.items.map((item) => (
-            <div key={item.id} className="ab-cut-sm bg-(--ab-base) px-1 py-2">
+            <div key={item.id} className="rounded-lg border border-white/10 bg-(--ab-base) px-1 py-2">
               <dt className="text-xs font-semibold text-[#d2d8e4]">{item.label}</dt>
               <dd className="font-bold text-(--ab-gold) tabular-nums">{item.summary}</dd>
             </div>
           ))}
         </dl>
-        <div className="flex flex-wrap items-center justify-center gap-x-3">
+        <div className="flex flex-wrap items-center justify-center gap-3">
           <button
             type="button"
             onClick={copy}
-            className={`${dailyCta} min-w-11 grow basis-48 px-2! normal-case! tracking-normal!`}
+            className={`${btnPrimarySm} min-w-11 grow basis-48 px-2! normal-case! tracking-normal!`}
           >
             <FontAwesomeIcon icon={copied ? faCheck : faCopy} />
             {copied ? 'Copied!' : 'Copy Daily Sweep'}
           </button>
           <Link
             to="/battle/leaderboards"
-            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 px-2 text-sm font-bold text-(--ab-gold) hover:text-white motion-safe:transition-colors"
+            className={`${btnSecondarySm} grow`}
           >
             Leaderboards <FontAwesomeIcon icon={faArrowRight} />
           </Link>

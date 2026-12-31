@@ -31,7 +31,7 @@ export default function LightboxHost({
       role="dialog"
       aria-modal="true"
       aria-label={`${item.title} splash art`}
-      className="fixed inset-0 z-[95] flex flex-col items-center justify-center bg-hextech-black/90 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[95] flex flex-col items-center justify-center bg-(--ab-base)/90 p-4 backdrop-blur-sm"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
@@ -41,19 +41,19 @@ export default function LightboxHost({
         onClick={onClose}
         aria-label="Close"
         title="Close (Esc)"
-        className="absolute right-4 top-4 flex h-10 w-10 cursor-pointer items-center justify-center bg-hextech-black/60 text-grey1 outline outline-icon/30 -outline-offset-1 hover:text-gold1 hover:outline-icon transition duration-150"
+        className="absolute right-4 top-4 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-[#0a1220]/85 text-[#e8ecf4] transition-colors duration-150 hover:border-(--ab-gold)/50 hover:text-(--ab-gold)"
       >
         <FontAwesomeIcon icon={faXmark} className="h-5" />
       </button>
       <img
         src={item.url}
         alt={`${item.title} splash art`}
-        className="max-h-[82vh] max-w-full object-contain shadow-2xl outline outline-gold5/60 -outline-offset-1"
+        className="max-h-[82vh] max-w-full object-contain shadow-2xl outline outline-(--ab-gold)/35 -outline-offset-1"
       />
       <div className="mt-4 text-center">
-        <p className="font-serif text-xl font-bold text-gold1">{item.title}</p>
+        <p className="font-serif text-xl font-bold text-white">{item.title}</p>
         {item.subtitle && (
-          <p className="text-sm italic text-grey1">{item.subtitle}</p>
+          <p className="text-sm italic text-(--ab-dim)">{item.subtitle}</p>
         )}
       </div>
     </div>

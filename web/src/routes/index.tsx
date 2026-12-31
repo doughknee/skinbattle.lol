@@ -35,7 +35,8 @@ import { fetchDailyHub, fetchQuickBattle } from '~/lib/games/serverFns'
 import { fetchPersonalTake, type PersonalTakeState } from '~/lib/games/takeCardFn'
 import type { DailyHubState, RecentCommunityPick } from '~/lib/games/types'
 import { fallbackToRaw, skinThumb } from '~/lib/img'
-import { btnGoldChamferSm } from '~/lib/ui'
+import { DAILY_ARCADE } from '~/lib/siteMap'
+import { btnPrimarySm, panelCard } from '~/lib/ui'
 
 export const Route = createFileRoute('/')({
   loader: async () => {
@@ -71,6 +72,7 @@ export const Route = createFileRoute('/')({
 const heading =
   'font-serif text-2xl xl:text-4xl font-extrabold leading-tight tracking-tight text-white'
 const sectionHead = 'mb-2.5 flex min-h-[30px] items-center'
+const artCard = `${panelCard} ab-art-card relative isolate flex overflow-hidden transition-colors hover:border-(--ab-gold)/55 focus-visible:outline-offset-[-3px]!`
 const zoom = 'ab-card-art object-cover object-[center_38%]'
 
 function Swords() {
@@ -174,9 +176,9 @@ function HomePage() {
                   />
                 </>
               ) : (
-                <div className="ab-cut row-span-2 grid place-content-center justify-items-center gap-4 bg-[#080f1c]">
+                <div className="rounded-lg row-span-2 grid place-content-center justify-items-center gap-4 bg-[#080f1c]">
                   <p>Couldn’t load this matchup.</p>
-                  <Link to="/battle" className={btnGoldChamferSm}>
+                  <Link to="/battle" className={btnPrimarySm}>
                     Open Battle
                   </Link>
                 </div>
@@ -202,12 +204,12 @@ function HomePage() {
             <h2 className={`${heading} mb-3.5`}>Biggest Upsets Right Now</h2>
             <div className="grid grid-cols-1 gap-4 min-[761px]:grid-cols-3">
               {upsets.map((s) => (
-                <div key={s.skinId} className="ab-upset-frame min-w-0">
+                <div key={s.skinId} className="min-w-0 [--art-zoom:1.05]">
                   <button
                     type="button"
                     aria-label={`Challenge ${s.skinName}, ${s.cost} RP, ranked #${s.rank} for ${s.championName}`}
                     onClick={() => challenge(s, true)}
-                    className="ab-cut ab-art-card relative isolate flex size-full min-h-[128px] cursor-pointer items-end justify-between gap-2 overflow-hidden bg-[#080f1c] p-4 text-left focus-visible:shadow-[inset_0_0_0_3px_white] min-[761px]:min-h-[168px] min-[981px]:p-6"
+                    className={`${artCard} size-full min-h-[128px] cursor-pointer items-end justify-between gap-2 p-4 text-left min-[761px]:min-h-[168px] min-[981px]:p-6`}
                   >
                     <img
                       src={skinThumb(s.splashUrl, 640)}
@@ -222,13 +224,13 @@ function HomePage() {
                       <strong className="text-shadow-hero block text-lg leading-tight text-white">
                         {s.skinName}
                       </strong>
-                      <span className="ab-cut-sm mt-3 inline-flex items-stretch text-sm font-extrabold">
+                      <span className="mt-3 flex flex-wrap items-center gap-1.5 text-xs font-extrabold lg:text-sm">
                         {s.cost !== null && (
-                          <span className="bg-[#070e19] px-3 py-1.5 whitespace-nowrap text-(--ab-gold) inset-ring inset-ring-(--ab-line)">
+                          <span className="rounded-full bg-[#0a1220]/95 px-2.5 py-1.5 whitespace-nowrap text-(--ab-gold) inset-ring inset-ring-white/10">
                             {s.cost.toLocaleString('en-US')} RP
                           </span>
                         )}
-                        <span className="bg-(--ab-gold) px-3 py-1.5 whitespace-nowrap text-(--ab-base)">
+                        <span className="rounded-full bg-(--ab-gold) px-2.5 py-1.5 whitespace-nowrap text-(--ab-base)">
                           Rank #{s.rank}
                         </span>
                       </span>
@@ -318,7 +320,7 @@ function ShowdownDock({
                   loading="lazy"
                   data-raw={s.splashUrl}
                   onError={fallbackToRaw}
-                  className="ab-cut-sm hidden size-[34px] object-cover min-[1161px]:block"
+                  className="rounded-md hidden size-[34px] object-cover min-[1161px]:block"
                 />
                 {s.championName}
               </>
@@ -338,7 +340,23 @@ function ShowdownDock({
 const arcadePill =
   'absolute top-2 right-2 inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-[10px] leading-4 min-[761px]:static min-[761px]:text-xs min-[981px]:px-3 min-[981px]:py-1.5'
 
-const arcade = [
+const arcadeCards = [
+  {
+    key: 'tierDrop',
+    id: 'tier-drop',
+    name: 'Tier Drop',
+    label: 'S–D board',
+    detail: (
+      <span className="flex gap-1">
+        <span className="size-1.5 rounded-full bg-(--ab-gold)" />
+        <span className="size-1.5 rounded-full bg-[#0ac8b9]" />
+        <span className="size-1.5 rounded-full bg-[#67bcff]" />
+        <span className="size-1.5 rounded-full bg-[#bf9aff]" />
+      </span>
+    ),
+    blurb: 'Rank a full champion set',
+    to: '/battle/tier-drop',
+  },
   {
     key: 'splashdle',
     id: 'splashdle',
@@ -349,28 +367,12 @@ const arcade = [
     to: '/battle/splashdle',
   },
   {
-    key: 'tierDrop',
-    id: 'tier-drop',
-    name: 'Tier Drop',
-    label: 'S–D board',
-    detail: (
-      <span className="flex gap-1">
-        <span className="size-1.5 rounded-full bg-[#c8aa6e]" />
-        <span className="size-1.5 rounded-full bg-[#0ac8b9]" />
-        <span className="size-1.5 rounded-full bg-[#67bcff]" />
-        <span className="size-1.5 rounded-full bg-[#bf9aff]" />
-      </span>
-    ),
-    blurb: 'Rank a full champion set',
-    to: '/battle/tier-drop',
-  },
-  {
     key: 'chromaVision',
     id: 'chroma-vision',
     name: 'Chroma Vision',
     label: 'Color mode',
     detail: (
-      <span className="flex h-2 overflow-hidden rounded-sm">
+      <span className="flex h-2 overflow-hidden rounded-full">
         <span className="w-2 bg-[#ff937d]" />
         <span className="w-2 bg-[#e6bd75]" />
         <span className="w-2 bg-[#53d9d2]" />
@@ -386,7 +388,7 @@ const arcade = [
     name: 'Price Point',
     label: '5 rounds',
     detail: (
-      <span className="rounded-sm border border-(--ab-gold)/40 bg-(--ab-gold)/10 px-1 text-[9px] leading-3 tracking-wide">
+      <span className="rounded-full border border-(--ab-gold)/40 bg-(--ab-gold)/10 px-1 text-[9px] leading-3 tracking-wide">
         1350 RP
       </span>
     ),
@@ -394,6 +396,11 @@ const arcade = [
     to: '/battle/price-point',
   },
 ] as const
+
+// Use the switcher's order, excluding shortcuts without a game card.
+const arcade = DAILY_ARCADE
+  .map((page) => arcadeCards.find((card) => card.to === page.to))
+  .filter((card) => card !== undefined)
 
 function DailyArcade({
   art,
@@ -632,7 +639,7 @@ function CommunityPicks({ initial }: { initial: RecentCommunityPick[] }) {
       )}
       <div
         ref={strip}
-        className="ab-ticker min-w-0 basis-full md:flex-1"
+        className="ab-ticker min-w-0 basis-full pl-4 md:flex-1 motion-safe:data-[moving=true]:[&:not(:has(:focus-visible))]:[mask-image:linear-gradient(90deg,transparent,black_36px,black_calc(100%-36px),transparent)]!"
         data-moving={moving && !paused}
       >
         <div
@@ -650,7 +657,7 @@ function CommunityPicks({ initial }: { initial: RecentCommunityPick[] }) {
                   tabIndex={copy ? -1 : undefined}
                   aria-label={`${pick.winnerName} beat ${pick.loserName}. Battle ${pick.championName} skins`}
                   title={`Battle ${pick.championName} skins`}
-                  className="mr-2 inline-flex min-h-11 items-center whitespace-nowrap rounded-full pr-3 pl-2 text-[#f4f6fb] inset-ring inset-ring-white/10 transition-colors hover:bg-[#d4af37]/10 hover:inset-ring-(--ab-gold) focus-visible:-outline-offset-4!"
+                  className="mr-2 inline-flex min-h-11 items-center whitespace-nowrap rounded-full pr-3 pl-2 text-[#f4f6fb] inset-ring inset-ring-white/10 transition-colors hover:bg-(--ab-gold)/10 hover:inset-ring-(--ab-gold) focus-visible:-outline-offset-4!"
                 >
                   <img
                     alt=""
@@ -691,7 +698,7 @@ function Spotlight({ skin }: { skin: NonNullable<HomeArenaState['spotlight']> })
       <Link
         to="/battle"
         search={{ champion: skin.championSlug, skin: Number(skin.skinId) }}
-        className="ab-cut ab-art-card group relative isolate flex min-h-[210px] flex-col items-start justify-center gap-1.5 overflow-hidden bg-[#080f1c] p-5 text-shadow-hero focus-visible:shadow-[inset_0_0_0_3px_white] min-[761px]:min-h-[230px] min-[761px]:px-[5%] min-[761px]:py-[3%]"
+        className={`${artCard} group min-h-[210px] flex-col items-start justify-center gap-1.5 p-5 text-shadow-hero min-[761px]:min-h-[230px] min-[761px]:px-[5%] min-[761px]:py-[3%]`}
       >
         <img
           alt=""
@@ -709,9 +716,13 @@ function Spotlight({ skin }: { skin: NonNullable<HomeArenaState['spotlight']> })
         <strong className="font-serif text-2xl lg:text-4xl leading-tight font-extrabold">
           {skin.name}
         </strong>
-        {skin.rating !== null && <b>{skin.rating.toLocaleString('en-US')} Elo</b>}
+        {skin.rating !== null && (
+          <b className="rounded-full bg-[#0a1220]/90 px-3 py-1 text-sm text-(--ab-gold) inset-ring inset-ring-white/10">
+            {skin.rating.toLocaleString('en-US')} Elo
+          </b>
+        )}
         <span
-          className={`${btnGoldChamferSm} mt-2.5 text-shadow-none group-hover:bg-[#ffe79e]`}
+          className={`${btnPrimarySm} mt-2.5 text-shadow-none group-hover:bg-[#e5c882]!`}
         >
           Challenge <FontAwesomeIcon icon={faArrowRight} />
         </span>

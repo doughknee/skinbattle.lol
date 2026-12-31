@@ -8,9 +8,17 @@ import {
   faFire,
   faTrophy,
 } from '@fortawesome/free-solid-svg-icons'
-import GameBreadcrumb, { dailyCta, dailySecondary } from '~/components/games/GameBreadcrumb'
+import GameBreadcrumb from '~/components/games/GameBreadcrumb'
 import PageHeader from '~/components/PageHeader'
 import ErrorState from '~/components/ErrorState'
+import {
+  btnPrimarySm,
+  btnSecondarySm,
+  pageContainerFocused,
+  panelCard,
+  panelCardGold,
+  sectionTitleClass,
+} from '~/lib/ui'
 import { useAuth } from '~/lib/useAuth'
 import { fetchLeaderboards } from '~/lib/games/serverFns'
 import { canonicalLink, ogMeta } from '~/lib/games/ogMeta'
@@ -48,13 +56,12 @@ const GAME_NAMES: Record<GameId, string> = {
   'chroma-vision': 'Chroma Vision',
 }
 
-// Same metals as the champion podium.
 const medal = (rank: number) => {
   switch (rank) {
-    case 1: return 'from-gold1 via-(--ab-gold) to-(--ab-accent) text-(--ab-base) shadow-glow-sm'
-    case 2: return 'from-white to-[#c0d0e1] text-(--ab-base)'
-    case 3: return 'from-gold1 to-[#9b6545] text-(--ab-base)'
-    default: return 'text-grey1'
+    case 1: return 'bg-(--ab-gold) text-(--ab-base)'
+    case 2: return 'bg-[#c0d0e1] text-(--ab-base)'
+    case 3: return 'bg-[#d29871] text-(--ab-base)'
+    default: return 'bg-white/5 text-(--ab-dim)'
   }
 }
 
@@ -68,28 +75,28 @@ function Board({
   empty: ReactNode
 }) {
   return (
-    <div className="flex min-w-0 flex-col rounded-md border border-white/10 bg-[#0a1220] p-4">
+    <div className={`${panelCard} @container flex min-w-0 flex-col p-4`}>
       <h3 className="mb-3 font-sans text-base font-bold text-white">{title}</h3>
       {rows.length > 0 ? (
         <ol className="flex flex-col gap-1.5">
           {rows.map((r) => (
             <li
               key={r.rank}
-              className={`flex min-h-11 items-center gap-2 rounded-md px-1 text-sm ${
-                r.rank === 1 ? 'bg-linear-to-r from-[#d6b66f]/12 to-transparent' : ''
+              className={`grid min-h-11 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 rounded-lg px-1 py-1 text-sm @[16rem]:grid-cols-[auto_minmax(0,1fr)_auto] ${
+                r.rank === 1 ? 'bg-linear-to-r from-(--ab-gold)/12 to-transparent' : ''
               }`}
             >
-              <span className={`inline-flex h-7 w-11 shrink-0 items-center justify-center gap-1 rounded-full bg-linear-to-b text-xs font-extrabold tabular-nums ${medal(r.rank)}`}>
+              <span className={`row-span-2 inline-flex h-7 w-11 @[16rem]:row-span-1 items-center justify-center gap-1 rounded-full text-xs font-extrabold tabular-nums ${medal(r.rank)}`}>
                 {r.rank === 1 && <FontAwesomeIcon icon={faCrown} className="h-3!" />}
                 #{r.rank}
               </span>
-              <span className="min-w-0 truncate font-bold text-gold1" title={r.name}>{r.name}</span>
-              <span className="ml-auto shrink-0 text-xs tabular-nums text-grey1">{r.detail}</span>
+              <span className="min-w-0 truncate font-bold text-white" title={r.name}>{r.name}</span>
+              <span className="col-start-2 text-xs tabular-nums text-(--ab-dim) @[16rem]:col-start-3">{r.detail}</span>
             </li>
           ))}
         </ol>
       ) : (
-        <p className="text-sm text-grey1">{empty}</p>
+        <p className="text-sm text-(--ab-dim)">{empty}</p>
       )}
     </div>
   )
@@ -100,18 +107,17 @@ function LeaderboardsPage() {
   const { isAuthenticated, login } = useAuth()
 
   return (
-    <div className="container mx-auto max-w-4xl px-6 pt-28 pb-16">
+    <div className={pageContainerFocused}>
       <GameBreadcrumb label="Leaderboards" />
       <PageHeader
         eyebrow="Community · named players only"
         title="Leaderboards"
         subtitle="Daily solves, winning streaks, and head-to-head battles."
-        className="mb-8 max-sm:[&_h1]:text-[1.75rem] max-sm:[&_h1]:tracking-tight max-sm:[&>p:first-child]:text-xs max-sm:[&>p:first-child]:tracking-[0.16em]"
       />
 
       {!isAuthenticated && (
-        <aside className="animate-fade-up mb-8 flex flex-col gap-4 rounded-md border border-white/10 border-t-(--ab-gold)/60 bg-[#0a1220] p-5 md:flex-row md:items-center">
-          <span className="flex flex-1 items-center gap-4 text-sm text-gold1">
+        <aside className={`${panelCardGold} animate-fade-up mb-8 flex flex-col gap-4 bg-radial-[ellipse_at_top] from-(--ab-gold)/15 to-transparent to-80% p-5 md:flex-row md:items-center`}>
+          <span className="flex flex-1 items-center gap-4 text-sm text-(--ab-dim)">
             <FontAwesomeIcon icon={faTrophy} className="h-6! shrink-0 text-(--ab-gold)" />
             <span>
               <strong className="mb-1 block font-sans text-base font-bold text-white">
@@ -122,17 +128,17 @@ function LeaderboardsPage() {
               Your guest streaks and battles carry over when you sign in.
             </span>
           </span>
-          <button onClick={login} className={dailyCta}>
+          <button onClick={login} className={btnPrimarySm}>
             Sign in to claim your spot
           </button>
         </aside>
       )}
 
       <section className="animate-fade-up">
-        <h2 className="mb-1 font-sans text-2xl font-bold tracking-tight text-white">
+        <h2 className={`${sectionTitleClass} mb-1`}>
           Today's solves
         </h2>
-        <p className="mb-4 text-sm text-grey1">
+        <p className="mb-4 text-sm text-(--ab-dim)">
           Fewest guesses wins. Earlier solves break ties. Resets at midnight US Central.
         </p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -148,9 +154,9 @@ function LeaderboardsPage() {
               empty={
                 <Link
                   to={`/battle/${b.game}`}
-                  className="group inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-[#d6b66f]/45 bg-[#d6b66f]/12 px-3 py-2 text-center font-bold text-[#f3e6c8] transition-colors hover:border-(--ab-gold) hover:bg-(--ab-gold) hover:text-(--ab-base)"
+                  className={`${btnSecondarySm} group w-full py-2 text-center`}
                 >
-                  Be #1 today · Play {GAME_NAMES[b.game]}
+                  Play {GAME_NAMES[b.game]}
                   <FontAwesomeIcon icon={faArrowRight} className="shrink-0 transition-transform group-hover:translate-x-1" />
                 </Link>
               }
@@ -160,10 +166,10 @@ function LeaderboardsPage() {
       </section>
 
       <section className="animate-fade-up mt-12">
-        <h2 className="mb-1 font-sans text-2xl font-bold tracking-tight text-white">
+        <h2 className={`${sectionTitleClass} mb-1`}>
           Streaks
         </h2>
-        <p className="mb-4 text-sm text-grey1">
+        <p className="mb-4 text-sm text-(--ab-dim)">
           Consecutive days won, per daily. Best streak breaks ties.
         </p>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -176,7 +182,7 @@ function LeaderboardsPage() {
                 name: e.name,
                 detail: (
                   <>
-                    <FontAwesomeIcon icon={faFire} className="mr-1 h-3 text-gold2" />
+                    <FontAwesomeIcon icon={faFire} className="mr-1 h-3 text-(--ab-gold)" />
                     {e.current} · best {e.best}
                   </>
                 ),
@@ -188,10 +194,10 @@ function LeaderboardsPage() {
       </section>
 
       <section className="animate-fade-up mt-12">
-        <h2 className="mb-1 font-sans text-2xl font-bold tracking-tight text-white">
+        <h2 className={`${sectionTitleClass} mb-1`}>
           Battles
         </h2>
-        <p className="mb-4 text-sm text-grey1">
+        <p className="mb-4 text-sm text-(--ab-dim)">
           Head-to-Head verdicts delivered. Every one sharpens the rankings.
         </p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -211,7 +217,7 @@ function LeaderboardsPage() {
       </section>
 
       <div className="mt-12 flex flex-wrap items-center gap-3">
-        <Link to="/battle" className={dailySecondary}>
+        <Link to="/battle" className={btnSecondarySm}>
           <FontAwesomeIcon icon={faArrowLeft} className="h-4" />
           Back to the battle
         </Link>

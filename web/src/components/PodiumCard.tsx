@@ -5,15 +5,25 @@ import type { ReactNode } from 'react'
 import type { AnswerConfidence } from '~/lib/games/answer'
 import type { RankingRow } from '~/lib/games/types'
 import { fallbackToRaw, skinThumb } from '~/lib/img'
+import { btnPrimarySm, btnSecondarySm, eyebrowClass, panelCard } from '~/lib/ui'
 import { LeaderBadge } from './Verdict'
 
 const n = (v: number): string => v.toLocaleString('en-US')
 
-export function RankingHeading({ children }: { children: ReactNode }) {
+export function RankingHeading({
+  children,
+  eyebrow,
+}: {
+  children: ReactNode
+  eyebrow?: string
+}) {
   return (
-    <h1 className="flex items-center justify-center gap-2 text-center font-serif text-2xl leading-tight font-extrabold tracking-tight text-balance text-(--ab-gold) before:h-px before:flex-1 before:bg-linear-to-l before:from-(--ab-line) before:to-transparent after:h-px after:flex-1 after:bg-linear-to-r after:from-(--ab-line) after:to-transparent md:gap-4 md:text-4xl">
-      <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
-    </h1>
+    <>
+      {eyebrow && <p className={`${eyebrowClass} mb-2 text-center`}>{eyebrow}</p>}
+      <h1 className="ab-page-title flex items-center justify-center gap-2 text-center text-white before:h-px before:flex-1 before:bg-linear-to-l before:from-(--ab-line) before:to-transparent after:h-px after:flex-1 after:bg-linear-to-r after:from-(--ab-line) after:to-transparent md:gap-4">
+        <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
+      </h1>
+    </>
   )
 }
 
@@ -39,7 +49,7 @@ export function VisualPodium({
       to="/battle"
       search={champion ? { champion: champion.toLowerCase() } : {}}
       onClick={onVote}
-      className="ab-btn-gold relative z-20 mt-3 min-h-11 max-w-full px-3 py-2 text-center text-xs leading-tight lg:mt-4 lg:min-h-[54px] lg:px-7 lg:text-sm"
+      className={`${btnPrimarySm} relative z-20 mt-3 max-w-full py-2 text-center leading-tight max-lg:px-3! max-lg:text-xs! lg:mt-4 lg:min-h-12 lg:px-6`}
     >
       <FontAwesomeIcon icon={faShuffle} className="shrink-0" />
       {ctaLabel}
@@ -48,7 +58,7 @@ export function VisualPodium({
 
   if (!rows.length) {
     return (
-      <div className="ab-cut relative isolate flex min-h-60 flex-col items-center justify-center border border-(--ab-line) bg-[#0b1626] p-4">
+      <div className={`${panelCard} relative isolate flex min-h-60 flex-col items-center justify-center overflow-hidden p-4`}>
         {emptySplash && (
           <img
             src={emptySplash}
@@ -94,9 +104,7 @@ export default function PodiumCard({
   const frame = first
     ? 'col-span-full h-[clamp(260px,55vw,310px)] min-[761px]:col-span-1 min-[761px]:h-[clamp(360px,34vw,540px)]'
     : 'h-[clamp(175px,37vw,210px)] min-[761px]:h-[clamp(290px,28vw,460px)]'
-  const rim = first
-    ? 'border-2 border-(--ab-gold)'
-    : row.rank === 2 ? 'border border-[#c0d0e175]' : 'border border-[#9b6545]'
+  const rim = first ? 'border-(--ab-gold)/45' : 'border-white/10'
   const art = skinThumb(row.splashUrl, 960)
 
   return (
@@ -113,7 +121,7 @@ export default function PodiumCard({
           onError={fallbackToRaw}
         />
       )}
-      <div className={`ab-cut ab-art-card group relative isolate flex h-full flex-col items-center justify-end overflow-hidden bg-[#0b1626] px-[4%] pb-4 text-center text-white transition-colors hover:border-(--ab-gold) min-[761px]:pb-[8%] ${rim}`}>
+      <div className={`ab-art-card group relative isolate flex h-full flex-col items-center justify-end overflow-hidden rounded-lg border bg-[#0a1220] px-[4%] pb-4 text-center text-white transition-colors hover:border-(--ab-gold) min-[761px]:pb-[8%] ${rim}`}>
         <img
           src={art}
           data-raw={row.splashUrl}
@@ -128,7 +136,7 @@ export default function PodiumCard({
             : 'bg-[linear-gradient(0deg,#040913,#050812b0_29%,transparent_68%)]'}`}
         />
         <div className="absolute inset-x-2.5 top-2.5 flex items-start justify-between gap-2 lg:inset-x-3.5 lg:top-3.5">
-          <span className={`flex shrink-0 items-center gap-1.5 bg-[#050a12]/80 px-2.5 py-1 font-serif text-lg font-extrabold tabular-nums ${first ? 'text-(--ab-gold)' : ''}`}>
+          <span className={`flex shrink-0 items-center gap-1.5 rounded-full bg-[#0a1220]/85 px-2.5 py-1 font-serif text-lg font-extrabold tabular-nums ${first ? 'text-(--ab-gold)' : ''}`}>
             {first && <FontAwesomeIcon icon={faCrown} />}
             #{row.rank}
           </span>
@@ -138,7 +146,7 @@ export default function PodiumCard({
         <Link
           to="/skins/$slug"
           params={{ slug: row.slug }}
-          className={`text-shadow-hero inline-flex min-h-6 items-center max-w-full font-serif leading-[1.1] font-extrabold text-balance [overflow-wrap:anywhere] after:absolute after:inset-0 after:z-10 hover:text-(--ab-gold) focus-visible:after:inset-ring-2 focus-visible:after:inset-ring-white lg:text-2xl ${first ? 'text-2xl' : 'text-sm min-[761px]:text-lg'}`}
+          className={`text-shadow-hero inline-flex min-h-6 items-center max-w-full font-serif leading-[1.1] font-extrabold text-balance [overflow-wrap:anywhere] after:absolute after:inset-0 after:z-10 after:rounded-lg hover:text-(--ab-gold) focus-visible:after:inset-ring-2 focus-visible:after:inset-ring-white lg:text-2xl ${first ? 'text-2xl' : 'text-sm min-[761px]:text-lg'}`}
         >
           {row.name}
         </Link>
@@ -164,7 +172,7 @@ export function VisualLeaderboardRows({
   const range = Math.max(...ratings) - min
 
   return (
-    <ol aria-label="Leaderboard" className="text-white tabular-nums">
+    <ol aria-label="Leaderboard" className="space-y-2 rounded-lg text-white tabular-nums">
       {rows.map((row) => {
         const fill = range ? 10 + (90 * (row.rating - min)) / range : 100
         const wins = row.wins ?? 0
@@ -172,7 +180,7 @@ export function VisualLeaderboardRows({
         return (
           <li
             key={row.skinId}
-            className="group relative grid grid-cols-[minmax(30px,max-content)_24%_minmax(0,1fr)_72px] grid-rows-[auto_auto_auto] items-center gap-x-2 gap-y-1 border-t border-white/12 py-3 text-[11px] font-semibold transition-colors hover:bg-white/[0.03] min-[761px]:grid-cols-[52px_16%_minmax(0,1fr)_18%_14%_12%] min-[761px]:grid-rows-1 min-[761px]:gap-x-[2%] min-[761px]:py-4 min-[761px]:text-sm"
+            className={`${panelCard} relative grid grid-cols-[minmax(30px,max-content)_24%_minmax(0,1fr)_max-content] grid-rows-[auto_auto_auto] items-center gap-x-2 gap-y-1 p-3 text-[11px] font-semibold transition-colors hover:bg-[#101c30] min-[761px]:grid-cols-[52px_16%_minmax(0,1fr)_18%_14%_max-content] min-[761px]:grid-rows-1 min-[761px]:gap-x-[2%] min-[761px]:p-4 min-[761px]:text-sm`}
           >
             <span className="row-span-3 font-serif text-sm font-extrabold text-(--ab-gold) min-[761px]:row-span-1 min-[761px]:text-lg">
               #{row.rank}
@@ -184,7 +192,7 @@ export function VisualLeaderboardRows({
               alt=""
               loading="lazy"
               decoding="async"
-              className="ab-cut row-span-3 aspect-video w-full object-cover object-[50%_24%] min-[761px]:row-span-1"
+              className="row-span-3 aspect-video rounded-md w-full object-cover object-[50%_24%] min-[761px]:row-span-1"
             />
             <div className="min-w-0 [overflow-wrap:anywhere]">
               <Link
@@ -201,9 +209,9 @@ export function VisualLeaderboardRows({
             <div className="flex flex-wrap items-center gap-x-1 gap-y-1 min-[761px]:block">
               <b>{n(row.rating)} Elo</b>{' '}
               <span className="text-(--ab-dim) min-[761px]:text-xs">±{n(row.uncertainty)}</span>
-              <span aria-hidden className="block h-[3px] min-w-6 flex-1 bg-white/12 min-[761px]:mt-2 min-[761px]:h-[5px]">
+              <span aria-hidden className="block h-[3px] min-w-6 flex-1 overflow-hidden rounded-full bg-white/12 min-[761px]:mt-2 min-[761px]:h-[5px]">
                 <span
-                  className="block h-full bg-[linear-gradient(90deg,#d4af37,#f0d27a)]"
+                  className="block h-full bg-(--ab-gold)"
                   style={{ width: `${fill}%` }}
                 />
               </span>
@@ -224,9 +232,9 @@ export function VisualLeaderboardRows({
               to="/battle"
               search={{ champion: row.championId?.toLowerCase(), skin: Number(row.skinId) }}
               aria-label={`Challenge ${row.name}`}
-              className="ab-cut relative z-10 col-start-4 row-span-3 row-start-1 flex min-h-11 flex-col items-center justify-center gap-1 bg-[rgba(212,175,55,0.12)] py-2 font-bold text-(--ab-gold) transition-colors group-hover:bg-[#f0d27a] group-hover:text-[#050a12] focus-visible:bg-[#f0d27a] focus-visible:text-[#050a12] min-[761px]:col-start-auto min-[761px]:row-span-1 min-[761px]:row-start-auto min-[761px]:max-[1100px]:text-xs min-[1100px]:flex-row min-[1100px]:gap-2"
+              className={`${btnSecondarySm} relative z-10 col-start-4 row-span-3 row-start-1 max-[1100px]:px-2! max-[1100px]:text-xs! min-[761px]:col-start-auto min-[761px]:row-span-1 min-[761px]:row-start-auto`}
             >
-              <FontAwesomeIcon icon={faShuffle} className="size-4" />
+              <FontAwesomeIcon icon={faShuffle} className="size-4 max-[1100px]:hidden!" />
               <span>Challenge</span>
             </Link>
           </li>

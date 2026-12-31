@@ -13,6 +13,7 @@ import {
   type PersonalTakeState,
 } from '~/lib/games/takeCardFn'
 import { fallbackToRaw, skinThumb } from '~/lib/img'
+import { btnPrimarySm, btnSecondarySm, eyebrowClass, panelCardGold } from '~/lib/ui'
 import { usePostHog } from '~/lib/posthog'
 
 export interface PersonalTakeCardProps {
@@ -55,7 +56,7 @@ function Podium({
 }) {
   return (
     <div className="min-w-0">
-      <h3 className="mb-1 font-serif text-lg font-bold text-gold1">{title}</h3>
+      <h3 className="mb-1 font-serif text-lg font-bold text-white">{title}</h3>
       <ol className="divide-y divide-white/10 border-t border-(--ab-line)">
         {skins.map((skin) => {
           const personal = 'yourRank' in skin
@@ -63,13 +64,13 @@ function Podium({
           const exact = sameRank && podiumIds?.has(skin.skinId)
           return (
             <li key={skin.skinId} className="flex min-h-16 items-center gap-2 py-2 sm:gap-3">
-              <span className="ab-cut-sm w-10 shrink-0 bg-(--ab-base) py-1 text-center text-sm font-extrabold text-(--ab-gold) tabular-nums">
+              <span className="w-10 shrink-0 rounded-full bg-(--ab-gold)/10 py-1 text-center text-sm font-extrabold text-(--ab-gold) tabular-nums">
                 {personal ? `#${skin.yourRank}` : communityRankLabel(skin)}
               </span>
               <img
                 width={64}
                 height={36}
-                className="ab-cut-sm h-9 w-16 shrink-0 object-cover object-[center_38%]"
+                className="h-9 w-16 shrink-0 rounded-md object-cover object-[center_38%]"
                 alt=""
                 src={skinThumb(skin.splashUrl, 192)}
                 data-raw={skin.splashUrl}
@@ -99,9 +100,6 @@ function Podium({
     </div>
   )
 }
-
-const action =
-  'inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 px-3 text-sm font-bold motion-safe:transition-colors'
 
 export function PersonalTakeCard({ state, onKeepVoting, compact }: PersonalTakeCardProps) {
   const { championName, picksInScope, top3Overlap, yourTop3, communityTop3, hotTake } = state
@@ -155,15 +153,11 @@ export function PersonalTakeCard({ state, onKeepVoting, compact }: PersonalTakeC
   }
 
   return (
-    <section className="ab-cut min-w-0 bg-(--ab-line) p-px font-sans">
-      <div className={`ab-cut relative bg-[#080f1c] p-4 ${compact ? 'sm:p-5' : 'sm:p-7'}`}>
-        <div
-          aria-hidden
-          className="absolute inset-x-0 top-0 h-1 bg-linear-to-r from-gold5 via-(--ab-gold) to-gold5"
-        />
+    <section className={`${panelCardGold} min-w-0 font-sans`}>
+      <div className={`p-4 ${compact ? 'sm:p-5' : 'sm:p-7'}`}>
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-bold tracking-widest text-(--ab-gold)">
+            <p className={eyebrowClass}>
               YOUR VERDICT · AFTER {picksInScope} {picksInScope === 1 ? 'DUEL' : 'DUELS'}
             </p>
             <h2 className="mt-1 font-serif text-2xl leading-tight font-extrabold text-white sm:text-3xl">
@@ -172,7 +166,7 @@ export function PersonalTakeCard({ state, onKeepVoting, compact }: PersonalTakeC
           </div>
           {(communityTop3.length > 0 || verdict) && (
             <span
-              className={`ab-cut-sm ab-tier-badge px-3 py-2 text-sm font-bold ${exactLock ? 'text-(--ab-live)' : 'text-(--ab-gold)'}`}
+              className={`ab-tier-badge rounded-full px-3 py-2 text-sm font-bold ${exactLock ? 'text-(--ab-live)' : 'text-(--ab-gold)'}`}
             >
               {badge}
             </span>
@@ -188,7 +182,7 @@ export function PersonalTakeCard({ state, onKeepVoting, compact }: PersonalTakeC
         </div>
 
         {hotTake && (
-          <p className="mt-3 border-l-2 border-(--ab-gold) bg-(--ab-base) px-3 py-2 text-sm leading-relaxed text-gold1 [overflow-wrap:anywhere]">
+          <p className="mt-3 rounded-lg border border-(--ab-gold)/25 bg-(--ab-gold)/5 px-3 py-2 text-sm leading-relaxed text-white [overflow-wrap:anywhere]">
             <strong className="text-(--ab-gold)">Biggest disagreement:</strong> You put{' '}
             {hotTake.skinName} #{hotTake.yourRank}. The community has it {communityRankLabel(hotTake)}.
           </p>
@@ -198,7 +192,7 @@ export function PersonalTakeCard({ state, onKeepVoting, compact }: PersonalTakeC
           <button
             type="button"
             onClick={copyForReddit}
-            className={`${action} ab-cut-sm cta-sheen w-full bg-linear-to-b from-gold1 via-(--ab-gold) to-(--ab-accent) text-(--ab-base) hover:brightness-110 sm:w-56`}
+            className={`${btnPrimarySm} w-full py-2 normal-case! tracking-normal! sm:w-56`}
           >
             <FontAwesomeIcon icon={copied ? faCheck : faCopy} />
             {copied ? 'Copied! Ready to paste' : 'Copy for Reddit'}
@@ -206,18 +200,18 @@ export function PersonalTakeCard({ state, onKeepVoting, compact }: PersonalTakeC
           <button
             type="button"
             onClick={share}
-            className={`${action} border border-(--ab-line) text-gold1 hover:border-(--ab-gold) hover:text-(--ab-gold)`}
+            className={btnSecondarySm}
           >
             <FontAwesomeIcon icon={faShareNodes} /> Share
           </button>
-          <Link to="/profile" className={`${action} text-(--ab-dim) hover:text-white`}>
+          <Link to="/profile" className={btnSecondarySm}>
             Full Mirror <FontAwesomeIcon icon={faArrowRight} />
           </Link>
           {onKeepVoting && (
             <button
               type="button"
               onClick={onKeepVoting}
-              className={`${action} text-(--ab-gold) hover:text-white sm:ml-auto`}
+              className={`${btnSecondarySm} sm:ml-auto`}
             >
               Keep Voting
             </button>

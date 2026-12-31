@@ -24,14 +24,23 @@ import {
   faShuffle,
   faTag,
 } from '@fortawesome/free-solid-svg-icons'
-import { btnGoldChamfer, btnGoldChamferSm, btnSecondarySm } from '~/lib/ui'
+import { tabDockPill } from '~/components/TabDock'
+import {
+  btnChip,
+  btnPrimary,
+  btnPrimarySm,
+  btnSecondarySm,
+  eyebrowClass,
+  panelCard,
+  panelCardGold,
+  sectionTitleClass,
+} from '~/lib/ui'
 import { useAuth } from '~/lib/useAuth'
 import { createSearcher } from '~/lib/search'
 import { toast } from '~/components/Toaster'
 import type { ContrarianTake, MirrorState, TasteEntry, TierName } from '~/lib/games/types'
 import MirrorSkinModal from './mirror/MirrorSkinModal'
 import {
-  chip as mirrorChip,
   copyText,
   fmt,
   groupSorts,
@@ -53,13 +62,11 @@ const KEEP_IT_BATTLES = 20
 const NAMES_KEY = 'sb:mirror-show-names'
 const PAGE_SIZE = 36
 const FULL_BOARD_LIMIT = 30
-const card = 'rounded-sm border border-white/10 bg-[#0a1220] transition-colors hover:border-[#c8aa6e]/45'
-const sectionCard = `${card} p-5 sm:p-6`
-const artCard = `${card} ab-art-card relative min-h-11 cursor-pointer overflow-hidden text-left after:hidden focus-visible:-outline-offset-4!`
-
-const chip = (active = false) => `${mirrorChip(active)} rounded-sm`
-const titleClass = 'font-sans text-xl font-bold tracking-tight text-balance text-white sm:text-2xl'
-const eyebrow = 'text-xs font-extrabold tracking-[0.18em] text-(--ab-gold) uppercase'
+const heroGlow = 'animate-fade-up overflow-hidden bg-radial-[ellipse_at_top] from-(--ab-gold)/15 to-transparent to-75%'
+const sectionCard = `${panelCard} p-5 sm:p-6`
+const artCard = `${panelCard} ab-art-card relative min-h-11 cursor-pointer overflow-hidden text-left transition-colors hover:border-(--ab-gold)/45 after:hidden focus-visible:-outline-offset-4!`
+const toggleChip = (active: boolean) =>
+  active ? `${btnChip} border-(--ab-gold)/60! bg-(--ab-gold)/15! text-(--ab-gold)!` : btnChip
 const grid = 'grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-4'
 const shelves = 'grid gap-3 sm:grid-cols-2 lg:grid-cols-3'
 const LENSES = [
@@ -111,7 +118,7 @@ function SkinCard({
         />
         {rank && (
           <span
-            className={`absolute top-0 left-0 bg-(--ab-base)/90 px-3 py-1 text-xs font-extrabold ${rank <= 3 ? 'text-(--ab-gold)' : 'text-white'}`}
+            className={`absolute top-1.5 left-1.5 rounded-full bg-(--ab-base)/90 px-2 py-1 text-xs font-extrabold ${rank <= 3 ? 'text-(--ab-gold)' : 'text-white'}`}
           >
             #{rank}
           </span>
@@ -174,13 +181,13 @@ function GroupCard({ group: g, completion = false }: { group: Group; completion?
         <span className="flex items-center justify-between gap-1.5">
           <strong className="font-sans leading-snug font-bold tracking-tight wrap-anywhere text-white">{g.name}</strong>
           {g.counts.S > 0 && (
-            <span className="ab-tier-badge shrink-0 rounded-full px-2 py-0.5 text-xs font-bold text-[#c8aa6e]">
+            <span className="ab-tier-badge shrink-0 rounded-full px-2 py-0.5 text-xs font-bold text-(--ab-gold)">
               S {g.counts.S}
             </span>
           )}
         </span>
         <span
-          className={`w-fit px-1.5 py-0.5 text-xs font-semibold tabular-nums ${complete ? 'bg-[#c8aa6e]/10 text-(--ab-gold)' : 'bg-white/5 text-grey1'}`}
+          className={`w-fit rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${complete ? 'bg-(--ab-gold)/10 text-(--ab-gold)' : 'bg-white/5 text-grey1'}`}
         >
           {champion
             ? `${g.skins.length}/${g.total} rated${complete ? ' · 100%' : ''}`
@@ -189,7 +196,7 @@ function GroupCard({ group: g, completion = false }: { group: Group; completion?
         {completion ? (
           <CompletionBar value={g.skins.length} max={g.total} />
         ) : (
-          <span aria-hidden className="flex h-1.5">
+          <span aria-hidden className="flex h-1.5 overflow-hidden rounded-full">
             {TIERS.map((t) => (
               <span
                 key={t}
@@ -208,7 +215,7 @@ function HowTiersWork() {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button aria-expanded={open} onClick={() => setOpen(!open)} className={chip(open)}>
+      <button aria-expanded={open} onClick={() => setOpen(!open)} className={toggleChip(open)}>
         <FontAwesomeIcon icon={faCircleInfo} /> How tiers work
       </button>
       {open && (
@@ -219,7 +226,7 @@ function HowTiersWork() {
             {TIERS.map((t) => (
               <li
                 key={t}
-                className={`flex min-h-11 items-center border border-current/40 bg-(--ab-base) px-3 font-bold tabular-nums ${TIER_STYLE[t].color}`}
+                className={`flex min-h-11 items-center rounded-full border border-current/40 bg-(--ab-base) px-3 font-bold tabular-nums ${TIER_STYLE[t].color}`}
               >
                 {t} {TIER_STYLE[t].band}
               </li>
@@ -256,24 +263,24 @@ function TierBoard({ skins, title }: { skins: Skin[]; title: string }) {
   return (
     <>
       <div className="my-4 flex flex-wrap items-center gap-2">
-        <button className={chip(showNames)} onClick={toggleNames} aria-pressed={showNames}>
+        <button className={toggleChip(showNames)} onClick={toggleNames} aria-pressed={showNames}>
           <FontAwesomeIcon icon={faTag} /> Show names
         </button>
         <HowTiersWork />
         <button
           onClick={copy}
-          className={`${btnGoldChamferSm} cta-sheen w-full sm:ml-auto sm:w-auto`}
+          className={`${btnPrimarySm} w-full sm:ml-auto sm:w-auto`}
         >
           <FontAwesomeIcon icon={faCopy} /> Copy Reddit Tier List
         </button>
       </div>
-      <div className={card}>
+      <div className={panelCard}>
         <div className="grid gap-2 p-2 sm:gap-2.5 sm:p-4">
           {TIERS.map((t) => {
             const list = skins.filter((s) => s.tier === t)
             return (
               <div key={t} className={`flex gap-1.5 sm:gap-2 ${TIER_STYLE[t].color}`}>
-                <div className="ab-tier-badge flex w-11 shrink-0 flex-col items-center justify-center gap-1 py-1 sm:w-16">
+                <div className="ab-tier-badge flex w-11 shrink-0 flex-col items-center justify-center gap-1 rounded-lg py-1 sm:w-16">
                   <span className="font-serif text-2xl leading-none font-extrabold sm:text-3xl">
                     {t}
                   </span>
@@ -281,7 +288,7 @@ function TierBoard({ skins, title }: { skins: Skin[]; title: string }) {
                     {list.length}
                   </span>
                 </div>
-                <div className="grid min-h-16 min-w-0 flex-1 grid-cols-3 content-center gap-1.5 bg-(--ab-base) p-1.5 inset-ring inset-ring-white/10 sm:grid-cols-5 lg:grid-cols-7">
+                <div className="grid min-h-16 min-w-0 flex-1 grid-cols-3 content-center gap-1.5 rounded-lg bg-(--ab-base) p-1.5 inset-ring inset-ring-white/10 sm:grid-cols-5 lg:grid-cols-7">
                   {list.length === 0 && (
                     <span className="col-span-full pl-2 text-sm text-grey1">
                       No skins in this tier
@@ -329,13 +336,13 @@ function FocusedBoard({ group: g }: { group: Group }) {
   return (
     <>
       <div className="mb-5 flex flex-wrap gap-2">
-        <button onClick={() => navigate({ lens: g.kind })} className={chip()}>
+        <button onClick={() => navigate({ lens: g.kind })} className={btnChip}>
           ← All {champion ? 'Champions' : 'Skin Lines'}
         </button>
         {neighbors.map((item) => (
           <button
             key={item.id}
-            className={chip()}
+            className={btnChip}
             onClick={() => navigate({ lens: g.kind, id: item.id })}
           >
             {item.name}
@@ -344,12 +351,12 @@ function FocusedBoard({ group: g }: { group: Group }) {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className={eyebrow}>{champion ? 'Champion' : 'Skin line'} tier list</p>
-          <h2 className={`${titleClass} mt-1 wrap-anywhere`}>{g.name}</h2>
+          <p className={eyebrowClass}>{champion ? 'Champion' : 'Skin line'} tier list</p>
+          <h2 className={`${sectionTitleClass} mt-1 wrap-anywhere`}>{g.name}</h2>
         </div>
         <div className="w-full text-sm text-grey1 tabular-nums sm:w-60">
           <p className="mb-2">
-            <b className="text-gold1">
+            <b className="text-white">
               {g.skins.length}
               {champion && ` / ${g.total}`} rated
             </b>{' '}
@@ -413,7 +420,7 @@ function Browser<T>({
   const remaining = matches.length - shown.length
   const counter = `Showing ${shown.length} of ${matches.length}`
   const field =
-    'min-h-11 min-w-0 w-full rounded-sm border border-[#c8aa6e]/25 bg-[#0b1524] px-3 text-gold1 hover:border-(--ab-gold)/70 sm:text-sm'
+    'min-h-11 min-w-0 w-full rounded-full border border-white/12 bg-[#0b1524] px-4 text-white transition-colors hover:border-(--ab-gold)/45 focus:border-(--ab-gold) sm:text-sm'
   if (!items.length) return <p className={`${sectionCard} text-grey1`}>{empty}</p>
   return (
     <>
@@ -481,7 +488,7 @@ function GroupLens({ kind, id }: { kind: Scope; id?: string }) {
   if (group) return <FocusedBoard group={group} />
   return (
     <>
-      <h2 className={`${titleClass} mb-4`}>{champion ? 'Champions' : 'Skin lines'}</h2>
+      <h2 className={`${sectionTitleClass} mb-4`}>{champion ? 'Champions' : 'Skin lines'}</h2>
       <Browser<Group>
         key={kind}
         items={index[kind]}
@@ -503,14 +510,14 @@ function TierExplorer({ tier }: { tier: TierName }) {
   const { index, navigate } = useMirror()
   return (
     <>
-      <h2 className={`${titleClass} mb-4`}>Browse by Tier</h2>
+      <h2 className={`${sectionTitleClass} mb-4`}>Browse by Tier</h2>
       <div role="group" aria-label="Choose tier" className="mb-4 grid grid-cols-5 gap-1.5 sm:gap-3">
         {TIERS.map((t) => (
           <button
             key={t}
             aria-pressed={t === tier}
             onClick={() => navigate({ lens: 'tier', tier: t })}
-            className={`flex min-h-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-sm border py-1 text-xs font-semibold tabular-nums hover:border-current sm:flex-row sm:gap-2 sm:text-sm ${TIER_STYLE[t].color} ${tier === t ? 'ab-tier-badge' : 'border-white/15 bg-[#0b1524]'}`}
+            className={`flex min-h-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full border py-1 text-xs font-semibold tabular-nums hover:border-current sm:flex-row sm:gap-2 sm:text-sm ${TIER_STYLE[t].color} ${tier === t ? 'ab-tier-badge' : 'border-white/15 bg-[#0b1524]'}`}
           >
             <b className="font-serif text-lg font-extrabold">{t}</b> ({index.tiers[t].length})
           </button>
@@ -540,7 +547,7 @@ function Highlights({ state }: { state: MirrorState }) {
     <>
       {state.skinsRated <= FULL_BOARD_LIMIT ? (
         <>
-          <h2 className={titleClass}>Your full tier list</h2>
+          <h2 className={sectionTitleClass}>Your full tier list</h2>
           <TierBoard title="My SkinBattle" skins={index.all} />
         </>
       ) : (
@@ -548,14 +555,14 @@ function Highlights({ state }: { state: MirrorState }) {
           <section>
             <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
               <div>
-                <p className={`${eyebrow} mb-1 flex items-center gap-2`}>
+                <p className={`${eyebrowClass} mb-1 flex items-center gap-2`}>
                   <FontAwesomeIcon icon={faCrown} />
                   {S.length ? 'S Tier' : 'Top rated so far'}
                 </p>
-                <h2 className={titleClass}>Hall of Fame</h2>
+                <h2 className={sectionTitleClass}>Hall of Fame</h2>
               </div>
               <button
-                className={chip()}
+                className={btnChip}
                 onClick={() => navigate({ lens: 'tier', tier: S.length ? 'S' : fallbackTier })}
               >
                 {S.length ? `See all ${S.length} S-tier →` : `Browse ${fallbackTier}-tier →`}
@@ -568,8 +575,8 @@ function Highlights({ state }: { state: MirrorState }) {
             </div>
           </section>
           <section className="mt-10 border-t border-(--ab-line) pt-7">
-            <p className={eyebrow}>Most rated</p>
-            <h2 className={`${titleClass} mt-1`}>Jump to a tier board</h2>
+            <p className={eyebrowClass}>Most rated</p>
+            <h2 className={`${sectionTitleClass} mt-1`}>Jump to a tier board</h2>
             {(['champion', 'line'] as const).map(
               (kind) =>
                 index[kind].length > 0 && (
@@ -578,7 +585,7 @@ function Highlights({ state }: { state: MirrorState }) {
                       <h3 className="font-sans text-lg font-bold tracking-tight text-white">
                         {kind === 'champion' ? 'Champions' : 'Skin lines'}
                       </h3>
-                      <button className={chip()} onClick={() => navigate({ lens: kind })}>
+                      <button className={btnChip} onClick={() => navigate({ lens: kind })}>
                         Browse all →
                       </button>
                     </div>
@@ -594,11 +601,11 @@ function Highlights({ state }: { state: MirrorState }) {
           <section className="mt-10 border-t border-(--ab-line) pt-7">
             <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
               <div>
-                <p className={eyebrow}>Lowest rated</p>
-                <h2 className={`${titleClass} mt-1`}>Bottom of the Barrel</h2>
+                <p className={eyebrowClass}>Lowest rated</p>
+                <h2 className={`${sectionTitleClass} mt-1`}>Bottom of the Barrel</h2>
               </div>
               {D.length > 8 && (
-                <button className={chip()} onClick={() => navigate({ lens: 'tier', tier: 'D' })}>
+                <button className={btnChip} onClick={() => navigate({ lens: 'tier', tier: 'D' })}>
                   See all {D.length} D-tier →
                 </button>
               )}
@@ -625,7 +632,7 @@ function Distribution() {
         <strong className="font-sans text-sm font-bold tracking-tight text-white">Tier distribution</strong>
         Pick a tier to explore
       </div>
-      <div aria-hidden className="my-2.5 flex h-2.5 w-full overflow-hidden bg-(--ab-base)">
+      <div aria-hidden className="my-2.5 flex h-2.5 w-full overflow-hidden rounded-full bg-(--ab-base)">
         {TIERS.map((t) => (
           <span
             key={t}
@@ -639,11 +646,11 @@ function Distribution() {
           <button
             key={t}
             aria-label={`Browse ${t} tier (${index.tiers[t].length} skins)`}
-            className={`rounded-sm ab-tier-badge flex min-h-11 cursor-pointer items-center justify-center gap-1 text-xs font-bold tabular-nums hover:brightness-125 sm:gap-2 sm:text-sm ${TIER_STYLE[t].color}`}
+            className={`rounded-full ab-tier-badge flex min-h-11 cursor-pointer items-center justify-center gap-1 text-xs font-bold tabular-nums hover:brightness-125 sm:gap-2 sm:text-sm ${TIER_STYLE[t].color}`}
             onClick={() => open(t)}
           >
             <b className="font-serif text-base font-extrabold sm:text-lg">{t}</b>
-            <span className="text-gold1 [text-shadow:none]">{index.tiers[t].length}</span>
+            <span className="text-white [text-shadow:none]">{index.tiers[t].length}</span>
           </button>
         ))}
       </div>
@@ -662,7 +669,7 @@ function SectionHeading({
 }) {
   return (
     <div className="mb-4">
-      <h2 className={`${titleClass} flex items-center gap-3`}>
+      <h2 className={`${sectionTitleClass} flex items-center gap-3`}>
         <FontAwesomeIcon icon={icon} className="h-5 shrink-0 text-(--ab-gold)" />
         {title}
       </h2>
@@ -674,7 +681,7 @@ function SectionHeading({
 function DeltaBadge({ value, label }: { value: number; label?: string }) {
   return (
     <span
-      className={`inline-flex shrink-0 flex-col items-center rounded-sm border px-3 py-1 text-lg font-extrabold tabular-nums ${
+      className={`inline-flex shrink-0 flex-col items-center rounded-full border px-3 py-1 text-lg font-extrabold tabular-nums ${
         value > 0
           ? 'border-(--ab-live)/50 bg-(--ab-live)/10 text-(--ab-live) shadow-[0_0_14px_#0ac8b91a]'
           : 'border-danger-border/60 bg-danger-surface/30 text-danger shadow-[0_0_14px_#ff64821a]'
@@ -696,12 +703,12 @@ function TakeRow({ take }: { take: ContrarianTake }) {
     <li>
       <button
         onClick={() => inspect(skin)}
-        className={`group flex min-h-11 w-full cursor-pointer flex-col gap-3 border-l-2 p-3 text-left transition-colors hover:bg-white/[0.04] sm:flex-row sm:items-center sm:gap-4 sm:p-4 ${
+        className={`group flex min-h-11 w-full cursor-pointer flex-col gap-3 border-l-2 p-3 text-left transition-colors focus-visible:-outline-offset-4! hover:bg-white/[0.04] sm:flex-row sm:items-center sm:gap-4 sm:p-4 ${
           hotter ? 'border-l-(--ab-live)/60' : 'border-l-rose-400/60'
         }`}
       >
         <span className="flex min-h-11 min-w-0 items-center gap-3 sm:flex-1">
-          <span className="relative w-24 shrink-0 overflow-hidden rounded-sm lg:w-32">
+          <span className="relative w-24 shrink-0 overflow-hidden rounded-lg lg:w-32">
             <img
               src={skinThumb(take.splashUrl, 256)}
               data-raw={take.splashUrl}
@@ -722,10 +729,10 @@ function TakeRow({ take }: { take: ContrarianTake }) {
         <div className="flex items-center justify-between gap-3 border-t border-white/10 pt-3 sm:border-0 sm:pt-0 lg:gap-6">
           <p className="flex flex-col items-baseline gap-x-2 gap-y-1 text-sm text-grey1 tabular-nums md:flex-row">
             <span>
-              You <b className="text-gold1">{fmt(take.personal)}</b>
+              You <b className="text-white">{fmt(take.personal)}</b>
             </span>
             <span>
-              vs Room <b className="text-gold1">{fmt(take.community)}</b> (#
+              vs Room <b className="text-white">{fmt(take.community)}</b> (#
               {take.communityRank})
             </span>
           </p>
@@ -750,7 +757,7 @@ function TasteList({
   empty: string
 }) {
   return (
-    <div className={`${sectionCard} relative`}>
+    <div className={`${sectionCard} relative overflow-hidden`}>
       <span
         aria-hidden
         className={`absolute inset-x-0 top-0 h-px bg-linear-to-r to-transparent ${positive ? 'from-(--ab-live)' : 'from-danger-border'}`}
@@ -788,9 +795,9 @@ function TasteList({
 function CompletionBar({ value, max }: { value: number; max: number }) {
   const pct = max > 0 ? (100 * value) / max : 0
   return (
-    <span className="block h-1.5 w-full bg-[#263449]" aria-hidden>
+    <span className="block h-1.5 w-full overflow-hidden rounded-full bg-[#263449]" aria-hidden>
       <span
-        className="block h-full bg-(--ab-gold)"
+        className="block h-full rounded-full bg-(--ab-gold)"
         style={{ width: `${pct}%` }}
       />
     </span>
@@ -834,7 +841,7 @@ function Insights({ state }: { state: MirrorState }) {
           sub="Where you and the community disagree the hardest, in both directions."
         />
         {state.contrarian.length > 0 ? (
-          <ul className="rounded-sm border border-white/10 bg-[#0a1220] divide-y divide-white/[0.07]">
+          <ul className={`${panelCard} divide-y divide-white/[0.07] overflow-hidden`}>
             {state.contrarian.map((t) => (
               <TakeRow key={t.skinId} take={t} />
             ))}
@@ -897,7 +904,7 @@ function Insights({ state }: { state: MirrorState }) {
           </div>
         )}
         <button
-          className={`${chip()} mt-3 w-full sm:w-auto`}
+          className={`${btnChip} mt-3 w-full sm:w-auto`}
           onClick={() => navigate({ lens: 'champion' })}
         >
           Explore all {state.championsTouched} champions →
@@ -915,11 +922,14 @@ function Insights({ state }: { state: MirrorState }) {
 
 function MirrorProgress({ picks }: { picks: number }) {
   return (
-    <div className="max-w-sm text-sm font-bold text-(--ab-gold) tabular-nums" aria-live="polite">
+    <div className="w-full text-sm font-bold text-(--ab-gold) tabular-nums" aria-live="polite">
       {picks} / 5 picks to {picks ? 'sharpen' : 'reveal'} your mirror
-      <div className="ab-taste-meter mt-3" aria-hidden>
+      <div className="mt-3 flex gap-1.5" aria-hidden>
         {[0, 1, 2, 3, 4].map((i) => (
-          <i key={i} data-filled={i < picks} />
+          <i
+            key={i}
+            className={`h-1.5 flex-1 rounded-full ${i < picks ? 'bg-(--ab-gold)' : 'bg-white/15'}`}
+          />
         ))}
       </div>
     </div>
@@ -929,10 +939,10 @@ function MirrorProgress({ picks }: { picks: number }) {
 function EmptyMirror({ state }: { state: MirrorState }) {
   return (
     <>
-      <section className="ab-cut animate-fade-up bg-linear-to-br from-(--ab-gold) via-[#483d2d] to-[#a48851] p-px">
-        <div className="ab-cut grid items-center gap-6 bg-linear-to-br from-[#142034] to-(--ab-base) p-4 sm:p-6 md:grid-cols-[2fr_3fr] lg:gap-10 lg:p-8">
+      <section className={`${panelCard} ${heroGlow}`}>
+        <div className="grid items-center gap-6 p-4 sm:p-6 md:grid-cols-[2fr_3fr] lg:gap-10 lg:p-8">
           <div>
-            <h2 className="font-sans text-2xl font-bold tracking-tight text-white lg:text-3xl">
+            <h2 className={`${sectionTitleClass} lg:text-3xl`}>
               Your taste in skins
             </h2>
             <p className="mt-2 mb-5 leading-relaxed text-grey1">
@@ -942,7 +952,7 @@ function EmptyMirror({ state }: { state: MirrorState }) {
             <MirrorProgress picks={state.totalBattles} />
             <Link
               to="/battle"
-              className={`${btnGoldChamfer} cta-sheen mt-6 w-full px-3! text-center`}
+              className={`${btnPrimary} mt-6 w-full px-3! text-center sm:w-auto`}
             >
               <FontAwesomeIcon icon={faShuffle} className="h-4" />
               Fight Your First Battle
@@ -951,14 +961,14 @@ function EmptyMirror({ state }: { state: MirrorState }) {
           <div className="grid gap-2" aria-hidden>
             {Object.entries(TIER_STYLE).map(([tier, { color, cards }]) => (
               <div key={tier} className={`flex gap-2 ${color}`}>
-                <div className="ab-tier-badge grid w-10 shrink-0 place-items-center font-serif text-2xl font-extrabold lg:w-14">
+                <div className="ab-tier-badge grid w-10 shrink-0 place-items-center rounded-lg font-serif text-2xl font-extrabold lg:w-14">
                   {tier}
                 </div>
-                <div className="grid min-w-0 flex-1 grid-cols-5 gap-1 bg-[#050a12]/70 p-1.5 inset-ring inset-ring-white/10 sm:gap-2">
+                <div className="grid min-w-0 flex-1 grid-cols-5 gap-1 rounded-lg bg-(--ab-base)/70 p-1.5 inset-ring inset-ring-white/10 sm:gap-2">
                   {Array.from({ length: cards }, (_, i) => (
                     <div
                       key={i}
-                      className="ab-mystery card-sheen-host relative grid h-8 min-w-0 place-items-center overflow-hidden font-sans text-lg font-bold sm:h-auto sm:aspect-video"
+                      className="ab-mystery card-sheen-host relative grid h-8 min-w-0 place-items-center overflow-hidden rounded-lg font-sans text-lg font-bold sm:h-auto sm:aspect-video"
                     >
                       ?
                       <span className="card-sheen" />
@@ -981,7 +991,7 @@ function EmptyMirror({ state }: { state: MirrorState }) {
 // ─── view ───────────────────────────────────────────────────────────────────
 
 function MirrorHero({ state, boardOpen }: { state: MirrorState; boardOpen: boolean }) {
-  const battleButton = boardOpen ? btnSecondarySm : `${btnGoldChamferSm} cta-sheen`
+  const battleButton = boardOpen ? btnSecondarySm : btnPrimarySm
   const { index, inspect } = useMirror()
   const topSkin = index.all[0]
   const stats = [
@@ -999,8 +1009,8 @@ function MirrorHero({ state, boardOpen }: { state: MirrorState; boardOpen: boole
   ]
 
   return (
-    <section className="ab-cut animate-fade-up mb-6 bg-linear-to-br from-(--ab-gold) via-[#483d2d] to-[#a48851] p-px">
-      <div className="ab-cut relative isolate overflow-hidden bg-linear-to-br from-[#142034] via-[#0c1626] to-(--ab-base) p-4 sm:p-6">
+    <section className={`${panelCardGold} ${heroGlow} mb-6`}>
+      <div className="relative isolate p-4 sm:p-6">
         {topSkin && (
           <img
             aria-hidden
@@ -1011,7 +1021,7 @@ function MirrorHero({ state, boardOpen }: { state: MirrorState; boardOpen: boole
         )}
         <div className="grid items-center gap-6 md:grid-cols-[minmax(0,1.25fr)_minmax(0,0.95fr)]">
           <div className="grid min-w-0 gap-3">
-            <h2 className="text-xs font-extrabold tracking-[0.18em] text-(--ab-gold) uppercase sm:text-sm">
+            <h2 className={eyebrowClass}>
               Personal archive
             </h2>
             {state.totalBattles > 0 && state.totalBattles < 5 && (
@@ -1021,10 +1031,10 @@ function MirrorHero({ state, boardOpen }: { state: MirrorState; boardOpen: boole
               {stats.map(({ label, value, total }) => (
                 <div
                   key={label}
-                  className="rounded-sm border border-white/10 bg-[#0a1220] px-1 py-3 text-center sm:py-4"
+                  className={`${panelCard} px-1 py-3 text-center sm:py-4`}
                 >
                   <dt className="text-xs font-bold text-grey1 sm:text-sm">{label}</dt>
-                  <dd className="mt-1 text-xl font-extrabold wrap-anywhere text-gold1 tabular-nums sm:text-2xl lg:text-3xl">
+                  <dd className="mt-1 text-xl font-extrabold wrap-anywhere text-white tabular-nums sm:text-2xl lg:text-3xl">
                     {fmt(value)}
                     {total !== undefined && (
                       <span className="block text-xs font-medium text-grey1 sm:text-sm">
@@ -1072,7 +1082,7 @@ function MirrorHero({ state, boardOpen }: { state: MirrorState; boardOpen: boole
               </div>
               <div className="flex items-center justify-between gap-3 p-3 sm:p-4">
                 <div className="min-w-0">
-                  <span className="block font-serif leading-snug font-bold wrap-anywhere text-gold1 lg:text-lg">
+                  <span className="block font-serif leading-snug font-bold wrap-anywhere text-white lg:text-lg">
                     {topSkin.name}
                   </span>
                   <p className="text-sm text-grey1">{topSkin.championName}</p>
@@ -1095,9 +1105,9 @@ function MirrorHero({ state, boardOpen }: { state: MirrorState; boardOpen: boole
 function KeepItBanner({ battles }: { battles: number }) {
   const { login } = useAuth()
   return (
-    <section className={`${card} mb-8 flex flex-col justify-between gap-4 p-5 md:flex-row md:items-center`}>
+    <section className={`${panelCardGold} mb-8 flex flex-col justify-between gap-4 p-5 md:flex-row md:items-center`}>
       <p className="text-sm text-grey1 md:text-base">
-        <FontAwesomeIcon icon={faFire} className="mr-2 h-4 text-gold2" />
+        <FontAwesomeIcon icon={faFire} className="mr-2 h-4 text-(--ab-gold)" />
         <b className="font-sans font-bold tracking-tight text-white">
           Your tier list is taking shape, {fmt(battles)} battles in.
         </b>{' '}
@@ -1135,7 +1145,8 @@ function PopulatedMirror({ state }: { state: MirrorState }) {
     requestAnimationFrame(() => {
       const bar = tabs.current
       if (!bar) return
-      bar.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus({ preventScroll: true })
+      const active = bar.querySelector<HTMLButtonElement>('[aria-selected="true"]')
+      active?.focus({ preventScroll: true })
       bar.scrollIntoView({
         behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
           ? 'instant'
@@ -1154,7 +1165,7 @@ function PopulatedMirror({ state }: { state: MirrorState }) {
         ref={tabs}
         role="tablist"
         aria-label="Tier lenses"
-        className="mb-7 grid scroll-mt-24 grid-cols-2 gap-1 rounded-sm border border-white/10 bg-[#0a1220] p-1 md:grid-cols-4"
+        className="relative mb-7 grid w-full grid-cols-2 gap-1 rounded-xl border border-white/10 bg-[#0a1220] p-1 font-sans sm:inline-flex sm:w-auto sm:rounded-full scroll-mt-24 align-top"
       >
         {LENSES.map((option, i) => {
           const active = page.lens === option.lens
@@ -1180,11 +1191,7 @@ function PopulatedMirror({ state }: { state: MirrorState }) {
                   navigate(LENSES[next[event.key]])
                 }
               }}
-              className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-sm px-1 font-sans text-sm font-bold transition-colors focus-visible:-outline-offset-4! ${
-                active
-                  ? 'bg-[#162338] text-(--ab-gold) inset-ring inset-ring-[#d6b66f]/70 shadow-[inset_0_-2px_0_var(--ab-gold)]'
-                  : 'text-(--ab-dim) hover:bg-white/[0.04] hover:text-white'
-              }`}
+              className={tabDockPill(active)}
             >
               <FontAwesomeIcon icon={option.icon} />
               {option.label}

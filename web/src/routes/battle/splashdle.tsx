@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCheck } from '@fortawesome/free-solid-svg-icons'
+import { pageContainerFocused } from '~/lib/ui'
 import { usePostHog } from '~/lib/posthog'
 import ErrorState from '~/components/ErrorState'
 import { toast } from '~/components/Toaster'
@@ -183,7 +184,7 @@ function SplashdlePage() {
   const animateFrom = loadedWith.current.guessCount
 
   return (
-    <div className="container mx-auto max-w-3xl px-6 pt-28 pb-16">
+    <div className={pageContainerFocused}>
       <GameBreadcrumb label="Splashdle" completedIds={completedDailyIds(sweep)} />
       <GuessHeader
         title="Splashdle"
@@ -224,7 +225,7 @@ function SplashdlePage() {
               <span>
                 <FontAwesomeIcon
                   icon={faCheck}
-                  className="mr-1.5 h-3 text-gold2"
+                  className="mr-1.5 h-3 text-(--ab-gold)"
                 />
                 Wrong guesses zoom the splash out. Gold means right champion,
                 wrong skin. Cyan means the right skin line.

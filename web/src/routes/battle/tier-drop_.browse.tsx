@@ -8,6 +8,8 @@ import {
   faUser,
   faXmark,
 } from '@fortawesome/free-solid-svg-icons'
+import TabDock, { tabDockPill } from '~/components/TabDock'
+import { btnSecondarySm, eyebrowClass, pageContainerFocused, panelCard } from '~/lib/ui'
 import ErrorState from '~/components/ErrorState'
 import { TierListSkeleton } from '~/components/Skeletons'
 import { canonicalLink, ogMeta } from '~/lib/games/ogMeta'
@@ -50,7 +52,7 @@ export const Route = createFileRoute('/battle/tier-drop_/browse')({
 })
 
 const AXIS_TONE: Record<string, string> = {
-  champion: 'bg-gold5/20 text-gold1 outline-gold2/40',
+  champion: 'bg-(--ab-gold)/10 text-(--ab-gold) outline-(--ab-gold)/40',
   line: 'bg-blue5/30 text-blue1 outline-blue3/40',
   year: 'bg-[#3fa05a]/15 text-[#7fd49a] outline-[#3fa05a]/40',
   price: 'bg-[#d98a2b]/15 text-[#e8b365] outline-[#d98a2b]/40',
@@ -89,21 +91,21 @@ function FeedRow({ row }: { row: TierFeedRow }) {
     <Link
       to="/battle/tier-drop"
       search={{ set: row.boardId }}
-      className="ab-cut-sm group flex flex-col gap-3 border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] p-4 transition-colors hover:border-(--ab-gold)/60 focus-visible:-outline-offset-4! sm:flex-row sm:items-center sm:p-5"
+      className={`${panelCard} group flex flex-col gap-3 p-4 transition-colors hover:border-(--ab-gold)/45 focus-visible:-outline-offset-4! sm:flex-row sm:items-center sm:p-5`}
     >
       <div className="min-w-0 flex-1">
         <div className="mb-1 flex flex-wrap items-center gap-2">
           <span
-            className={`px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide outline -outline-offset-1 ${tone}`}
+            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide outline -outline-offset-1 ${tone}`}
           >
             {AXIS_LABEL[row.boardType] ?? row.boardType}
           </span>
-          <span className="font-serif text-lg font-bold text-gold1 transition-colors group-hover:text-(--ab-gold) [overflow-wrap:anywhere]">
+          <span className="font-serif text-lg font-bold text-white transition-colors group-hover:text-(--ab-gold) [overflow-wrap:anywhere]">
             {row.boardTitle}
           </span>
         </div>
         <p className="flex flex-wrap items-center gap-1.5 text-xs text-grey1 [overflow-wrap:anywhere]">
-          <FontAwesomeIcon icon={faUser} className="h-3 text-gold2/60" />
+          <FontAwesomeIcon icon={faUser} className="h-3 text-(--ab-gold)/60" />
           {row.who}
           <span className="text-icon/40">·</span>
           <TimeAgo iso={row.at} />
@@ -112,11 +114,11 @@ function FeedRow({ row }: { row: TierFeedRow }) {
         </p>
         {row.sTier.length > 0 && (
           <p className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="ab-cut-sm ab-tier-badge inline-grid size-6 place-items-center text-sm font-extrabold text-(--ab-gold)">S</span>
+            <span className="rounded-full ab-tier-badge inline-grid size-6 place-items-center text-sm font-extrabold text-(--ab-gold)">S</span>
             {row.sTier.slice(0, 4).map((name) => (
               <span
                 key={name}
-                className="max-w-full bg-(--ab-base)/60 px-2 py-1 text-grey1 inset-ring inset-ring-white/10 [overflow-wrap:anywhere]"
+                className="max-w-full rounded-full bg-(--ab-base)/60 px-2 py-1 text-grey1 inset-ring inset-ring-white/10 [overflow-wrap:anywhere]"
               >
                 {name}
               </span>
@@ -127,7 +129,7 @@ function FeedRow({ row }: { row: TierFeedRow }) {
           </p>
         )}
       </div>
-      <span className="hidden shrink-0 items-center gap-1.5 text-sm font-bold text-gold2 transition group-hover:text-gold1 sm:flex">
+      <span className="hidden shrink-0 items-center gap-1.5 text-sm font-bold text-(--ab-gold) transition group-hover:text-white sm:flex">
         Rank it
         <FontAwesomeIcon
           icon={faArrowRight}
@@ -227,21 +229,21 @@ function BrowsePage() {
       : 'tier lists and counting'
 
   return (
-    <div className="container mx-auto max-w-3xl px-4 pt-20 pb-16 sm:px-6 md:pt-24">
+    <div className={pageContainerFocused}>
       <nav aria-label="Breadcrumb" className="mb-3 flex flex-wrap items-center gap-x-2 text-sm font-semibold text-grey1">
-        <Link to="/battle" className="-mx-1 inline-flex min-h-11 min-w-11 items-center px-1 transition-colors hover:text-gold1">
+        <Link to="/battle" className="-mx-1 inline-flex min-h-11 min-w-11 items-center px-1 transition-colors hover:text-white">
           Battle
         </Link>
         <span aria-hidden className="text-icon/40">/</span>
-        <Link to="/battle/tier-drop" className="-mx-1 inline-flex min-h-11 min-w-11 items-center px-1 transition-colors hover:text-gold1">
+        <Link to="/battle/tier-drop" className="-mx-1 inline-flex min-h-11 min-w-11 items-center px-1 transition-colors hover:text-white">
           Tier Drop
         </Link>
         <span aria-hidden className="text-icon/40">/</span>
-        <span aria-current="page" className="text-gold2">Community</span>
+        <span aria-current="page" className="text-(--ab-gold)">Community</span>
       </nav>
 
       <header className="animate-fade-up mb-5">
-        <p className="mb-2 text-sm font-semibold uppercase tracking-[0.3em] text-gold2">
+        <p className={`${eyebrowClass} mb-2`}>
           <FontAwesomeIcon icon={faLayerGroup} className="mr-2 h-3.5" />
           Community Tier Lists
         </p>
@@ -249,7 +251,7 @@ function BrowsePage() {
           What everyone's ranking
         </h1>
         <p className="mt-2 text-sm text-grey1">
-          <span className="tabular-nums text-gold2">{total.toLocaleString()}</span>{' '}
+          <span className="tabular-nums text-(--ab-gold)">{total.toLocaleString()}</span>{' '}
           {countContext}. Newest first; tap any to rank the same set.
         </p>
       </header>
@@ -267,10 +269,10 @@ function BrowsePage() {
           onBlur={() => setTimeout(() => setFocused(false), 150)}
           aria-label="Filter by a specific set"
           placeholder="Find a set by name, year or price…"
-          className="min-h-11 w-full border border-[#c8aa6e]/30 bg-[#0b1524] py-2 pl-9 pr-3 text-gold1 transition-colors placeholder:text-grey1 focus:border-(--ab-gold)"
+          className="min-h-11 w-full rounded-full border border-white/12 bg-[#0a1220] py-2 pl-9 pr-3 text-white transition-colors placeholder:text-(--ab-dim) focus:border-(--ab-gold)/60 focus-visible:ring-2 focus-visible:ring-(--ab-gold)/20 focus-visible:outline-none!"
         />
         {focused && suggestions.length > 0 && (
-          <ul className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto border border-(--ab-line) bg-[#0b1524] shadow-xl">
+          <ul className={`${panelCard} absolute z-30 mt-1 max-h-64 w-full overflow-y-auto shadow-xl`}>
             {suggestions.map((s) => (
               <li key={s.boardId}>
                 <button
@@ -278,7 +280,7 @@ function BrowsePage() {
                     e.preventDefault()
                     pickSet(s)
                   }}
-                  className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left text-sm text-gold1 transition-colors hover:bg-gold5/15"
+                  className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left text-sm text-white transition-colors hover:bg-(--ab-gold)/10"
                 >
                   <span className="truncate font-semibold">{s.label}</span>
                   <span className="shrink-0 text-[10px] uppercase tracking-wide text-grey1/60">
@@ -294,19 +296,19 @@ function BrowsePage() {
       {/* The active specific-set filter, or the broad axis chips. */}
       {board ? (
         <div className="animate-fade-up mb-5">
-          <span className="ab-cut-sm inline-flex min-h-11 max-w-full items-center gap-2 bg-(--ab-gold) pl-3 text-sm font-extrabold text-(--ab-base) shadow-[inset_0_-3px_#b88b34] [overflow-wrap:anywhere]">
+          <span className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border border-(--ab-gold)/45 bg-(--ab-gold)/15 pl-4 text-sm font-bold text-[#f0d27a] [overflow-wrap:anywhere]">
             {AXIS_LABEL[board.axis] ?? board.axis}: {board.label}
             <button
               onClick={clearSet}
               aria-label="Clear filter"
-              className="grid size-11 shrink-0 cursor-pointer place-items-center transition-colors hover:bg-black/10 focus-visible:-outline-offset-4!"
+              className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full transition-colors hover:bg-white/10 focus-visible:-outline-offset-4!"
             >
               <FontAwesomeIcon icon={faXmark} className="h-3.5" />
             </button>
           </span>
         </div>
       ) : (
-        <div className="animate-fade-up mb-5 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
+        <TabDock ariaLabel="Filter tier lists by set type" className="animate-fade-up mb-5">
           {FILTERS.map((f) => {
             const active = f.key === axis
             return (
@@ -315,17 +317,13 @@ function BrowsePage() {
                 onClick={() => selectAxis(f.key)}
                 disabled={loading}
                 aria-pressed={active}
-                className={`min-h-11 cursor-pointer px-1 text-sm font-extrabold motion-safe:transition-colors disabled:opacity-60 sm:px-4 ${
-                  active
-                    ? 'ab-cut-sm bg-(--ab-gold) text-(--ab-base) shadow-[inset_0_-3px_#b88b34] hover:bg-[#ffe79e] focus-visible:-outline-offset-4!'
-                    : 'bg-[#0b1524] text-gold1 inset-ring inset-ring-[#c8aa6e]/25 hover:bg-[#c8aa6e]/10 hover:inset-ring-(--ab-gold)'
-                }`}
+                className={`${tabDockPill(active)} disabled:opacity-60`}
               >
                 {f.label}
               </button>
             )
           })}
-        </div>
+        </TabDock>
       )}
 
       {rows.length === 0 ? (
@@ -348,7 +346,7 @@ function BrowsePage() {
           <button
             onClick={loadMore}
             disabled={loading}
-            className="ab-cut-sm inline-flex min-h-11 cursor-pointer items-center justify-center bg-[#0b1524] px-5 py-2 text-sm font-bold text-gold1 inset-ring inset-ring-[#c8aa6e]/30 transition-colors hover:bg-[#c8aa6e]/10 hover:inset-ring-(--ab-gold) focus-visible:-outline-offset-4! disabled:opacity-50"
+            className={btnSecondarySm}
           >
             {loading ? 'Loading…' : 'Show more'}
           </button>

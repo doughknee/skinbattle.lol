@@ -16,7 +16,8 @@ import {
   readCachedProfile,
   type CachedProfile,
 } from '~/lib/profileCache'
-import { btnGoldChamferSm } from '~/lib/ui'
+import { TabDock, tabDockPill } from '~/components/TabDock'
+import { btnPrimarySm, eyebrowClass, pageContainerWide, panelCardGold, sectionTitleClass } from '~/lib/ui'
 import { fetchMirror } from '~/lib/games/serverFns'
 import { guestRestoreToken, rememberGuestToken } from '~/lib/games/client'
 import { ogMeta } from '~/lib/games/ogMeta'
@@ -64,29 +65,20 @@ export const Route = createFileRoute('/profile')({
   component: ProfilePage,
 })
 
-// ─── shared tab bits ────────────────────────────────────────────────────────
-
-const tabClass = (active: boolean) =>
-  `flex min-h-11 items-center gap-2 border-b-2 px-4 font-sans text-sm font-bold motion-safe:transition-colors ${
-    active
-      ? 'border-(--ab-gold) bg-white/[0.04] text-white'
-      : 'border-transparent text-(--ab-dim) hover:text-white'
-  }`
-
 // Inline sign-in gate for the auth-only tabs - the page itself stays open to
 // guests (the Mirror works without an account).
 function SignInGate() {
   const { login } = useAuth()
   return (
-    <section className="animate-fade-up max-w-lg rounded-sm border border-white/10 bg-[#0a1220] p-6 sm:p-8">
-      <h2 className="font-sans text-2xl font-bold tracking-tight text-balance text-white">
+    <section className={`${panelCardGold} animate-fade-up max-w-lg p-6 sm:p-8`}>
+      <h2 className={`${sectionTitleClass} text-balance`}>
         Claim your SkinBattle profile
       </h2>
       <p className="my-5 leading-relaxed text-grey1">
         Save your guest battles, tier list and streaks across devices.
         Choose a name and avatar for the leaderboards.
       </p>
-      <button onClick={login} className={`${btnGoldChamferSm} cta-sheen w-full sm:w-auto`}>
+      <button onClick={login} className={`${btnPrimarySm} w-full sm:w-auto`}>
         Sign In
       </button>
     </section>
@@ -196,9 +188,9 @@ function ProfilePage() {
   }, [isAuthenticated, isLoading, withApiToken])
 
   return (
-    <div className="container mx-auto max-w-5xl px-4 pt-[calc(var(--ab-nav-height)+24px)] pb-16 sm:px-6">
+    <div className={pageContainerWide}>
       <header className="animate-fade-up mb-5">
-        <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-(--ab-gold) sm:text-sm sm:tracking-[0.28em]">
+        <p className={`${eyebrowClass} mb-2`}>
           {TAB_EYEBROWS[active]}
         </p>
         <div className="flex items-center gap-3 sm:gap-4">
@@ -206,7 +198,7 @@ function ProfilePage() {
             <img
               src={championIconUrl(profile.avatarChampionId, ddVersion)}
               alt=""
-              className="size-12 shrink-0 rounded-sm border border-white/10 md:size-16"
+              className="size-12 shrink-0 rounded-full border border-white/10 md:size-16"
             />
           )}
           <h1 className="ab-page-title min-w-0">
@@ -215,24 +207,20 @@ function ProfilePage() {
         </div>
       </header>
 
-      <div
-        role="group"
-        aria-label="Profile sections"
-        className="mb-5 flex flex-wrap items-center border-b border-white/10"
-      >
+      <TabDock ariaLabel="Profile sections" className="mb-5">
         {TABS.map((t) => (
           <Link
             key={t.id}
             to="/profile"
             search={t.id === 'mirror' ? {} : { tab: t.id }}
             aria-current={active === t.id ? 'page' : undefined}
-            className={tabClass(active === t.id)}
+            className={tabDockPill(active === t.id)}
           >
             <FontAwesomeIcon icon={t.icon} className="h-3.5" />
             {t.label}
           </Link>
         ))}
-      </div>
+      </TabDock>
 
       {active === 'mirror' && <MirrorView state={mirror} />}
       {active === 'account' && (

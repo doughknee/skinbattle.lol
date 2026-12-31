@@ -30,11 +30,11 @@ export function Tooltip({
           // Crisp and in-theme: solid hextech panel, a thin gold hairline, and a
           // clean dark drop shadow for lift — matching the site's dropdown /
           // command-palette chrome. No gold glow (it muddied the edge).
-          className="animate-tooltip-in z-[120] max-w-[16rem] text-balance select-none bg-hextech-black/95 px-2.5 py-1.5 text-xs leading-snug text-gold1 shadow-2xl outline outline-gold2/40 -outline-offset-1"
+          className="animate-tooltip-in z-[120] max-w-[16rem] text-balance select-none rounded-lg border border-(--ab-gold)/35 bg-[#0a1220]/96 px-2.5 py-1.5 text-xs leading-snug text-[#e8ecf4] shadow-2xl"
         >
           {label}
           <RadixTooltip.Arrow
-            className="fill-hextech-black"
+            className="fill-[#0a1220]/96"
             width={11}
             height={5}
           />

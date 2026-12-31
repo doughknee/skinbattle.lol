@@ -5,6 +5,7 @@
 
 import { Link } from '@tanstack/react-router'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { btnPrimarySm, eyebrowClass, panelCard, panelCardGold, sectionTitleClass } from '~/lib/ui'
 import { usePostHog } from '~/lib/posthog'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
@@ -58,7 +59,7 @@ export function DailyStage({
         aria-hidden
         className="ab-aura absolute inset-0 -z-10 size-full object-cover"
       />
-      <figure className="relative aspect-video overflow-hidden rounded-md border border-white/12 bg-[#0a1220] after:pointer-events-none after:absolute after:inset-0 after:shadow-[inset_0_0_20px_var(--color-hextech-black)]">
+      <figure className={`${panelCard} relative aspect-video overflow-hidden after:pointer-events-none after:absolute after:inset-0 after:shadow-[inset_0_0_20px_var(--color-hextech-black)]`}>
         {children}
       </figure>
     </div>
@@ -151,7 +152,7 @@ export function GuessViewport({
           alt={playing ? playingAlt : `${answerName} splash art`}
         />
         {playing && caption && (
-          <figcaption className="absolute right-3 bottom-3 rounded-full border border-white/12 bg-[#060b14]/85 px-3 py-1 text-xs font-bold uppercase tracking-widest text-[#f3e6c8]">
+          <figcaption className="absolute right-3 bottom-3 rounded-full border border-(--ab-gold)/40 bg-[#0a1220]/90 px-3 py-1 text-xs font-bold uppercase tracking-widest text-(--ab-gold)">
             {caption}
           </figcaption>
         )}
@@ -162,12 +163,12 @@ export function GuessViewport({
 
 const pipTone = {
   exact: 'bg-(--ab-gold) shadow-glow-sm',
-  champion: 'bg-gold2',
+  champion: 'bg-(--ab-gold)/70',
   line: 'bg-blue2',
   close: 'bg-blue2',
   miss: 'bg-danger-border',
-  current: 'border border-(--ab-gold) bg-gold2/30 shadow-glow-sm motion-safe:animate-pulse',
-  unused: 'border border-icon/30 bg-hextech-black/60',
+  current: 'border border-(--ab-gold) bg-(--ab-gold)/25 shadow-glow-sm motion-safe:animate-pulse',
+  unused: 'border border-white/18 bg-white/12',
 }
 
 export function DailyPips({
@@ -210,12 +211,12 @@ export function GuessHeader({
   const playing = state.status === 'in_progress'
   return (
     <header className="animate-fade-up mb-5">
-      <p className="mb-2 text-sm font-semibold uppercase tracking-[0.25em] text-gold2">
+      <p className={`${eyebrowClass} mb-2`}>
         {eyebrow}
       </p>
       <h1 className="ab-page-title">{title}</h1>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-        <span className="font-bold text-gold1">Puzzle #{state.puzzleNumber}</span>
+        <span className="font-bold text-white">Puzzle #{state.puzzleNumber}</span>
         <DailyPips results={state.guesses.map(guessTone)} total={state.maxGuesses} playing={playing} />
         {playing && (
           <span className="text-grey1">Guess {state.guesses.length + 1} of {state.maxGuesses}</span>
@@ -244,7 +245,7 @@ function HighlightedName({ name, query }: { name: string; query: string }) {
         const collapsed = norm(part).replace(/\s+/g, '')
         const hit = collapsed && tokens.some((t) => collapsed.startsWith(t))
         return hit ? (
-          <span key={i} className="text-gold2">
+          <span key={i} className="text-(--ab-gold)">
             {part}
           </span>
         ) : (
@@ -380,7 +381,7 @@ export function GuessInput({
       <div className="relative min-w-0 flex-1">
         <FontAwesomeIcon
           icon={faMagnifyingGlass}
-          className="pointer-events-none absolute left-4 top-1/2 h-4 -translate-y-1/2 text-gold2"
+          className="pointer-events-none absolute left-4 top-1/2 h-4 -translate-y-1/2 text-(--ab-gold)"
         />
         <input
           ref={inputRef}
@@ -403,13 +404,13 @@ export function GuessInput({
           onFocus={() => setOpen(true)}
           onBlur={() => setOpen(false)}
           onKeyDown={onKeyDown}
-          className="h-12 min-h-11 w-full rounded-md border border-white/15 bg-[#0b1322] pl-11 pr-4 text-base text-white placeholder:text-(--ab-dim) transition-colors hover:border-white/25 focus:border-[#d6b66f]/70 focus-visible:ring-2 focus-visible:ring-[#d6b66f]/20 focus-visible:outline-none! disabled:cursor-not-allowed disabled:opacity-40"
+          className="h-12 min-h-11 w-full rounded-full border border-white/12 bg-[#0a1220] pl-11 pr-4 text-base text-white placeholder:text-(--ab-dim) transition-colors hover:border-white/25 focus:border-(--ab-gold)/60 focus-visible:ring-2 focus-visible:ring-(--ab-gold)/20 focus-visible:outline-none! disabled:cursor-not-allowed disabled:opacity-40"
         />
         <ul
           id={listboxId}
           hidden={!expanded}
           role="listbox"
-          className="animate-pop absolute z-20 mt-1.5 max-h-96 w-full overflow-y-auto overscroll-contain rounded-md border border-white/12 bg-[#0b1322] shadow-2xl"
+          className={`${panelCard} animate-pop absolute z-20 mt-1.5 max-h-96 w-full overflow-y-auto overscroll-contain shadow-2xl`}
         >
           {expanded &&
             matches.map((o, i) => {
@@ -433,9 +434,9 @@ export function GuessInput({
                     src={o.tileUrl}
                     loading="lazy"
                     alt=""
-                    className="size-10 shrink-0 rounded border border-white/10 object-cover object-center"
+                    className="size-10 shrink-0 rounded-md border border-white/10 object-cover object-center"
                   />
-                  <span className="min-w-0 truncate font-bold text-gold1">
+                  <span className="min-w-0 truncate font-bold text-white">
                     <HighlightedName name={o.name} query={query} />
                   </span>
                   <span className="ml-auto shrink-0 text-sm text-grey1">
@@ -452,12 +453,12 @@ export function GuessInput({
           </li>
         </ul>
         {typed && listLoading && (
-          <div className="animate-pop absolute z-20 mt-1.5 w-full rounded-md border border-white/12 bg-[#0b1322] px-4 py-3 text-sm text-(--ab-dim) shadow-2xl [overflow-wrap:anywhere]">
+          <div className={`${panelCard} animate-pop absolute z-20 mt-1.5 w-full px-4 py-3 text-sm text-(--ab-dim) shadow-2xl [overflow-wrap:anywhere]`}>
             Loading the skin list…
           </div>
         )}
         {noMatch && (
-          <div className="animate-pop absolute z-20 mt-1.5 w-full rounded-md border border-white/12 bg-[#0b1322] px-4 py-3 text-sm text-(--ab-dim) shadow-2xl [overflow-wrap:anywhere]">
+          <div className={`${panelCard} animate-pop absolute z-20 mt-1.5 w-full px-4 py-3 text-sm text-(--ab-dim) shadow-2xl [overflow-wrap:anywhere]`}>
             No skins match "{query.trim()}". Try the champion's name.
           </div>
         )}
@@ -465,7 +466,7 @@ export function GuessInput({
       <button
         onClick={submit}
         disabled={disabled || !query.trim()}
-        className="inline-flex h-12 min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md bg-(--ab-gold) px-5 text-sm font-extrabold uppercase tracking-wider text-(--ab-base) transition-colors enabled:hover:bg-[#e4c784] disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-white/40 sm:w-32"
+        className={`${btnPrimarySm} h-12 disabled:opacity-45! sm:w-32`}
       >
         {submitting && (
           <FontAwesomeIcon icon={faCircleNotch} className="h-4 animate-spin" />
@@ -539,9 +540,7 @@ export function GuessBoard({
         return (
           <li
             key={i}
-            className={`flex h-14 items-center gap-3 rounded-md border bg-[#0a1220] px-3 transition-colors duration-300 ${
-              i === guesses.length && !solved ? 'border-[#d6b66f]/45' : 'border-white/10'
-            }`}
+            className={`${i === guesses.length && !solved ? panelCardGold : panelCard} flex h-14 items-center gap-3 px-3 transition-colors duration-300`}
           >
             {g ? (
               <div
@@ -552,7 +551,7 @@ export function GuessBoard({
                   className={`size-2.5 shrink-0 rotate-45 ${pipTone[guessTone(g)]} ${animate && i === guesses.length - 1 ? 'animate-tile-pop' : ''}`}
                 />
                 <span className="flex min-w-0 flex-1 flex-col items-start sm:flex-row sm:items-center sm:gap-3">
-                  <span className="max-w-full min-w-0 truncate font-bold text-gold1 sm:flex-1" title={g.name}>
+                  <span className="max-w-full min-w-0 truncate font-bold text-white sm:flex-1" title={g.name}>
                     {g.name}
                   </span>
                   {g.correct || g.championMatch || g.lineMatch ? (
@@ -674,16 +673,16 @@ export function ResultPanel({
   const won = status === 'won'
 
   return (
-    <div className={`flex flex-col gap-4 rounded-md border border-white/10 bg-[#0a1220] p-4 sm:p-6 ${animate ? 'stagger' : ''}`}>
+    <div className={`${panelCard} flex flex-col gap-4 p-4 sm:p-6 ${animate ? 'stagger' : ''}`}>
       <div>
-        <p className="mb-1 text-sm font-semibold uppercase tracking-[0.3em] text-gold2">
+        <p className={`${eyebrowClass} mb-1`}>
           {won ? `Solved in ${guesses.length}/${maxGuesses}` : 'Out of guesses'}
         </p>
-        <h2 className="font-sans text-2xl font-bold text-white md:text-3xl">
+        <h2 className={sectionTitleClass}>
           <Link
             to="/skins/$slug"
             params={{ slug: skinSlug(answer.name, answer.skinId) }}
-            className="inline-flex min-h-11 min-w-11 max-w-full items-center [overflow-wrap:anywhere] transition duration-150 hover:text-gold2"
+            className="inline-flex min-h-11 min-w-11 max-w-full items-center [overflow-wrap:anywhere] transition duration-150 hover:text-(--ab-gold)"
             title="View this skin's page"
           >
             {answer.name}

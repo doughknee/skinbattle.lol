@@ -2,6 +2,7 @@
 // content so the page doesn't jump when it arrives.
 
 import { useEffect, useState } from 'react'
+import { panelCard } from '~/lib/ui'
 
 // The shared pool of loading quips. Routes pass their own signature quip as
 // the opener; if loading takes long enough, we cycle through these.
@@ -24,12 +25,12 @@ const QUIPS = [
   'Dodging skillshots...',
 ]
 
-// Hextech-gold loading ring.
+// Shared gold loading ring.
 export function Spinner({ className = 'h-5 w-5' }: { className?: string }) {
   return (
     <span
       aria-hidden
-      className={`inline-block shrink-0 animate-spin rounded-full border-2 border-gold5/50 border-t-gold2 ${className}`}
+      className={`inline-block shrink-0 animate-spin rounded-full border-2 border-white/15 border-t-(--ab-gold) ${className}`}
     />
   )
 }
@@ -65,7 +66,7 @@ export function LoadingQuip({ quip }: { quip: string }) {
     <div role="status" className="flex items-center gap-3">
       <Spinner />
       <p
-        className={`font-serif text-lg italic text-gold2 transition-opacity duration-200 ${fading ? 'opacity-0' : 'opacity-100'}`}
+        className={`font-serif text-lg italic text-(--ab-gold) transition-opacity duration-200 ${fading ? 'opacity-0' : 'opacity-100'}`}
       >
         {text}
       </p>
@@ -84,11 +85,11 @@ export function PageHeaderSkeleton() {
 
 export function SkinCardSkeleton() {
   return (
-    <div className="bg-hextech-black/30 outline outline-icon/20 -outline-offset-1">
+    <div className={`${panelCard} overflow-hidden`}>
       <div className="skeleton aspect-video w-full" />
       <div className="space-y-2 p-3">
         <div className="skeleton mx-auto h-5 w-2/3" />
-        <div className="skeleton h-10 w-full" />
+        <div className="skeleton h-10 w-full rounded-full" />
       </div>
     </div>
   )
@@ -125,8 +126,8 @@ export function TierListSkeleton() {
       <div className="flex flex-col gap-2" aria-hidden>
         {Array.from({ length: 5 }, (_, i) => (
           <div key={i} className="flex items-stretch gap-2">
-            <div className="skeleton h-[5.5rem] w-12 shrink-0 md:h-24" />
-            <div className="skeleton h-[5.5rem] flex-1 md:h-24" />
+            <div className="skeleton h-[5.5rem] w-12 shrink-0 rounded-lg md:h-24" />
+            <div className="skeleton h-[5.5rem] flex-1 rounded-lg md:h-24" />
           </div>
         ))}
       </div>
@@ -143,7 +144,7 @@ export function ChampionGridSkeleton({ count = 9 }: { count?: number }) {
       {Array.from({ length: count }, (_, i) => (
         <div
           key={i}
-          className="skeleton aspect-video w-full outline outline-icon/20 -outline-offset-1"
+          className="skeleton aspect-video w-full rounded-lg border border-white/10"
         />
       ))}
     </div>
@@ -182,7 +183,7 @@ export function ChampionDetailSkeleton({ quip }: { quip: string }) {
         <LoadingQuip quip={quip} />
       </div>
       <div className="mb-12 space-y-4">
-        <div className="skeleton h-[42vh] w-full" />
+        <div className="skeleton h-[42vh] w-full rounded-lg" />
         <div className="skeleton h-10 w-64" />
         <div className="skeleton h-5 w-96 max-w-full" />
       </div>
@@ -198,7 +199,7 @@ export function ChampionDetailSkeleton({ quip }: { quip: string }) {
 export function AccountTabSkeleton() {
   return (
     <div
-      className="animate-fade-in w-full max-w-md bg-hextech-black/30 p-8 outline outline-icon/20 -outline-offset-2"
+      className={`${panelCard} animate-fade-in w-full max-w-md p-8`}
       aria-hidden
     >
       <div className="mb-5 space-y-2">
@@ -209,7 +210,7 @@ export function AccountTabSkeleton() {
         <div className="skeleton h-3 w-12" />
         <div className="skeleton h-6 w-56" />
       </div>
-      <div className="skeleton h-12 w-32" />
+      <div className="skeleton h-12 w-32 rounded-full" />
     </div>
   )
 }
@@ -227,8 +228,8 @@ export function HomeSkeleton() {
         <div className="skeleton h-16 w-full" />
         <div className="skeleton h-6 w-3/4" />
         <div className="flex gap-4 pt-4">
-          <div className="skeleton h-14 w-44" />
-          <div className="skeleton h-14 w-44" />
+          <div className="skeleton h-14 w-44 rounded-full" />
+          <div className="skeleton h-14 w-44 rounded-full" />
         </div>
       </div>
       <div className="mt-20">

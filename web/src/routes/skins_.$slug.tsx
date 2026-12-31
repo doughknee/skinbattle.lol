@@ -11,7 +11,7 @@ import {
 import ErrorState from '~/components/ErrorState'
 import JsonLd from '~/components/JsonLd'
 import Verdict from '~/components/Verdict'
-import { btnGoldChamferSm } from '~/lib/ui'
+import { btnPrimary, btnSecondarySm, panelCard, panelCardGold, sectionTitleClass } from '~/lib/ui'
 import { fallbackToRaw, skinThumb } from '~/lib/img'
 import { fetchSkinPage } from '~/lib/games/serverFns'
 import { guestRestoreToken, rememberGuestToken } from '~/lib/games/client'
@@ -136,7 +136,7 @@ const isNew = (release: string | null | undefined) =>
 // no path reaches here with nothing to print.
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1 rounded-md border border-white/10 bg-[#0a1220] p-3.5 [overflow-wrap:anywhere] sm:p-4">
+    <div className={`${panelCard} flex min-w-0 flex-col gap-1 p-3.5 [overflow-wrap:anywhere] sm:p-4`}>
       <dt className="text-xs font-semibold uppercase tracking-widest text-grey1">
         {label}
       </dt>
@@ -146,10 +146,9 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 }
 
 const textLink =
-  '-mx-1 inline-flex min-h-11 min-w-11 max-w-full items-center px-1 transition-colors hover:text-gold1'
+  '-mx-1 inline-flex min-h-11 min-w-11 max-w-full items-center px-1 transition-colors hover:text-white'
 const factLink = `${textLink} text-(--ab-gold) underline underline-offset-4`
-const secondaryButton =
-  'inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-full border border-white/12 bg-white/[0.045] px-4 py-2 text-center text-sm font-semibold text-[#e2e7f0] transition-colors hover:border-[#d6b66f]/50 hover:text-white focus-visible:-outline-offset-4!'
+const secondaryButton = `${btnSecondarySm} max-w-full py-2 text-center [overflow-wrap:anywhere]`
 
 // ─── page ───────────────────────────────────────────────────────────────────
 
@@ -233,7 +232,7 @@ function SkinPage() {
             <li aria-hidden className="text-icon/50">
               /
             </li>
-            <li aria-current="page" className="min-w-0 text-gold2 [overflow-wrap:anywhere]">
+            <li aria-current="page" className="min-w-0 text-(--ab-gold) [overflow-wrap:anywhere]">
               {state.name}
             </li>
           </ol>
@@ -269,9 +268,9 @@ function SkinPage() {
             alt=""
             aria-hidden
             decoding="async"
-            className="ab-aura absolute inset-0 -z-10 size-full rounded-md object-cover opacity-25!"
+            className="ab-aura absolute inset-0 -z-10 size-full rounded-lg object-cover opacity-25!"
           />
-          <div className="aspect-video overflow-hidden rounded-md border border-white/12 bg-[#0a1220]">
+          <div className={`${panelCardGold} aspect-video overflow-hidden`}>
             <img
               src={state.splashUrl}
               alt={`${state.name} splash art`}
@@ -305,7 +304,7 @@ function SkinPage() {
                 cta: 'battle',
               })
             }
-            className={`${btnGoldChamferSm} cta-sheen w-full py-2 text-center [overflow-wrap:anywhere]`}
+            className={`${btnPrimary} w-full py-2 text-center [overflow-wrap:anywhere]`}
           >
             <FontAwesomeIcon icon={faShuffle} className="h-4" />
             Help rank {state.name}
@@ -330,7 +329,7 @@ function SkinPage() {
       <section aria-labelledby="facts-heading" className="animate-fade-up mt-10">
         <h2
           id="facts-heading"
-          className="mb-3 font-sans text-lg font-bold text-white"
+          className={`${sectionTitleClass} mb-3`}
         >
           The facts
         </h2>
@@ -439,8 +438,8 @@ function SkinPage() {
 
       {/* ── The viewer's own take ────────────────────────────── */}
       {state.personal && (
-        <section className="animate-fade-up mt-10 rounded-md border border-white/10 bg-[#0a1220] p-5 sm:p-6">
-          <h2 className="flex items-center gap-2 font-sans text-lg font-bold text-white">
+        <section className={`${panelCard} animate-fade-up mt-10 p-5 sm:p-6`}>
+          <h2 className={`${sectionTitleClass} flex items-center gap-2`}>
             <FontAwesomeIcon icon={faChartLine} className="h-4 text-(--ab-gold)" />
             Your take
           </h2>
@@ -480,7 +479,7 @@ function SkinPage() {
         <section aria-labelledby="related-heading" className="mt-12">
           <h2
             id="related-heading"
-            className="mb-1 font-sans text-2xl font-bold text-white"
+            className={`${sectionTitleClass} mb-1`}
           >
             More {state.championName} skins
           </h2>
@@ -497,11 +496,11 @@ function SkinPage() {
           </p>
           <ul className="stagger grid grid-cols-2 gap-3 sm:grid-cols-3">
             {state.related.map((r) => (
-              <li key={r.skinId} className="ab-catalog-card min-w-0 rounded-md">
+              <li key={r.skinId} className="ab-catalog-card min-w-0 rounded-lg">
                 <Link
                   to="/skins/$slug"
                   params={{ slug: r.slug }}
-                  className="ab-art-card group relative flex h-full flex-col overflow-hidden rounded-md border border-white/10 bg-[#0a1220] transition-colors after:hidden hover:border-[#d6b66f]/55"
+                  className={`${panelCard} ab-art-card group relative flex h-full flex-col overflow-hidden transition-colors after:hidden hover:border-(--ab-gold)/55`}
                 >
                   <img
                     src={skinThumb(r.splashUrl, 768)}
