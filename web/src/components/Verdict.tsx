@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faFlaskVial, faRankingStar } from '@fortawesome/free-solid-svg-icons'
 import type { AnswerBlock, AnswerConfidence } from '~/lib/games/answer'
+import { fallbackToRaw, skinThumb } from '~/lib/img'
 
 export interface VerdictTopSkin {
   rank: number
@@ -46,7 +47,11 @@ function PreviewSkin({ skin }: { skin: VerdictTopSkin }) {
   const content = (
     <>
       <img
-        src={skin.splashUrl}
+        src={skinThumb(skin.splashUrl, 960)}
+        srcSet={`${skinThumb(skin.splashUrl, 480)} 480w, ${skinThumb(skin.splashUrl, 960)} 960w`}
+        sizes={first ? '(max-width: 448px) 100vw, 448px' : '64px'}
+        data-raw={skin.splashUrl}
+        onError={fallbackToRaw}
         alt=""
         fetchPriority={first ? 'high' : 'auto'}
         className={`object-cover object-[50%_28%] transition duration-200 group-hover:brightness-110 ${

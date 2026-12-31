@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useRouterState } from '@tanstack/react-router'
+import { Link, useRouter, useRouterState } from '@tanstack/react-router'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { activeDoor, HOME, PRIMARY_NAV } from '~/lib/siteMap'
 import { NavMenu } from './Navbar'
@@ -7,11 +7,33 @@ import { NavMenu } from './Navbar'
 const tabs = [{ ...HOME, id: 'home' }, ...PRIMARY_NAV] as const
 
 export default function MobileBottomBar() {
+  const router = useRouter()
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const active = pathname === HOME.to ? 'home' : activeDoor(pathname)
   const [open, setOpen] = useState(false)
   const picker = useRef<HTMLDialogElement>(null)
   const dismiss = () => setOpen(false)
+
+  useEffect(() => {
+    // Index route IDs include a trailing slash. Load components only, without
+    // invoking the server-backed data loaders used by preloadRoute.
+    function warmRoutes() {
+      for (const id of ['/battle/', '/champions/', '/rankings/$slice'] as const) {
+        try {
+          const route = router.routesById[id]
+          if (route) void router.loadRouteChunk(route)?.catch(() => {})
+        } catch {
+          // A missing chunk shouldn't affect navigation.
+        }
+      }
+    }
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(warmRoutes, { timeout: 2500 })
+      return () => window.cancelIdleCallback(id)
+    }
+    const timer = window.setTimeout(warmRoutes, 1500)
+    return () => window.clearTimeout(timer)
+  }, [router])
 
   useEffect(() => {
     dismiss()

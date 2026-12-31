@@ -1,7 +1,6 @@
 import {
   forwardRef,
   useEffect,
-  useEffectEvent,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
@@ -20,6 +19,7 @@ import type {
   BattleStats,
   BattleUndoResult,
   BattleVoteResult,
+  QuickBattleState,
 } from '~/lib/games/types'
 
 export interface DiagonalDuelArenaProps {
@@ -32,6 +32,7 @@ export interface DiagonalDuelArenaProps {
   poolChampion?: string | null
   pinnedSkinId?: string | null
   poolRequestKey?: number
+  warmPools?: Array<{ champion: string; skin?: string }>
   soundEnabled?: boolean
   onVoteComplete?: (payload: {
     result: BattleVoteResult
@@ -56,8 +57,12 @@ export interface DiagonalDuelHandle {
 type Side = 0 | 1
 type Phase = 'idle' | 'dealing' | 'voting' | 'undoing'
 type Pool = { champion?: string; skin?: string }
-const HOLD_MS = 680
-const ELO_REVEAL_MS = 320
+const HOLD_MS = 380
+const ELO_REVEAL_MS = 220
+
+function poolKey({ champion, skin }: Pool) {
+  return `${champion}:${skin ?? ''}`
+}
 
 function shortTitle(skin: BattleSkin) {
   const suffix = ` ${skin.championName}`
@@ -87,18 +92,55 @@ export function DuelAura({ pair }: { pair: BattlePair }) {
   )
 }
 
-// Preload the same candidate the visible fighter will request.
-const fighterSizes = '(max-width: 760px) 100vw, 50vw'
-const fighterSources = (url: string) => `${skinThumb(url, 640, 82)} 640w, ${url} 1280w`
+// Pin the tier by viewport so high-DPR phones don't request desktop art.
+export const MOBILE_FIGHTER_MEDIA = '(max-width: 760px)'
+export const DESKTOP_FIGHTER_MEDIA = '(min-width: 761px)'
+export function fighterSrcForTier(url: string, tier: 480 | 960) {
+  return skinThumb(url, tier, tier === 480 ? 80 : 82)
+}
+
+export function duelPreloads(qb?: QuickBattleState | null) {
+  if (!qb) return []
+  function links(pair: BattlePair, priority: 'high' | 'low') {
+    return [pair.a, pair.b].flatMap(({ splashUrl }) =>
+      ([480, 960] as const).map((tier) => ({
+        rel: 'preload',
+        as: 'image',
+        media: tier === 480 ? MOBILE_FIGHTER_MEDIA : DESKTOP_FIGHTER_MEDIA,
+        href: fighterSrcForTier(splashUrl, tier),
+        fetchPriority: priority,
+      })),
+    )
+  }
+  return [...links(qb.pair, 'high'), ...(qb.next ? links(qb.next, 'low') : [])]
+}
+
+// Hold decoded images across picks, including the gap between touch and click.
+const warmedSplashes = new Map<string, HTMLImageElement>()
+const WARM_LIMIT = 24
+
+export function warmSplashUrls(urls: string[]) {
+  const tier =
+    typeof window !== 'undefined' && window.matchMedia?.(MOBILE_FIGHTER_MEDIA).matches
+      ? 480
+      : 960
+  for (const url of urls) {
+    const src = fighterSrcForTier(url, tier)
+    if (!src || warmedSplashes.has(src)) continue
+    const image = new Image()
+    image.fetchPriority = 'auto'
+    image.decoding = 'async'
+    image.src = src
+    void image.decode?.().catch(() => {})
+    warmedSplashes.set(src, image)
+    if (warmedSplashes.size > WARM_LIMIT) {
+      warmedSplashes.delete(warmedSplashes.keys().next().value!)
+    }
+  }
+}
 
 function warm(pair: BattlePair) {
-  for (const skin of [pair.a, pair.b]) {
-    const image = new Image()
-    image.fetchPriority = 'low'
-    image.sizes = fighterSizes
-    image.srcset = fighterSources(skin.splashUrl)
-    image.src = skin.splashUrl
-  }
+  warmSplashUrls([pair.a.splashUrl, pair.b.splashUrl])
 }
 
 export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelArenaProps>(
@@ -113,6 +155,7 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
       poolChampion,
       pinnedSkinId,
       poolRequestKey,
+      warmPools,
       soundEnabled,
     } = props
     const [view, setView] = useState({
@@ -139,6 +182,9 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
     const lock = useRef<Phase>('idle')
     const sequence = useRef(0)
     const queuedPool = useRef<Pool | null>(null)
+    const skipHoldRef = useRef<(() => void) | null>(null)
+    const prefetchedPools = useRef(new Map<string, QuickBattleState>())
+    const poolVersion = useRef(0)
     const recent = useRef<string[]>([])
     const streak = useRef(0)
     const recoveries = useRef(0)
@@ -170,9 +216,42 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
     }, [initialNext])
 
     useEffect(() => {
+      if (!warmPools?.length) return
+      const cache = prefetchedPools.current
+      let cancelled = false
+      const prefetch = () => {
+        const version = poolVersion.current
+        for (const pool of warmPools) {
+          void fetchQuickBattle({ data: { restoreToken: guestRestoreToken(), ...pool } })
+            .then((data) => {
+              if (
+                cancelled ||
+                version !== poolVersion.current ||
+                data.scope?.slug !== pool.champion
+              )
+                return
+              cache.set(poolKey(pool), data)
+              warm(data.pair)
+            })
+            .catch(() => {})
+        }
+      }
+      const idle = typeof window.requestIdleCallback === 'function'
+      const id = idle
+        ? window.requestIdleCallback(prefetch, { timeout: 1800 })
+        : window.setTimeout(prefetch, 1200)
+      return () => {
+        cancelled = true
+        cache.clear()
+        if (idle) window.cancelIdleCallback(id)
+        else window.clearTimeout(id)
+      }
+    }, [warmPools])
+
+    useEffect(() => {
       callbacks.current.onPairChange?.(pair)
     }, [pair])
-    useEffect(() => {
+    useLayoutEffect(() => {
       callbacks.current.onStatsChange?.(stats, scope)
     }, [stats, scope])
     useEffect(() => {
@@ -188,6 +267,7 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
     useLayoutEffect(
       () => () => {
         sequence.current++
+        skipHoldRef.current?.()
       },
       [],
     )
@@ -197,11 +277,14 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
 
     async function deal(pool: Pool, switching = false) {
       const request = ++sequence.current
-      enter('dealing')
+      const key = poolKey(pool)
+      const cached = switching && pool.champion ? prefetchedPools.current.get(key) : null
+      if (cached) prefetchedPools.current.delete(key)
+      else enter('dealing')
       try {
-        const data = await fetchQuickBattle({
-          data: { restoreToken: guestRestoreToken(), ...pool },
-        })
+        const data =
+          cached ??
+          (await fetchQuickBattle({ data: { restoreToken: guestRestoreToken(), ...pool } }))
         if (request !== sequence.current) return
         rememberGuestToken(data.guestToken)
         if (switching) {
@@ -232,9 +315,15 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
       }
     }
 
+    const dealRef = useRef(deal)
+    useLayoutEffect(() => {
+      dealRef.current = deal
+    })
+
     // Reads can supersede one another. Let a write settle first, so even a
     // first-time guest's new token and stats reach the next pool request.
-    const switchPool = useEffectEvent(() => {
+    // A cached deal and its stats must both reach Home before the next paint.
+    useLayoutEffect(() => {
       const prev = previousPool.current
       if (
         prev.poolChampion === poolChampion &&
@@ -245,14 +334,16 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
       previousPool.current = { poolChampion, pinnedSkinId, poolRequestKey }
       const pool = { champion: poolChampion ?? undefined, skin: pinnedSkinId ?? undefined }
       recoveries.current = 0
-      if (lock.current === 'voting' || lock.current === 'undoing') queuedPool.current = pool
-      else void deal(pool, true)
-    })
-    useEffect(() => {
-      switchPool()
+      if (lock.current === 'voting' || lock.current === 'undoing') {
+        queuedPool.current = pool
+        skipHoldRef.current?.()
+      } else void dealRef.current(pool, true)
     }, [poolChampion, pinnedSkinId, poolRequestKey])
 
     function finishWrite(resync = false) {
+      // Also invalidate reads still in flight when the write settled.
+      poolVersion.current++
+      prefetchedPools.current.clear()
       setDecision(null)
       const pool = queuedPool.current
       queuedPool.current = null
@@ -262,6 +353,10 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
     }
 
     async function vote(side: Side) {
+      if (decision?.delta != null && skipHoldRef.current) {
+        skipHoldRef.current()
+        return
+      }
       if (lock.current !== 'idle') return
       const request = ++sequence.current
       enter('voting')
@@ -314,7 +409,17 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
       warm(result.nextPair)
       const remaining = HOLD_MS - (performance.now() - started)
       // Leave time for the confirmed Elo pop even on a slow connection.
-      await new Promise((resolve) => setTimeout(resolve, Math.max(ELO_REVEAL_MS, remaining)))
+      if (!queuedPool.current) {
+        await new Promise<void>((resolve) => {
+          function finishHold() {
+            clearTimeout(timer)
+            skipHoldRef.current = null
+            resolve()
+          }
+          const timer = setTimeout(finishHold, Math.max(ELO_REVEAL_MS, remaining))
+          skipHoldRef.current = finishHold
+        })
+      }
       if (request !== sequence.current) return
 
       setView({
@@ -399,12 +504,20 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
       isBusy: () => lock.current !== 'idle',
     }))
 
-    const onKey = useEffectEvent((event: KeyboardEvent) => {
+    function onKey(event: KeyboardEvent) {
+      const canSkip = decision?.delta != null && skipHoldRef.current !== null
+      const active = document.activeElement
       if (
         event.repeat ||
-        (variant === 'embedded' &&
+        (event.key === ' ' &&
+          active &&
+          active !== document.body &&
+          active !== document.documentElement &&
+          !arenaRoot.current?.contains(active)) ||
+        (!canSkip &&
+          variant === 'embedded' &&
           (event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
-          !arenaRoot.current?.contains(document.activeElement)) ||
+          !arenaRoot.current?.contains(active)) ||
         event.altKey ||
         event.metaKey ||
         event.ctrlKey ||
@@ -419,18 +532,25 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
             : null
       const editable = 'input, textarea, select, [contenteditable]'
       if (
-        side === null ||
-        document.activeElement?.closest(editable) ||
+        (side === null && !(canSkip && event.key === ' ')) ||
+        active?.closest(editable) ||
         (event.target instanceof Element && event.target.closest(editable)) ||
         document.querySelector('[role="dialog"], dialog[open]')
       )
         return
       event.preventDefault()
-      void vote(side)
+      if (side === null) skipHoldRef.current?.()
+      else void vote(side)
+    }
+
+    const onKeyRef = useRef(onKey)
+    useLayoutEffect(() => {
+      onKeyRef.current = onKey
     })
     useEffect(() => {
-      window.addEventListener('keydown', onKey)
-      return () => window.removeEventListener('keydown', onKey)
+      const handleKey = (event: KeyboardEvent) => onKeyRef.current(event)
+      window.addEventListener('keydown', handleKey)
+      return () => window.removeEventListener('keydown', handleKey)
     }, [])
 
     function brokenSplash() {
@@ -464,12 +584,14 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
               aria-disabled={phase !== 'idle'}
               onClick={() => void vote(side)}
             >
-              <span key={pair.token} className="ab-picture">
+              <picture key={pair.token} className="ab-picture">
+                <source
+                  media={MOBILE_FIGHTER_MEDIA}
+                  srcSet={fighterSrcForTier(skin.splashUrl, 480)}
+                />
                 <img
                   className="ab-art"
-                  src={skin.splashUrl}
-                  srcSet={fighterSources(skin.splashUrl)}
-                  sizes={fighterSizes}
+                  src={fighterSrcForTier(skin.splashUrl, 960)}
                   data-raw={skin.splashUrl}
                   decoding="async"
                   alt=""
@@ -478,15 +600,17 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
                   draggable={false}
                   onError={(event) => {
                     const image = event.currentTarget
-                    if (image.dataset.fellBack || image.currentSrc === skin.splashUrl) {
+                    if (!image.dataset.fellBack && image.dataset.raw) {
+                      image.parentElement?.querySelectorAll('source').forEach((source) => {
+                        source.removeAttribute('srcset')
+                      })
+                      fallbackToRaw(event)
+                    } else if (image.dataset.fellBack) {
                       brokenSplash()
-                      return
                     }
-                    image.removeAttribute('srcset')
-                    fallbackToRaw(event)
                   }}
                 />
-              </span>
+              </picture>
               <span className="ab-brackets" />
               <span className="ab-fighter-label">
                 <span className="ab-champ">{skin.championName}</span>

@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
   faArrowRight,
@@ -10,7 +10,11 @@ import {
   faPause,
   faPlay,
 } from '@fortawesome/free-solid-svg-icons'
-import DiagonalDuelArena, { DuelAura } from '~/components/games/DiagonalDuelArena'
+import DiagonalDuelArena, {
+  DuelAura,
+  duelPreloads,
+  warmSplashUrls,
+} from '~/components/games/DiagonalDuelArena'
 import PersonalTakeCard from '~/components/games/PersonalTakeCard'
 import { HomeSkeleton } from '~/components/Skeletons'
 import { toast } from '~/components/Toaster'
@@ -43,7 +47,7 @@ export const Route = createFileRoute('/')({
     ])
     return { home, qb, hub }
   },
-  head: () => ({
+  head: ({ loaderData }) => ({
     meta: [
       {
         name: 'description',
@@ -58,7 +62,7 @@ export const Route = createFileRoute('/')({
         path: '/',
       }),
     ],
-    links: [canonicalLink('/')],
+    links: [canonicalLink('/'), ...duelPreloads(loaderData?.qb)],
   }),
   pendingComponent: HomeSkeleton,
   component: HomePage,
@@ -96,7 +100,11 @@ function HomePage() {
   const [poolRequestKey, setPoolRequestKey] = useState(0)
   const [picks, setPicks] = useState(qb?.stats.scopeBattles ?? qb?.stats.total ?? 0)
   const [battles, setBattles] = useState(home?.community.battles)
-  const showdowns = home?.showdowns ?? []
+  const showdowns = useMemo(() => home?.showdowns ?? [], [home?.showdowns])
+  const warmPools = useMemo(
+    () => showdowns.map((s) => ({ champion: s.championSlug, skin: s.skinId })),
+    [showdowns],
+  )
   const upsets = showdowns.filter((s) => s.isUpset)
 
   function restorePool() {
@@ -150,6 +158,7 @@ function HomePage() {
                     poolChampion={selectedPool}
                     pinnedSkinId={pinnedSkinId}
                     poolRequestKey={poolRequestKey}
+                    warmPools={warmPools}
                     onPairChange={setActivePair}
                     onStatsChange={(stats, scope) => {
                       setPicks(stats.scopeBattles ?? stats.total)
@@ -272,10 +281,6 @@ function HomePage() {
   )
 }
 
-function rankLabel(s: HomeShowdown) {
-  return s.rank === null ? 'Unrated' : `#${s.rank}${s.isUpset ? '?!' : ''}`
-}
-
 function ShowdownDock({
   showdowns,
   selected,
@@ -288,42 +293,44 @@ function ShowdownDock({
   return (
     <div
       role="group"
-      aria-label="Showdown pool"
-      className="ab-cut-bottom grid grid-cols-4 border-t border-(--ab-line) bg-[#080f1c]"
+      aria-label="Filter duel by champion"
+      className="ab-cut-bottom min-w-0 border-t border-(--ab-line) bg-[#080f1c] min-[761px]:flex min-[761px]:min-h-[50px] min-[981px]:min-h-[54px]"
     >
-      {[null, ...showdowns].map((s) => (
-        <button
-          key={s?.championId ?? 'all'}
-          type="button"
-          aria-pressed={selected === (s?.championSlug ?? null)}
-          aria-label={s?.rank ? `${s.championName}, ranked #${s.rank}` : undefined}
-          onClick={() => challenge(s)}
-          className="flex min-h-12 min-w-0 cursor-pointer items-center justify-center gap-1 text-xs text-[#e3e7f1] transition-colors first:flex-col hover:bg-linear-to-b hover:from-transparent hover:to-[#d4af3723] hover:text-(--ab-gold) hover:shadow-[inset_0_-3px_var(--ab-gold)] aria-pressed:bg-linear-to-b aria-pressed:from-transparent aria-pressed:to-[#d4af3723] aria-pressed:text-(--ab-gold) aria-pressed:shadow-[inset_0_-3px_var(--ab-gold)] min-[761px]:min-h-[52px] min-[761px]:first:flex-row min-[981px]:min-h-[58px] min-[981px]:gap-2 lg:text-sm"
-        >
-          {s ? (
-            <>
-              <img
-                alt=""
-                src={skinThumb(s.splashUrl, 96)}
-                data-raw={s.splashUrl}
-                onError={fallbackToRaw}
-                className="ab-cut-sm hidden size-[34px] object-cover min-[1161px]:block"
-              />
-              <span className="min-w-0 leading-tight [overflow-wrap:anywhere]">
-                {s.championName}{' '}
-                <b className="block whitespace-nowrap text-(--ab-gold) min-[761px]:inline">
-                  {rankLabel(s)}
-                </b>
-              </span>
-            </>
-          ) : (
-            <>
-              <Swords />
-              All Skins
-            </>
-          )}
-        </button>
-      ))}
+      <span className="block shrink-0 px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-[0.12em] whitespace-nowrap text-(--ab-dim) min-[761px]:flex min-[761px]:items-center min-[761px]:border-r min-[761px]:border-(--ab-line) min-[761px]:px-3.5 min-[761px]:py-0 min-[761px]:text-[11px]">
+        Filter duel:
+      </span>
+      <div className="flex min-w-0 flex-1 items-stretch overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {[null, ...showdowns].map((s) => (
+          <button
+            key={s?.championId ?? 'all'}
+            type="button"
+            aria-pressed={selected === (s?.championSlug ?? null)}
+            onPointerEnter={s ? () => warmSplashUrls([s.splashUrl]) : undefined}
+            onTouchStart={s ? () => warmSplashUrls([s.splashUrl]) : undefined}
+            onClick={() => challenge(s)}
+            className="flex min-h-11 min-w-max flex-1 shrink-0 cursor-pointer items-center justify-center gap-1 px-2.5 text-xs whitespace-nowrap text-[#e3e7f1] transition-colors hover:bg-[#d6b66f0a] hover:text-(--ab-gold) focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-gold)]! aria-pressed:bg-[#d6b66f14] aria-pressed:text-(--ab-gold) aria-pressed:shadow-[inset_0_-2px_var(--ab-gold)] min-[981px]:gap-2 lg:text-sm"
+          >
+            {s ? (
+              <>
+                <img
+                  alt=""
+                  src={skinThumb(s.splashUrl, 96)}
+                  loading="lazy"
+                  data-raw={s.splashUrl}
+                  onError={fallbackToRaw}
+                  className="ab-cut-sm hidden size-[34px] object-cover min-[1161px]:block"
+                />
+                {s.championName}
+              </>
+            ) : (
+              <>
+                <Swords />
+                All Skins
+              </>
+            )}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }
@@ -425,12 +432,9 @@ function DailyArcade({
             >
               {url && (
                 <img
-                  src={skinThumb(url, 640)}
-                  srcSet={`${skinThumb(url, 360)} 360w, ${skinThumb(url, 640)} 640w, ${skinThumb(url, 960)} 960w`}
-                  sizes="(max-width: 760px) 45vw, (max-width: 1610px) 33vw, 520px"
+                  src={skinThumb(url, 480)}
                   decoding="async"
                   data-raw={url}
-                  onErrorCapture={(event) => event.currentTarget.removeAttribute('srcset')}
                   onError={fallbackToRaw}
                   alt=""
                   className="ab-card-art absolute inset-0 -z-20 size-full object-cover object-[center_26%]"

@@ -7,16 +7,158 @@
 // fall through to the SSR handler for everything else.
 import { serve } from 'srvx'
 import { serveStatic } from 'srvx/static'
+import { readFile, stat } from 'node:fs/promises'
+import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
+import { bakeImages, imagePath, splashPath, splashUrl } from './scripts/warm-images.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
-
-const ssr = (await import('./dist/server/server.js')).default
 
 const clientDir = join(__dirname, 'dist', 'client')
 
 const port = Number(process.env.PORT) || 3000
+
+const immutable = 'public, max-age=31536000, immutable'
+const rootAssets = new Set([
+  '/favicon.ico', '/favicon.svg', '/apple-touch-icon.png', '/site.webmanifest', '/og-image.png',
+])
+const serveClient = serveStatic({ dir: clientDir })
+
+async function staticAssets(request, next) {
+  // A static miss must fall through without applying asset headers to SSR.
+  const response = await serveClient(request, () => null)
+  if (!response) return next()
+  if (response.headers.has('Cache-Control')) return response
+  const { pathname } = new URL(request.url)
+  if (pathname.startsWith('/assets/') || pathname.startsWith('/fonts/')) {
+    response.headers.set('Cache-Control', immutable)
+  } else if (rootAssets.has(pathname)) {
+    response.headers.set('Cache-Control', 'public, max-age=86400')
+  }
+  return response
+}
+
+const DATA_DIR = process.env.GAMES_DATA_DIR || join(__dirname, '.data')
+const imgCacheDir = join(DATA_DIR, 'img-cache')
+let catalogPaths = null
+let refreshCatalogAt = 0
+
+function knownSplashPaths() {
+  if (Date.now() < refreshCatalogAt) return catalogPaths
+  let db
+  try {
+    db = new DatabaseSync(join(DATA_DIR, 'games.db'), { readOnly: true })
+    const paths = new Set()
+    for (const row of db.prepare('SELECT DISTINCT splash_url FROM catalog_skins').all()) {
+      const rel = splashPath(row.splash_url)
+      if (rel) paths.add(rel)
+    }
+    catalogPaths = paths
+    refreshCatalogAt = Date.now() + 5 * 60_000
+  } catch {
+    // The first request can precede database creation. Keep the last good
+    // allowlist, or redirect until we can validate misses against the catalog.
+    refreshCatalogAt = Date.now() + 30_000
+  } finally {
+    db?.close()
+  }
+  return catalogPaths
+}
+
+/** @type {Map<string, Promise<Buffer | null>>} */
+const inFlight = new Map()
+let loggedImageFailure = false
+
+// Limit simultaneous downloads and encoder processes on a cold cache.
+const waiting = []
+let activeEncoders = 0
+
+async function bakeOne(tier, rel) {
+  if (activeEncoders >= 8) await new Promise((resume) => waiting.push(resume))
+  else activeEncoders++
+  try {
+    const images = await bakeImages(imgCacheDir, rel, [tier])
+    return images?.[0] ?? null
+  } finally {
+    const resume = waiting.shift()
+    if (resume) resume()
+    else activeEncoders--
+  }
+}
+
+function rawSplash(rel) {
+  return new Response(null, {
+    status: 302,
+    headers: { Location: splashUrl(rel), 'Cache-Control': 'no-store' },
+  })
+}
+
+function webpResponse(body, size, cache) {
+  return new Response(body, {
+    headers: {
+      'Content-Type': 'image/webp',
+      'Content-Length': String(size),
+      'Cache-Control': immutable,
+      'X-Img-Cache': cache,
+    },
+  })
+}
+
+async function cachedImage(file, head) {
+  try {
+    if (head) {
+      const info = await stat(file)
+      return info.isFile() && info.size ? webpResponse(null, info.size, 'HIT') : null
+    }
+    const bytes = await readFile(file)
+    return bytes.length ? webpResponse(bytes, bytes.length, 'HIT') : null
+  } catch (error) {
+    if (error.code === 'ENOENT') return null
+    throw error
+  }
+}
+
+async function skinImageCache(request, next) {
+  // Inspect the original request target before URL parsing can normalize
+  // dot segments. The shared imagePath guard also rejects empty segments.
+  const target = request.runtime?.node?.req?.url ?? request.url.replace(/^https?:\/\/[^/]+/i, '')
+  const path = target.split('?', 1)[0]
+  if (!/^\/img(?:\/|$)/i.test(path)) return next()
+  const head = request.method === 'HEAD'
+  const match = /^\/img\/(160|480|960)\/([a-z0-9/._-]+)\.webp$/i.exec(path)
+  if (!match || (!head && request.method !== 'GET')) return new Response(null, { status: 404 })
+  const tier = Number(match[1])
+  const rel = match[2].toLowerCase()
+  const file = imagePath(imgCacheDir, tier, rel)
+  if (!file) return new Response(null, { status: 404 })
+
+  try {
+    const hit = await cachedImage(file, head)
+    if (hit) return hit
+    if (head) return new Response(null, { status: 404 })
+    const known = knownSplashPaths()
+    if (!known) return rawSplash(rel)
+    if (!known.has(rel)) return new Response(null, { status: 404 })
+    if (inFlight.size >= 24 || waiting.length >= 16) return rawSplash(rel)
+
+    const key = `${tier}/${rel}`
+    let pending = inFlight.get(key)
+    if (!pending) {
+      pending = bakeOne(tier, rel).finally(() => inFlight.delete(key))
+      inFlight.set(key, pending)
+    }
+    const bytes = await pending
+    if (!bytes) return new Response(null, { status: 404 })
+    return webpResponse(bytes, bytes.length, 'MISS')
+  } catch (error) {
+    if (!loggedImageFailure) {
+      console.warn('Image cache unavailable, falling back to CommunityDragon:', error.message)
+      loggedImageFailure = true
+    }
+    return rawSplash(rel)
+  }
+}
 
 // Same-origin PostHog reverse proxy. The browser sends events to /ingest (see
 // ClientProviders api_host) so ad-blockers can't drop a third-party host. In dev
@@ -96,18 +238,62 @@ function canonicalHost(request, next) {
   )
 }
 
-serve({
-  port,
-  hostname: '0.0.0.0',
-  // Host canonicalisation, the PostHog proxy and the IndexNow key file first,
-  // then hashed client assets from disk; SSR handles the rest.
-  middleware: [
-    canonicalHost,
-    posthogProxy,
-    indexNowKeyFile,
-    serveStatic({ dir: clientDir }),
-  ],
-  fetch: (request) => ssr.fetch(request),
-})
+const publicPages = new Set([
+  '/champions', '/skins', '/methodology', '/roadmap', '/releases', '/privacy', '/terms',
+])
 
-console.log(`▲ skinbattle web listening on http://0.0.0.0:${port}`)
+export function publicSsrCacheControl(pathname, search) {
+  if (search !== '') return null
+  if (!publicPages.has(pathname) && !/^\/(champions|rankings)\/[a-zA-Z0-9_-]+$/.test(pathname)) {
+    return null
+  }
+  return 'public, max-age=0, s-maxage=30, stale-while-revalidate=300'
+}
+
+export async function publicHtmlCache(request, next) {
+  // Check incoming credentials even if no new cookie is issued.
+  if (
+    (request.method !== 'GET' && request.method !== 'HEAD') ||
+    request.headers.has('authorization') ||
+    request.headers.has('cookie')
+  ) return next()
+  const { pathname, search } = new URL(request.url)
+  const policy = publicSsrCacheControl(pathname, search)
+  if (!policy) return next()
+
+  const response = await next()
+  if (
+    response.status !== 200 ||
+    !/^text\/html(?:\s*;|$)/i.test(response.headers.get('content-type') ?? '') ||
+    response.headers.has('set-cookie') ||
+    response.headers.has('cache-control')
+  ) return response
+  const headers = new Headers(response.headers)
+  const vary = headers.get('Vary')?.toLowerCase().split(',').map((field) => field.trim()) ?? []
+  if (vary.includes('*')) return response
+  for (const field of ['Cookie', 'Authorization']) {
+    if (!vary.includes(field.toLowerCase())) headers.append('Vary', field)
+  }
+  headers.set('Cache-Control', policy)
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
+}
+
+// Importing the policy for tests must not load a build or bind a port.
+if (process.argv[1] === import.meta.filename) {
+  const ssr = (await import('./dist/server/server.js')).default
+  serve({
+    port,
+    hostname: '0.0.0.0',
+    middleware: [
+      canonicalHost,
+      posthogProxy,
+      indexNowKeyFile,
+      skinImageCache,
+      staticAssets,
+      publicHtmlCache,
+    ],
+    fetch: (request) => ssr.fetch(request),
+  })
+
+  console.log(`▲ skinbattle web listening on http://0.0.0.0:${port}`)
+}

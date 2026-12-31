@@ -8,6 +8,7 @@ import {
   faShuffle,
 } from '@fortawesome/free-solid-svg-icons'
 import { usePostHog } from '~/lib/posthog'
+import { fallbackToRaw, skinThumb } from '~/lib/img'
 import { Link } from '@tanstack/react-router'
 import ErrorState from '~/components/ErrorState'
 import { toast } from '~/components/Toaster'
@@ -309,7 +310,9 @@ function PriceCheckPage() {
         <DailyStage image={shown.splashUrl}>
           <img
             key={shown.skinId}
-            src={shown.splashUrl}
+            src={skinThumb(shown.splashUrl, 960)}
+            data-raw={shown.splashUrl}
+            onError={fallbackToRaw}
             alt={`${shown.name} splash art`}
             loading="eager"
             decoding="async"

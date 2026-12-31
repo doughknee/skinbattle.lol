@@ -41,6 +41,8 @@ export default function ClientProviders({
           ui_host: posthogHost || undefined,
           defaults: '2025-05-24',
           capture_exceptions: true,
+          disable_session_recording: true,
+          disable_surveys: true,
           debug: import.meta.env.DEV,
         })
       } catch {
@@ -75,8 +77,8 @@ export default function ClientProviders({
 }
 
 // Keep guest-vs-member context on EVERY event. register() persists the
-// property and stamps it onto every subsequent capture, so funnels, retention,
-// and replays can all be split by player_tier without each call site
+// property and stamps it onto every subsequent capture, so funnels and
+// retention can be split by player_tier without each call site
 // re-specifying it. Mounted inside both providers so it can read auth state
 // (useAuth) and the client (usePostHog); a no-op when PostHog is disabled.
 function PostHogIdentitySync() {

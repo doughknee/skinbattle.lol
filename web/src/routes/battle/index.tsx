@@ -15,6 +15,7 @@ import ErrorState from '~/components/ErrorState'
 import { toast } from '~/components/Toaster'
 import DiagonalDuelArena, {
   DuelAura,
+  duelPreloads,
   type DiagonalDuelArenaProps,
   type DiagonalDuelHandle,
 } from '~/components/games/DiagonalDuelArena'
@@ -46,6 +47,7 @@ interface BattleSearch {
 }
 
 export const Route = createFileRoute('/battle/')({
+  staleTime: 0,
   // ?refit=<secret> is the manual Bradley-Terry refit trigger (cron/curl
   // hits this URL; the loader passes it through to the server).
   // ?champion=<id> scopes the session to one wardrobe - the "help settle"
@@ -120,26 +122,7 @@ export const Route = createFileRoute('/battle/')({
             : { card: 'quick-battle' as const, path: '/battle' }),
         }),
       ],
-      // Start the splash downloads from the <head>, before the body parses or
-      // React hydrates: the visible pair at high priority, the on-deck pair at
-      // low. (The CommunityDragon preconnect lives in the root document, so the
-      // socket is already warming by the time these preloads fire.)
-      links: [
-        canonicalLink('/battle'),
-        ...(loaderData
-          ? [
-              { pair: loaderData.qb.pair, priority: 'high' as const },
-              { pair: loaderData.qb.next, priority: 'low' as const },
-            ].flatMap(({ pair, priority }) =>
-              [pair.a, pair.b].map((s) => ({
-                rel: 'preload',
-                as: 'image',
-                href: s.splashUrl,
-                fetchPriority: priority,
-              })),
-            )
-          : []),
-      ],
+      links: [canonicalLink('/battle'), ...duelPreloads(loaderData?.qb)],
     }
   },
   errorComponent: ({ error }) => (

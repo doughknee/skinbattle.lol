@@ -11,6 +11,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { HomeSlide, HomeState, RecentCommunityPick } from '../types'
 import type { HomeArenaState, HomeShowdown } from '../homeArenaFn'
 import { getDb } from './db'
+import { cachedAsync, getCatalogVersion, getRatingVersion } from './snapshotCache'
 import {
   allCatalogSkins,
   catalogSkinTotal,
@@ -90,7 +91,11 @@ export async function homeState(): Promise<HomeState> {
   const db = getDb()
   await ensureCatalog(db)
   const date = puzzleDay()
+  const version = `${date}:${getCatalogVersion(db)}:${getRatingVersion(db)}`
+  return cachedAsync(db, 'homeState', version, 15_000, () => buildHomeState(db, date))
+}
 
+async function buildHomeState(db: DatabaseSync, date: string): Promise<HomeState> {
   const slides: HomeSlide[] = pickSlides(db, date).map((s) => {
     const r = getSkinRating(db, s.id)
     return {
@@ -188,6 +193,12 @@ export function recentCommunityPicks(db = getDb()): RecentCommunityPick[] {
 export async function homeArenaState(): Promise<HomeArenaState> {
   const db = getDb()
   await ensureCatalog(db)
+  const date = puzzleDay()
+  const version = `${date}:${getCatalogVersion(db)}:${getRatingVersion(db)}`
+  return cachedAsync(db, 'homeArenaState', version, 15_000, () => buildHomeArenaState(db, date))
+}
+
+async function buildHomeArenaState(db: DatabaseSync, date: string): Promise<HomeArenaState> {
   const catalog = allCatalogSkins(db)
   const byId = new Map(catalog.map((skin) => [skin.id, skin]))
   const ratings = db
@@ -253,7 +264,7 @@ export async function homeArenaState(): Promise<HomeArenaState> {
   }
 
   const leader = rated[0]
-  const spotlight = leader?.skin ?? pickSlides(db, puzzleDay())[0] ?? catalog[0]
+  const spotlight = leader?.skin ?? pickSlides(db, date)[0] ?? catalog[0]
   function art(name: string, index: number) {
     return (
       catalog.find((s) => s.name === name)?.splashUrl ||

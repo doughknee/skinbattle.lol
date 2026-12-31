@@ -16,6 +16,9 @@ import type {
 } from '../types'
 import { skinSlug } from '../slug'
 import { getDb } from './db'
+import { bumpCatalogVersion, cachedSync, getCatalogVersion } from './snapshotCache'
+
+const CATALOG_TTL_MS = 5 * 60_000
 
 const DD = 'https://ddragon.leagueoflegends.com'
 const CDRAGON =
@@ -219,6 +222,7 @@ function replaceCatalog(
       )
     }
     db.exec('COMMIT')
+    bumpCatalogVersion(db)
   } catch (err) {
     db.exec('ROLLBACK')
     throw err
@@ -245,21 +249,25 @@ const SKIN_COLUMNS = `id, champion_id AS championId, champion_name AS championNa
 // Skins in the catalog, base looks excluded. The denominator /skins, the
 // methodology page and the dossier's coverage bar all print.
 export function catalogSkinTotal(db: DatabaseSync): number {
-  const row = db
-    .prepare('SELECT COUNT(*) AS c FROM catalog_skins WHERE num != 0')
-    .get() as { c: number }
-  return row.c
+  return cachedSync(db, 'catalogSkinTotal', getCatalogVersion(db), CATALOG_TTL_MS, () => {
+    const row = db
+      .prepare('SELECT COUNT(*) AS c FROM catalog_skins WHERE num != 0')
+      .get() as { c: number }
+    return row.c
+  })
 }
 
 // Champions with at least one ownable skin - the same set /champions lists
 // and the sitemap walks.
 export function championCount(db: DatabaseSync): number {
-  const row = db
-    .prepare(
-      'SELECT COUNT(DISTINCT champion_id) AS c FROM catalog_skins WHERE num != 0',
-    )
-    .get() as { c: number }
-  return row.c
+  return cachedSync(db, 'championCount', getCatalogVersion(db), CATALOG_TTL_MS, () => {
+    const row = db
+      .prepare(
+        'SELECT COUNT(DISTINCT champion_id) AS c FROM catalog_skins WHERE num != 0',
+      )
+      .get() as { c: number }
+    return row.c
+  })
 }
 
 export interface RosterEntry {
@@ -276,19 +284,23 @@ export interface RosterEntry {
 // the champion page will print. Derived in one statement from the same
 // num != 0 rule so the two cannot disagree.
 export function championRoster(db: DatabaseSync): RosterEntry[] {
-  return db
-    .prepare(
-      `SELECT champion_id AS championId,
-              MAX(champion_name) AS championName,
-              COALESCE(MAX(CASE WHEN num = 0 THEN splash_url END),
-                       MIN(splash_url)) AS splashUrl,
-              SUM(num != 0) AS skinCount
-         FROM catalog_skins
-        GROUP BY champion_id
-       HAVING skinCount > 0
-        ORDER BY champion_id`,
-    )
-    .all() as unknown as RosterEntry[]
+  return cachedSync(db, 'championRoster', getCatalogVersion(db), CATALOG_TTL_MS, () => {
+    const rows = db
+      .prepare(
+        `SELECT champion_id AS championId,
+                MAX(champion_name) AS championName,
+                COALESCE(MAX(CASE WHEN num = 0 THEN splash_url END),
+                         MIN(splash_url)) AS splashUrl,
+                SUM(num != 0) AS skinCount
+           FROM catalog_skins
+          GROUP BY champion_id
+         HAVING skinCount > 0
+          ORDER BY champion_id`,
+      )
+      .all() as unknown as RosterEntry[]
+    for (const row of rows) Object.freeze(row)
+    return rows
+  }).slice()
 }
 
 export function getCatalogSkin(
@@ -304,12 +316,16 @@ export function getCatalogSkin(
 // Skins eligible for play surfaces. Base skins (num 0) live in the catalog
 // for direct lookups but are never dealt into guess/battle pools.
 export function allCatalogSkins(db: DatabaseSync): CatalogSkin[] {
-  return db
-    .prepare(
-      `SELECT ${SKIN_COLUMNS} FROM catalog_skins
-       WHERE num != 0 ORDER BY champion_id, num`,
-    )
-    .all() as unknown as CatalogSkin[]
+  return cachedSync(db, 'allCatalogSkins', getCatalogVersion(db), CATALOG_TTL_MS, () => {
+    const rows = db
+      .prepare(
+        `SELECT ${SKIN_COLUMNS} FROM catalog_skins
+         WHERE num != 0 ORDER BY champion_id, num`,
+      )
+      .all() as unknown as CatalogSkin[]
+    for (const row of rows) Object.freeze(row)
+    return rows
+  }).slice()
 }
 
 // One champion's wardrobe, base look excluded and in release order - the same

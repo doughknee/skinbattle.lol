@@ -25,6 +25,7 @@ RUN npm run build
 
 # ── Runtime stage ───────────────────────────────────────────────
 FROM node:22-alpine AS runner
+RUN apk add --no-cache libwebp-tools
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
@@ -36,6 +37,7 @@ COPY --from=build /app/package.json /app/package-lock.json* ./
 RUN npm ci --omit=dev || npm install --omit=dev
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/server.mjs ./server.mjs
+COPY --from=build /app/scripts/warm-images.mjs ./scripts/warm-images.mjs
 # OG share-card fonts (lib/games/server/og.ts reads them at runtime).
 COPY --from=build /app/assets ./assets
 

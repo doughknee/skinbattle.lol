@@ -61,21 +61,21 @@ export const Route = createRootRoute({
       { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
       { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
       { rel: 'manifest', href: '/site.webmanifest' },
-      { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
       {
-        rel: 'preconnect',
-        href: 'https://fonts.gstatic.com',
+        rel: 'preload',
+        as: 'font',
+        type: 'font/woff2',
+        href: '/fonts/plus-jakarta-sans-latin.woff2',
         crossOrigin: 'anonymous',
       },
-      // Warm both CommunityDragon and the thumbnail proxy before the first splash.
-      // No crossOrigin: <img> fetches are no-cors, so a CORS socket wouldn't
-      // be reused.
-      { rel: 'preconnect', href: 'https://raw.communitydragon.org' },
-      { rel: 'preconnect', href: 'https://wsrv.nl' },
       {
-        rel: 'stylesheet',
-        href: 'https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap',
+        rel: 'preload',
+        as: 'font',
+        type: 'font/woff2',
+        href: '/fonts/cinzel-latin.woff2',
+        crossOrigin: 'anonymous',
       },
+      { rel: 'dns-prefetch', href: 'https://raw.communitydragon.org' },
       { rel: 'stylesheet', href: globalCss },
     ],
   }),

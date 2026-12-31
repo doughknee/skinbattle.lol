@@ -13,6 +13,22 @@ import {
   type CachedProfile,
 } from '~/lib/profileCache'
 
+const accountIcon = (
+  <FontAwesomeIcon icon={faUserGear} className="h-4! w-8! text-(--ab-gold)" />
+)
+
+function AccountAvatar({ championId }: { championId: string }) {
+  const version = useDDragonVersion()
+  if (!version) return accountIcon
+  return (
+    <img
+      src={championIconUrl(championId, version)}
+      alt=""
+      className="size-8 shrink-0 rounded-full border border-[#d6b66f]/50 object-cover"
+    />
+  )
+}
+
 export default function AccountButton() {
   const navigate = useNavigate()
   const { isAuthenticated, isLoading, withApiToken, login } = useAuth()
@@ -21,7 +37,6 @@ export default function AccountButton() {
   const [profile, setProfile] = useState<CachedProfile>(() =>
     readCachedProfile(),
   )
-  const ddVersion = useDDragonVersion()
 
   useEffect(() => {
     if (isLoading) return
@@ -74,10 +89,6 @@ export default function AccountButton() {
   }
 
   const label = isAuthenticated ? (profile.username ?? 'Account') : 'Sign in'
-  const avatarUrl =
-    isAuthenticated && profile.avatarChampionId && ddVersion
-      ? championIconUrl(profile.avatarChampionId, ddVersion)
-      : null
 
   return (
     <button
@@ -97,17 +108,12 @@ export default function AccountButton() {
           : 'border-[#d6b66f]/50 bg-[#d6b66f]/14 text-xs font-extrabold uppercase tracking-[0.08em] text-[#f3e6c8] hover:border-(--ab-gold) hover:bg-(--ab-gold) hover:text-(--ab-base) xl:px-4'
       }`}
     >
-      {avatarUrl ? (
-        <img
-          src={avatarUrl}
-          alt=""
-          className="size-8 shrink-0 rounded-full border border-[#d6b66f]/50 object-cover"
-        />
+      {isAuthenticated && profile.avatarChampionId ? (
+        <AccountAvatar championId={profile.avatarChampionId} />
+      ) : isAuthenticated ? (
+        accountIcon
       ) : (
-        <FontAwesomeIcon
-          icon={isAuthenticated ? faUserGear : faRightToBracket}
-          className={isAuthenticated ? 'h-4! w-8! text-(--ab-gold)' : 'h-4!'}
-        />
+        <FontAwesomeIcon icon={faRightToBracket} className="h-4!" />
       )}
       <span className="hidden max-w-[9rem] truncate xl:inline">{label}</span>
     </button>

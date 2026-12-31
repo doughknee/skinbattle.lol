@@ -488,7 +488,9 @@ function TierListLanding({ state }: { state: TierListState }) {
         >
           {splash && (
             <img
-              src={splash}
+              src={skinThumb(splash, 960)}
+              data-raw={splash}
+              onError={fallbackToRaw}
               alt=""
               aria-hidden
               className="ab-card-art pointer-events-none absolute inset-0 size-full object-cover object-[60%_30%]"
@@ -1361,7 +1363,9 @@ function SkinZoom({
         initial={{ scale: 0.92, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-        src={skin.splashUrl}
+        src={skinThumb(skin.splashUrl, 960)}
+        data-raw={skin.splashUrl}
+        onError={fallbackToRaw}
         alt={`${skin.name} splash art`}
         className="rounded-md max-h-[60vh] max-w-full border border-white/12 object-contain shadow-2xl"
       />

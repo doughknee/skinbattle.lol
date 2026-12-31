@@ -13,6 +13,7 @@ import type {
 } from '../types'
 import { answerBlock } from '../answer'
 import { getDb } from './db'
+import { cachedAsync, cachedSync, getCatalogVersion, getRatingVersion } from './snapshotCache'
 import {
   allCatalogSkins,
   ensureCatalog,
@@ -44,16 +45,21 @@ interface Slice {
   match: (skin: CatalogSkin) => boolean
 }
 
-// Skin lines keyed by their kebab slug ("k-da" → "K/DA"). Built per call -
-// it's a few thousand string ops over the in-memory facts table.
-function lineBySlug(db: DatabaseSync): Map<string, string> {
-  const map = new Map<string, string>()
-  for (const skin of allCatalogSkins(db)) {
-    for (const set of factsFor(skin.id)?.sets ?? []) {
-      if (set !== 'Legacy') map.set(kebab(set), set)
+function rankingsVersion(db: DatabaseSync): string {
+  return `${getCatalogVersion(db)}:${getRatingVersion(db)}`
+}
+
+// Skin lines keyed by their kebab slug ("k-da" → "K/DA").
+function lineBySlug(db: DatabaseSync): ReadonlyMap<string, string> {
+  return cachedSync(db, 'lineBySlug', getCatalogVersion(db), 5 * 60_000, () => {
+    const map = new Map<string, string>()
+    for (const skin of allCatalogSkins(db)) {
+      for (const set of factsFor(skin.id)?.sets ?? []) {
+        if (set !== 'Legacy') map.set(kebab(set), set)
+      }
     }
-  }
-  return map
+    return map
+  })
 }
 
 function resolveSlice(db: DatabaseSync, slice: string): Slice | null {
@@ -155,6 +161,21 @@ export async function rankingsState(
 ): Promise<RankingsState | null> {
   const db = getDb()
   await ensureCatalog(db)
+  // The compact battle HUD omits head-to-head counts and requests fewer
+  // rows. It must never prime the full public ranking with that response.
+  const key = `rankingsState:${slice}:${offset}:${includeH2h}:${limit}`
+  return cachedAsync(db, key, rankingsVersion(db), 15_000, async () =>
+    buildRankingsState(db, slice, offset, includeH2h, limit),
+  )
+}
+
+function buildRankingsState(
+  db: DatabaseSync,
+  slice: string,
+  offset: number,
+  includeH2h: boolean,
+  limit: number,
+): RankingsState | null {
   const resolved = resolveSlice(db, slice)
   if (!resolved) return null
 
@@ -266,6 +287,12 @@ export async function rankingsState(
 export async function rankingsIndex(): Promise<RankingsIndex> {
   const db = getDb()
   await ensureCatalog(db)
+  return cachedAsync(db, 'rankingsIndex', rankingsVersion(db), 30_000, async () =>
+    buildRankingsIndex(db),
+  )
+}
+
+function buildRankingsIndex(db: DatabaseSync): RankingsIndex {
   const skins = allCatalogSkins(db)
 
   // Rated membership per slice, so /sitemap.xml can gate on the same count
@@ -350,12 +377,14 @@ export function catalogEloIndex(): {
   rank: number
 }[] {
   const db = getDb()
-  // Catalog-joined so an orphaned rating row cannot hold a rank a real skin
-  // should have - the same set globalRank() counts.
-  const rows = db
-    .prepare(
-      `SELECT r.skin_id, r.rating ${RATED_IN_CATALOG} ORDER BY r.rating DESC`,
-    )
-    .all() as unknown as { skin_id: string; rating: number }[]
-  return rows.map((r, i) => ({ skinId: r.skin_id, rating: r.rating, rank: i + 1 }))
+  return cachedSync(db, 'catalogEloIndex', rankingsVersion(db), 15_000, () => {
+    // Catalog-joined so an orphaned rating row cannot hold a rank a real skin
+    // should have - the same set globalRank() counts.
+    const rows = db
+      .prepare(
+        `SELECT r.skin_id, r.rating ${RATED_IN_CATALOG} ORDER BY r.rating DESC`,
+      )
+      .all() as unknown as { skin_id: string; rating: number }[]
+    return rows.map((r, i) => ({ skinId: r.skin_id, rating: r.rating, rank: i + 1 }))
+  }).slice()
 }
