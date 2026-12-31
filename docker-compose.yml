@@ -42,9 +42,13 @@ services:
     environment:
       TRUST_PROXY_HEADER: 1
       DB_URL: postgres://skinbattle:skinbattle@postgres:5432/logto
-      ENDPOINT: http://localhost:3001
+      ENDPOINT: &logto-endpoint http://logto.localhost:3001
       ADMIN_ENDPOINT: http://localhost:3002
-    entrypoint: ["sh", "-c", "npm run cli db alteration deploy latest || true && npm run cli db seed -- --swe && npm start"]
+    # Browsers resolve *.localhost to loopback. Containers use Docker DNS.
+    networks:
+      default:
+        aliases: [logto.localhost]
+    entrypoint: ["sh", "-ec", "npm run cli db seed -- --swe && npm run cli db alteration deploy latest && exec npm start"]
     ports:
       - "3001:3001"  # Logto OIDC endpoint (used by api + web)
       - "3002:3002"  # Logto admin console
@@ -59,8 +63,10 @@ services:
     environment:
       DATABASE_URL: postgres://skinbattle:skinbattle@postgres:5432/skinbattle?sslmode=disable
       REDIS_URL: redis://redis:6379/0
-      LOGTO_ENDPOINT: http://logto:3001
-      LOGTO_AUDIENCE: https://api.skinbattle.lol
+      LOGTO_ENDPOINT: *logto-endpoint
+      LOGTO_AUDIENCE: &logto-resource ${LOGTO_AUDIENCE:-https://api.skinbattle.lol}
+      LOGTO_M2M_APP_ID: ${LOGTO_M2M_APP_ID:-}
+      LOGTO_M2M_APP_SECRET: ${LOGTO_M2M_APP_SECRET:-}
       PORT: "8080"
       CORS_ORIGIN: http://localhost:3000
     ports:
@@ -73,11 +79,13 @@ services:
     environment:
       # server-side: where the SSR server reaches the API
       API_INTERNAL_URL: http://api:8080
-      # browser-side: same-origin proxy path
-      VITE_API_URL: /api
-      VITE_LOGTO_ENDPOINT: http://localhost:3001
-      VITE_LOGTO_APP_ID: ${LOGTO_APP_ID}
-      VITE_LOGTO_RESOURCE: https://api.skinbattle.lol
+      # The local SSR container has no /api reverse proxy.
+      PUBLIC_API_URL: http://localhost:8080/api
+      LOGTO_ENDPOINT: *logto-endpoint
+      LOGTO_APP_ID: ${LOGTO_APP_ID}
+      LOGTO_API_RESOURCE: *logto-resource
+      # Current SSR config and token verifier read LOGTO_RESOURCE.
+      LOGTO_RESOURCE: *logto-resource
       PORT: "3000"
     ports:
       - "3000:3000"

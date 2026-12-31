@@ -97,6 +97,27 @@ func resolveVersion(ctx context.Context, pinned string) (string, error) {
 	return versions[0], nil
 }
 
+func catalogCurrent(champions, skins int, stored, rev, version string) bool {
+	return champions > 0 && skins > 0 && stored == version && rev == catalogRev
+}
+
+func validateSkinCount(present, existing int) error {
+	if present == 0 || (existing > 0 && present < int(float64(existing)*0.9)) {
+		return fmt.Errorf("incomplete catalog: %d skins received, %d existing", present, existing)
+	}
+	return nil
+}
+
+// Migration 0008 retired catalog voting. Protect votes on older schemas
+// without referencing a missing relation on current installations.
+func pruneSQL(hasVotes bool) string {
+	query := `DELETE FROM skins s WHERE s.id <> ALL($1)`
+	if hasVotes {
+		query += ` AND NOT EXISTS (SELECT 1 FROM user_skin_votes v WHERE v.skin_id = s.id)`
+	}
+	return query
+}
+
 // Sync imports the catalog if the target patch differs from the last synced one.
 // pinnedVersion may be "" (or "latest") to track the newest published patch.
 func Sync(ctx context.Context, pool *pgxpool.Pool, pinnedVersion string) error {
@@ -112,12 +133,12 @@ func Sync(ctx context.Context, pool *pgxpool.Pool, pinnedVersion string) error {
 	_ = pool.QueryRow(ctx, `SELECT value FROM seed_meta WHERE key = 'ddragon_version'`).Scan(&stored)
 	_ = pool.QueryRow(ctx, `SELECT value FROM seed_meta WHERE key = 'catalog_rev'`).Scan(&storedRev)
 
-	var count int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM champions`).Scan(&count); err != nil {
-		return fmt.Errorf("count champions: %w", err)
+	var count, skinCount int
+	if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM champions), (SELECT count(*) FROM skins)`).Scan(&count, &skinCount); err != nil {
+		return fmt.Errorf("count catalog: %w", err)
 	}
 
-	if count > 0 && stored == version && storedRev == catalogRev {
+	if catalogCurrent(count, skinCount, stored, storedRev, version) {
 		log.Printf("ddragon: already at %s rev %s (%d champions); nothing to sync", version, catalogRev, count)
 		return nil
 	}
@@ -172,13 +193,18 @@ func Sync(ctx context.Context, pool *pgxpool.Pool, pinnedVersion string) error {
 		}
 	}
 
-	skinTotal := 0
+	var existingCount int
+	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM skins`).Scan(&existingCount); err != nil {
+		return fmt.Errorf("count existing skins: %w", err)
+	}
+	seen := make(map[int]bool, len(skins))
 	present := make([]string, 0, len(skins))
 	for _, s := range skins {
 		championID, ok := byKey[s.ID/1000]
-		if !ok {
-			continue // a champion championFull doesn't list this patch
+		if !ok || seen[s.ID] {
+			continue
 		}
+		seen[s.ID] = true
 		id := strconv.Itoa(s.ID)
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO skins (id, champion_id, num, name, chromas, splash_url)
@@ -193,17 +219,16 @@ func Sync(ctx context.Context, pool *pgxpool.Pool, pinnedVersion string) error {
 			return fmt.Errorf("upsert skin %d: %w", s.ID, err)
 		}
 		present = append(present, id)
-		skinTotal++
 	}
 
-	// Reconcile against Community Dragon's authoritative set: drop leftover
-	// Data Dragon rows it no longer lists (old chromas/phantoms). Without this,
-	// a stale row with a now-dead Data Dragon splash would render broken (the
-	// old splash-sweep that hid those is gone).
-	if tag, err := tx.Exec(ctx,
-		`DELETE FROM skins s WHERE s.id <> ALL($1)`,
-		present,
-	); err != nil {
+	if err := validateSkinCount(len(present), existingCount); err != nil {
+		return err
+	}
+	var hasVotes bool
+	if err := tx.QueryRow(ctx, `SELECT to_regclass('user_skin_votes') IS NOT NULL`).Scan(&hasVotes); err != nil {
+		return fmt.Errorf("check legacy votes: %w", err)
+	}
+	if tag, err := tx.Exec(ctx, pruneSQL(hasVotes), present); err != nil {
 		return fmt.Errorf("reconcile skins: %w", err)
 	} else if n := tag.RowsAffected(); n > 0 {
 		log.Printf("ddragon: pruned %d stale skins absent from Community Dragon", n)
@@ -228,6 +253,6 @@ func Sync(ctx context.Context, pool *pgxpool.Pool, pinnedVersion string) error {
 		return fmt.Errorf("commit: %w", err)
 	}
 
-	log.Printf("ddragon: synced %d champions / %d skins at patch %s (art: Community Dragon)", len(full.Data), skinTotal, version)
+	log.Printf("ddragon: synced %d champions / %d skins at patch %s (art: Community Dragon)", len(full.Data), len(present), version)
 	return nil
 }

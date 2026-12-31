@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -71,11 +72,18 @@ func run() error {
 	if cfg.DDragonSyncDisabled {
 		log.Println("ddragon sync disabled (DDRAGON_SYNC_DISABLED)")
 	} else {
-		go func() {
-			if err := ddragon.Sync(context.Background(), pool, cfg.DDragonVersion); err != nil {
+		syncCtx, stopSync := context.WithCancel(ctx)
+		var wg sync.WaitGroup
+		// Runs after HTTP shutdown (also on early returns), before pool.Close.
+		defer func() {
+			stopSync()
+			wg.Wait()
+		}()
+		wg.Go(func() {
+			if err := ddragon.Sync(syncCtx, pool, cfg.DDragonVersion); err != nil && syncCtx.Err() == nil {
 				log.Printf("ddragon sync failed: %v", err)
 			}
-		}()
+		})
 	}
 
 	// ── Logto Management API client ───────────────────────────────────────────
@@ -108,7 +116,7 @@ func run() error {
 		return st.UpsertUser(provCtx, sub, email, username)
 	}
 
-	authMW, err := auth.New(ctx, cfg.LogtoEndpoint, cfg.LogtoAudience, provisioner)
+	authMW, err := auth.New(ctx, cfg.LogtoEndpoint, cfg.LogtoAudience, provisioner, st.IsDeleted, cacheClient)
 	if err != nil {
 		return fmt.Errorf("auth middleware: %w", err)
 	}

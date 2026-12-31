@@ -181,12 +181,28 @@ func (s *Store) Skins(ctx context.Context) ([]Skin, error) {
 	return skins, nil
 }
 
-// isUsernameViolation reports whether err is a unique violation on
-// users.username.
-func isUsernameViolation(err error) bool {
+// ErrUserDeleted also covers deletion racing with a profile fetch.
+var ErrUserDeleted = errors.New("account deleted")
+
+func uniqueViolation(err error, column string) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "23505" &&
-		strings.Contains(pgErr.ConstraintName, "username")
+		strings.Contains(pgErr.ConstraintName, column)
+}
+
+func (s *Store) IsDeleted(ctx context.Context, sub string) (bool, error) {
+	var deleted bool
+	err := s.pool.QueryRow(ctx, deletedSQL, sub).Scan(&deleted)
+	return deleted, err
+}
+
+const deletedSQL = `SELECT EXISTS (SELECT 1 FROM deleted_users WHERE logto_sub = $1)`
+
+// Serialize writes for one subject, including when no users row exists yet.
+// A separate statement after acquiring the lock sees any committed deletion.
+func lockSubject(ctx context.Context, tx pgx.Tx, sub string) error {
+	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, sub)
+	return err
 }
 
 // UpsertUser inserts or updates a user keyed by logto_id.
@@ -205,69 +221,81 @@ func (s *Store) UpsertUser(ctx context.Context, sub, email, username string) (in
 	}
 
 	id, err := s.upsertUserAttempt(ctx, sub, email, username, hasEmail, hasUsername)
-	if err == nil {
-		return id, nil
+	if hasUsername && uniqueViolation(err, "username") {
+		// A legacy row may own the Logto username. Keep the existing name
+		// or use a placeholder instead of blocking sign-in.
+		return s.upsertUserAttempt(ctx, sub, email, sub, hasEmail, false)
 	}
-	// A username collision (e.g. a legacy local row owns the name Logto
-	// holds) must never block sign-in: retry once keeping the existing or
-	// placeholder name instead of the colliding one.
-	if hasUsername && isUsernameViolation(err) {
-		if id, retryErr := s.upsertUserAttempt(ctx, sub, email, sub, hasEmail, false); retryErr == nil {
-			return id, nil
-		}
-	}
-	return 0, err
+	return id, err
 }
 
 func (s *Store) upsertUserAttempt(ctx context.Context, sub, email, username string, hasEmail, hasUsername bool) (int64, error) {
-	// First try: upsert on logto_id (fast path, covers all returning users).
 	var id int64
-	err := s.pool.QueryRow(ctx, `
-		INSERT INTO users (logto_id, email, username)
-		VALUES ($1, $2, $3)
-		ON CONFLICT (logto_id) WHERE logto_id IS NOT NULL
-		DO UPDATE SET
-			email    = CASE WHEN $4 THEN EXCLUDED.email    ELSE users.email    END,
-			username = CASE WHEN $5 THEN EXCLUDED.username ELSE users.username END
-		RETURNING id`,
-		sub, email, username, hasEmail, hasUsername,
-	).Scan(&id)
-	if err == nil {
-		return id, nil
-	}
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := lockSubject(ctx, tx, sub); err != nil {
+			return err
+		}
+		var deleted bool
+		if err := tx.QueryRow(ctx, deletedSQL, sub).Scan(&deleted); err != nil {
+			return err
+		}
+		if deleted {
+			return ErrUserDeleted
+		}
 
-	// Second try: a legacy row with this email already exists (no logto_id).
-	// Claim it by setting the logto_id.
-	updateErr := s.pool.QueryRow(ctx, `
-		UPDATE users SET
-			logto_id = $1,
-			username = CASE WHEN $4 THEN $2 ELSE users.username END
-		WHERE email = $3 AND logto_id IS NULL
-		RETURNING id`,
-		sub, username, email, hasUsername,
-	).Scan(&id)
-	if updateErr == nil {
-		return id, nil
-	}
-	if !errors.Is(updateErr, pgx.ErrNoRows) {
-		return 0, fmt.Errorf("claim legacy user %s: %w", sub, updateErr)
-	}
+		// Returning users keep their original email if another account
+		// (including an unclaimed legacy row) already owns the new one.
+		err := tx.QueryRow(ctx, `
+			UPDATE users SET
+				email = CASE WHEN $4 AND NOT EXISTS (SELECT 1 FROM users WHERE email = $2)
+				             THEN $2 ELSE email END,
+				username = CASE WHEN $5 THEN $3 ELSE username END
+			WHERE logto_id = $1 RETURNING id`,
+			sub, email, username, hasEmail, hasUsername).Scan(&id)
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
 
-	// No legacy row either - return the original insert error.
-	return 0, fmt.Errorf("upsert user %s: %w", sub, err)
-}
-
-// DeleteUser deletes the local user row.
-func (s *Store) DeleteUser(ctx context.Context, userID int64) error {
-	_, err := s.pool.Exec(ctx, `DELETE FROM users WHERE id = $1`, userID)
+		// Only an email conflict on an unclaimed legacy row can link it.
+		// Never claim an account using a generated placeholder email.
+		return tx.QueryRow(ctx, `
+			INSERT INTO users (logto_id, email, username)
+			VALUES ($1, $2, $3)
+			ON CONFLICT (email) DO UPDATE SET
+				logto_id = EXCLUDED.logto_id,
+				username = CASE WHEN $5 THEN EXCLUDED.username ELSE users.username END
+			WHERE $4 AND users.logto_id IS NULL
+			RETURNING id`, sub, email, username, hasEmail, hasUsername).Scan(&id)
+	})
+	// A concurrent writer can win a unique index race. The failed transaction
+	// must roll back before looking up the winner. Never resolve by email.
+	if uniqueViolation(err, "logto_id") || uniqueViolation(err, "logto_sub") || uniqueViolation(err, "email") {
+		if lookupErr := s.pool.QueryRow(ctx, `SELECT id FROM users WHERE logto_id = $1`, sub).Scan(&id); lookupErr == nil {
+			return id, nil
+		}
+	}
 	if err != nil {
-		return fmt.Errorf("delete user %d: %w", userID, err)
+		return 0, fmt.Errorf("upsert user %s: %w", sub, err)
 	}
-	return nil
+	return id, nil
 }
 
-// GetUserBySub returns a user's local ID and logto_id by local ID - used
-// before Logto deletion.
+// DeleteUser atomically removes the account and blocks future provisioning.
+func (s *Store) DeleteUser(ctx context.Context, userID int64, sub string) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := lockSubject(ctx, tx, sub); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO deleted_users (logto_sub) VALUES ($1)
+			ON CONFLICT (logto_sub) DO NOTHING`, sub); err != nil {
+			return fmt.Errorf("record deleted user: %w", err)
+		}
+		_, err := tx.Exec(ctx, `DELETE FROM users WHERE id = $1 AND logto_id = $2`, userID, sub)
+		return err
+	})
+}
+
+// GetUserLogtoID looks up the Logto subject by local user ID.
 func (s *Store) GetUserLogtoID(ctx context.Context, userID int64) (string, error) {
 	var logtoID *string
 	err := s.pool.QueryRow(ctx,
@@ -318,6 +346,13 @@ func (s *Store) UsernameTaken(ctx context.Context, username string, excludeUserI
 		return false, fmt.Errorf("check username: %w", err)
 	}
 	return taken, nil
+}
+
+// ChampionExists uses the same exact ID as the avatar foreign key.
+func (s *Store) ChampionExists(ctx context.Context, id string) (bool, error) {
+	var exists bool
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM champions WHERE id = $1)`, id).Scan(&exists)
+	return exists, err
 }
 
 // UpdateUserProfile applies a partial update to the local users row and

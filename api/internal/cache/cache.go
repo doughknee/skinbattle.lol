@@ -85,3 +85,21 @@ const KeyChampionList = "champions:list"
 func KeyChampion(id string) string {
 	return "champion:" + id
 }
+
+// Only cache positive tombstones. A miss or Redis outage must fall back
+// to Postgres, even when another API instance has cached the local ID.
+func (c *Client) IsDeleted(ctx context.Context, sub string) bool {
+	if c == nil {
+		return false
+	}
+	var deleted bool
+	hit, err := c.GetJSON(ctx, "deleted:"+sub, &deleted)
+	return err == nil && hit && deleted
+}
+
+func (c *Client) MarkDeleted(ctx context.Context, sub string) error {
+	if c == nil {
+		return nil
+	}
+	return c.SetJSON(ctx, "deleted:"+sub, true, 24*time.Hour)
+}

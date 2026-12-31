@@ -10,8 +10,8 @@
 //   when a newer patch is available (otherwise it skips fast).
 //
 // Designed to run as a one-shot service in the deployment stack: it waits for
-// the API to apply migrations (tables exist), then syncs. The API itself also
-// syncs on startup; this is the standalone equivalent.
+// the API to apply migrations, then syncs. Go api/internal/ddragon is the
+// primary runtime syncer. This script is for standalone imports.
 //
 // Usage:
 //   DATABASE_URL=postgres://user:pass@host:5432/db node import.js          # latest
@@ -102,13 +102,13 @@ async function insertSkin(client, championId, skin) {
   );
 }
 
-// Wait until the API has applied migrations (the `skins` table exists).
+// Wait until the API has applied migrations (including seed_meta).
 async function waitForSchema(timeoutMs = 180000) {
   const deadline = Date.now() + timeoutMs;
   let lastErr = null;
   while (Date.now() < deadline) {
     try {
-      const r = await pool.query("SELECT to_regclass('public.skins') AS t");
+      const r = await pool.query("SELECT to_regclass('public.seed_meta') AS t");
       if (r.rows[0].t !== null) return;
       console.log('waiting for schema (tables not created yet)...');
     } catch (err) {
@@ -122,44 +122,30 @@ async function waitForSchema(timeoutMs = 180000) {
   );
 }
 
-async function ensureMeta() {
-  await pool.query(
-    `CREATE TABLE IF NOT EXISTS seed_meta (
-       key        TEXT PRIMARY KEY,
-       value      TEXT NOT NULL,
-       updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-     )`,
-  );
-}
-
 async function getMeta(key) {
   const r = await pool.query('SELECT value FROM seed_meta WHERE key = $1', [key]);
   return r.rows[0]?.value ?? null;
 }
 
-async function setMeta(key, value) {
-  await pool.query(
+async function setMeta(client, key, value) {
+  await client.query(
     `INSERT INTO seed_meta (key, value, updated_at) VALUES ($1, $2, now())
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
     [key, value],
   );
 }
 
-async function championCount() {
-  const r = await pool.query('SELECT count(*)::int AS n FROM champions');
-  return r.rows[0].n;
-}
-
 async function main() {
   await waitForSchema();
-  await ensureMeta();
 
   const version = await resolveVersion();
   const lastVersion = await getMeta('ddragon_version');
   const lastRev = await getMeta('catalog_rev');
-  const count = await championCount();
+  const { rows: [{ count, has_skins }] } = await pool.query(
+    'SELECT count(*)::int AS count, EXISTS (SELECT 1 FROM skins) AS has_skins FROM champions',
+  );
 
-  if (count > 0 && lastVersion === version && lastRev === CATALOG_REV) {
+  if (count > 0 && has_skins && lastVersion === version && lastRev === CATALOG_REV) {
     console.log(
       `already at Data Dragon ${version} rev ${CATALOG_REV} (${count} champions); nothing to sync.`,
     );
@@ -182,35 +168,48 @@ async function main() {
 
   const client = await pool.connect();
   try {
+    await client.query('BEGIN');
+    const { rows: [{ count: existingCount }] } = await client.query(
+      'SELECT count(*)::int AS count FROM skins',
+    );
     for (const champ of champions) await insertChampion(client, champ);
 
-    let skinTotal = 0;
-    const present = [];
+    const ids = new Set();
     for (const skin of Object.values(skins)) {
       const championId = byKey.get(Math.floor(skin.id / 1000));
       if (!championId) continue; // a champion championFull doesn't list
       await insertSkin(client, championId, skin);
-      present.push(String(skin.id));
-      skinTotal++;
+      ids.add(String(skin.id));
     }
-    // Reconcile: drop leftover Data-Dragon-only skins Community Dragon no longer
-    // lists (old chromas/phantoms), keeping any that carry votes so none is lost.
+    const present = [...ids];
+    if (present.length < 100 || present.length < Math.floor(existingCount * 0.9)) {
+      throw new Error(`Incomplete catalog: ${present.length} skins received, ${existingCount} existing`);
+    }
+    // Migration 0008 removed legacy votes. Protect them on older databases.
+    const { rows: [{ has_votes }] } = await client.query(
+      "SELECT to_regclass('user_skin_votes') IS NOT NULL AS has_votes",
+    );
+    const protectVotes = has_votes
+      ? 'AND NOT EXISTS (SELECT 1 FROM user_skin_votes v WHERE v.skin_id = s.id)'
+      : '';
     const pruned = await client.query(
-      `DELETE FROM skins s
-         WHERE s.id <> ALL($1::text[])
-           AND NOT EXISTS (SELECT 1 FROM user_skin_votes v WHERE v.skin_id = s.id)`,
+      `DELETE FROM skins s WHERE s.id <> ALL($1::text[]) ${protectVotes}`,
       [present],
     );
+    await setMeta(client, 'ddragon_version', version);
+    await setMeta(client, 'catalog_rev', CATALOG_REV);
+    await client.query('COMMIT');
     console.log(
-      `Synced ${champions.length} champions / ${skinTotal} skins (art: Community Dragon)` +
+      `Synced ${champions.length} champions / ${present.length} skins (art: Community Dragon)` +
         (pruned.rowCount ? `; pruned ${pruned.rowCount} stale skins.` : '.'),
     );
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
   } finally {
     client.release();
   }
 
-  await setMeta('ddragon_version', version);
-  await setMeta('catalog_rev', CATALOG_REV);
   console.log(`Recorded patch ${version} rev ${CATALOG_REV}.`);
 }
 

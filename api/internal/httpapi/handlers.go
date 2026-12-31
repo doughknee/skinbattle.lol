@@ -1,12 +1,14 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -16,9 +18,21 @@ import (
 	"skinbattle/api/internal/store"
 )
 
+type handlerStore interface {
+	Champions(context.Context) ([]store.Champion, error)
+	Champion(context.Context, string) (*store.Champion, error)
+	Skins(context.Context) ([]store.Skin, error)
+	ChampionExists(context.Context, string) (bool, error)
+	GetUserByID(context.Context, int64) (*store.UserInfo, error)
+	UsernameTaken(context.Context, string, int64) (bool, error)
+	GetUserLogtoID(context.Context, int64) (string, error)
+	UpdateUserProfile(context.Context, int64, *string, *string) (*store.UserInfo, error)
+	DeleteUser(context.Context, int64, string) error
+}
+
 // handlers holds dependencies for all HTTP handlers.
 type handlers struct {
-	store  *store.Store
+	store  handlerStore
 	cache  *cache.Client
 	logto  *logto.Client
 	authMW *auth.Middleware
@@ -195,6 +209,19 @@ func (h *handlers) patchMe(w http.ResponseWriter, r *http.Request) {
 		req.Username = &trimmed
 	}
 
+	if id := req.AvatarChampionID; id != nil && *id != "" {
+		exists, err := h.store.ChampionExists(ctx, *id)
+		if err != nil {
+			log.Printf("store.ChampionExists: %v", err)
+			writeError(w, http.StatusInternalServerError, "internal error")
+			return
+		}
+		if !exists {
+			writeError(w, http.StatusBadRequest, "avatarChampionId does not match a known champion")
+			return
+		}
+	}
+
 	// A rename has to reach Logto: the JIT provisioner re-syncs the local row
 	// from the Logto profile, so a local-only rename would be reverted within
 	// minutes. Skip the round-trip when the name isn't actually changing.
@@ -259,14 +286,15 @@ func (h *handlers) patchMe(w http.ResponseWriter, r *http.Request) {
 	}
 
 	info, err := h.store.UpdateUserProfile(ctx, user.LocalID, req.Username, req.AvatarChampionID)
-	if err != nil {
-		// Lost a race on the unique constraint after Logto already renamed:
-		// put Logto back so the JIT re-sync can't wedge this account.
-		if errors.Is(err, store.ErrUsernameTaken) && renamedInLogto {
-			if rerr := h.logto.UpdateUsername(ctx, renameLogtoID, previousUsername); rerr != nil {
-				log.Printf("logto.UpdateUsername revert %s -> %q: %v", renameLogtoID, previousUsername, rerr)
-			}
+	if renamedInLogto && (err != nil || info == nil) {
+		// The request may have been canceled during the database write.
+		revertCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+		defer cancel()
+		if rerr := h.logto.UpdateUsername(revertCtx, renameLogtoID, previousUsername); rerr != nil {
+			log.Printf("logto.UpdateUsername revert %s -> %q: %v", renameLogtoID, previousUsername, rerr)
 		}
+	}
+	if err != nil {
 		switch {
 		case errors.Is(err, store.ErrUsernameTaken):
 			writeError(w, http.StatusConflict, "that username is already taken")
@@ -291,29 +319,28 @@ func (h *handlers) deleteUser(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := auth.UserFromContext(ctx)
 
-	// Fetch the Logto sub before deleting local row.
-	logtoID, err := h.store.GetUserLogtoID(ctx, user.LocalID)
-	if err != nil {
-		log.Printf("store.GetUserLogtoID: %v", err)
-		writeError(w, http.StatusInternalServerError, "internal error")
+	if !h.logto.Configured() {
+		writeError(w, http.StatusServiceUnavailable, "account deletion is unavailable")
+		return
+	}
+	if err := h.logto.DeleteUser(ctx, user.Sub); err != nil {
+		log.Printf("logto.DeleteUser %s: %v", user.Sub, err)
+		writeError(w, http.StatusBadGateway, "couldn't delete account with the sign-in service")
 		return
 	}
 
-	// Delete the local user row; their votes stay behind anonymized (user_id NULL).
-	if err := h.store.DeleteUser(ctx, user.LocalID); err != nil {
+	// Once Logto has deleted the account, finish locally even if the client disconnects.
+	deleteCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+	defer cancel()
+	if err := h.store.DeleteUser(deleteCtx, user.LocalID, user.Sub); err != nil {
 		log.Printf("store.DeleteUser: %v", err)
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
-
-	// Invalidate auth cache for this user.
 	h.authMW.InvalidateCache(user.Sub)
-
-	// Best-effort delete from Logto.
-	if logtoID != "" {
-		if err := h.logto.DeleteUser(ctx, logtoID); err != nil {
-			log.Printf("logto.DeleteUser %s: %v (continuing)", logtoID, err)
-		}
+	if err := h.cache.MarkDeleted(deleteCtx, user.Sub); err != nil {
+		// Postgres is authoritative even if Redis is down.
+		log.Printf("cache.MarkDeleted: %v", err)
 	}
 
 	writeJSON(w, http.StatusOK, map[string]string{

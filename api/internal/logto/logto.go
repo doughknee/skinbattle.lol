@@ -16,7 +16,7 @@ import (
 )
 
 // ErrNotConfigured is returned by writes that must NOT silently no-op when
-// M2M credentials are absent (unlike DeleteUser, which is best-effort).
+// M2M credentials are absent.
 var ErrNotConfigured = errors.New("logto management API not configured")
 
 // ErrUsernameTaken is returned when Logto rejects a username because another
@@ -24,7 +24,6 @@ var ErrNotConfigured = errors.New("logto management API not configured")
 var ErrUsernameTaken = errors.New("username already in use")
 
 // Client is a Logto Management API client.
-// If M2M credentials are not configured, DeleteUser is a no-op.
 type Client struct {
 	endpoint  string
 	appID     string
@@ -38,7 +37,7 @@ type Client struct {
 }
 
 // New returns a new Client. appID/appSecret may be empty; in that case
-// management API calls are skipped.
+// profile reads return nil and management writes return ErrNotConfigured.
 func New(endpoint, appID, appSecret string) *Client {
 	return &Client{
 		endpoint:   strings.TrimRight(endpoint, "/"),
@@ -198,12 +197,10 @@ func (c *Client) UpdateUsername(ctx context.Context, logtoUserID, username strin
 }
 
 // DeleteUser deletes the user identified by logtoUserID (the `sub` claim)
-// via the Logto Management API. If M2M creds are not configured, it logs
-// and returns nil.
+// via the Logto Management API. A missing user is already deleted.
 func (c *Client) DeleteUser(ctx context.Context, logtoUserID string) error {
 	if !c.Configured() {
-		log.Printf("logto: M2M creds not configured; skipping delete of user %s", logtoUserID)
-		return nil
+		return ErrNotConfigured
 	}
 
 	token, err := c.m2mToken(ctx)
@@ -224,7 +221,7 @@ func (c *Client) DeleteUser(ctx context.Context, logtoUserID string) error {
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode == http.StatusNoContent || resp.StatusCode == http.StatusOK {
+	if resp.StatusCode == http.StatusNoContent || resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusNotFound {
 		log.Printf("logto: deleted user %s", logtoUserID)
 		return nil
 	}

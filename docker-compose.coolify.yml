@@ -86,7 +86,7 @@ services:
     entrypoint:
       - sh
       - -c
-      - 'npm run cli db alteration deploy latest || true && npm run cli db seed -- --swe || true && npm start'
+      - 'npm run cli db seed -- --swe && npm run cli db alteration deploy latest && exec npm start'
 
   # One-shot: bootstrap a Logto M2M application with Management API access, so the
   # stack can be configured programmatically and the api service can delete Logto
@@ -110,6 +110,7 @@ services:
       - sh
       - -c
       - |
+        set -eu
         [ -n "$$M2M_ID" ] && [ -n "$$M2M_SECRET" ] || { echo "logto-bootstrap: M2M creds not set; skipping"; exit 0; }
         i=0
         until psql -h postgres -U skinbattle -d logto -tAc "SELECT 1 FROM applications LIMIT 1" >/dev/null 2>&1; do
@@ -194,6 +195,7 @@ services:
       # (no rebuild). Browser events go same-origin via /ingest (server.mjs proxy).
       - POSTHOG_PROJECT_TOKEN=${POSTHOG_PROJECT_TOKEN}
       - POSTHOG_HOST=${POSTHOG_HOST:-https://us.i.posthog.com}
+      - GAMES_ADMIN_SECRET=${GAMES_ADMIN_SECRET:-}
       - PORT=3000
     volumes:
       # Games data: SQLite db (guests, streaks, append-only event log) +

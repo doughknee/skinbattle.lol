@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -11,6 +12,9 @@ import (
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
+
+	"skinbattle/api/internal/cache"
+	"skinbattle/api/internal/store"
 )
 
 // contextKey is an unexported type for context keys in this package.
@@ -60,8 +64,10 @@ type UserProvisioner func(ctx context.Context, sub, email, username string) (int
 type Middleware struct {
 	verifier    *oidc.IDTokenVerifier
 	provisioner UserProvisioner
+	isDeleted   func(context.Context, string) (bool, error)
+	tombstones  *cache.Client
 
-	// Simple in-memory sub→localID cache to avoid DB hit every request.
+	// Simple in-memory sub→localID cache to avoid repeated profile fetches and writes.
 	mu    sync.RWMutex
 	cache map[string]cachedID
 }
@@ -74,7 +80,7 @@ type cachedID struct {
 const subCacheTTL = 5 * time.Minute
 
 // New creates a new Middleware by fetching the OIDC keyset from Logto.
-func New(ctx context.Context, logtoEndpoint, audience string, provisioner UserProvisioner) (*Middleware, error) {
+func New(ctx context.Context, logtoEndpoint, audience string, provisioner UserProvisioner, isDeleted func(context.Context, string) (bool, error), tombstones *cache.Client) (*Middleware, error) {
 	// Use the remote JWKS URL directly with a raw key set.
 	jwksURL := strings.TrimRight(logtoEndpoint, "/") + "/oidc/jwks"
 	issuer := strings.TrimRight(logtoEndpoint, "/") + "/oidc"
@@ -89,6 +95,8 @@ func New(ctx context.Context, logtoEndpoint, audience string, provisioner UserPr
 	return &Middleware{
 		verifier:    verifier,
 		provisioner: provisioner,
+		isDeleted:   isDeleted,
+		tombstones:  tombstones,
 		cache:       make(map[string]cachedID),
 	}, nil
 }
@@ -111,13 +119,26 @@ func (m *Middleware) verifyToken(ctx context.Context, rawToken string) (string, 
 		username = claims.Name
 	}
 
+	if claims.Sub == "" {
+		return "", "", "", errors.New("missing subject")
+	}
 	return claims.Sub, claims.Email, username, nil
 }
 
 // resolveLocalID returns the local user ID for the given sub, using the
-// in-memory cache to avoid repeated DB hits.
+// in-memory cache only after checking for deletion.
 func (m *Middleware) resolveLocalID(ctx context.Context, sub, email, username string) (int64, error) {
-	// Check cache first.
+	if m.tombstones.IsDeleted(ctx, sub) {
+		return 0, store.ErrUserDeleted
+	}
+	deleted, err := m.isDeleted(ctx, sub)
+	if err != nil {
+		return 0, fmt.Errorf("check deleted user: %w", err)
+	}
+	if deleted {
+		return 0, store.ErrUserDeleted
+	}
+
 	m.mu.RLock()
 	cached, ok := m.cache[sub]
 	m.mu.RUnlock()
@@ -174,6 +195,10 @@ func (m *Middleware) RequireAuth(next http.Handler) http.Handler {
 		}
 
 		localID, err := m.resolveLocalID(r.Context(), sub, email, username)
+		if errors.Is(err, store.ErrUserDeleted) {
+			writeError(w, http.StatusUnauthorized, "account deleted")
+			return
+		}
 		if err != nil {
 			log.Printf("auth: provision user %s: %v", sub, err)
 			writeError(w, http.StatusInternalServerError, "internal error")
