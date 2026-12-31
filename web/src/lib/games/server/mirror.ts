@@ -4,7 +4,7 @@
 // battle sharpens the user's own reflection, not just the global ranking.
 //
 // Strictly read-only: viewing the mirror never mints a user, never writes a
-// row (peekUser, never ensureUser). All numbers derive from
+// row (peekUserReadOnly, never ensureUser). All numbers derive from
 // user_skin_ratings / skin_ratings, which are themselves derived from the
 // append-only game_events log.
 
@@ -19,11 +19,10 @@ import type {
   TierName,
 } from '../types'
 import { getDb } from './db'
-import { ensureCatalog } from './catalog'
-import { peekUser } from './guests'
+import { peekUserReadOnly } from './guests'
 import { globalRank } from './ratings'
 import { userBattleCounts } from './quickbattle'
-import { skinSets } from './facts'
+import { factsFor, skinSets } from './facts'
 import { skinSlug } from '../slug'
 
 // ─── tuning ─────────────────────────────────────────────────────────────────
@@ -100,6 +99,11 @@ function toMirrorSkin(r: RatedRow): MirrorSkin {
     splashUrl: r.splashUrl,
     rating: Math.round(r.personal),
     battles: r.personalBattles,
+    communityRating: r.community === null ? null : Math.round(r.community),
+    communityBattles: r.communityBattles ?? 0,
+    gap: r.community === null ? null : Math.round(r.personal - r.community),
+    cost: factsFor(r.skinId)?.cost ?? null,
+    lines: skinSets(r.skinId),
   }
 }
 
@@ -201,7 +205,7 @@ function buildTaste(rows: RatedRow[]): {
 function buildCompletion(
   db: DatabaseSync,
   rows: RatedRow[],
-): { list: ChampionCompletion[]; more: number } {
+): { list: ChampionCompletion[]; more: number; championTotals: Record<string, number> } {
   const totals = new Map(
     (
       db
@@ -234,6 +238,7 @@ function buildCompletion(
     )
 
   return {
+    championTotals: Object.fromEntries(list.map((c) => [c.championId, c.total])),
     list: list.slice(0, COMPLETION_LIMIT),
     more: Math.max(0, list.length - COMPLETION_LIMIT),
   }
@@ -245,8 +250,7 @@ export async function mirrorState(
   restoreToken?: string | null,
 ): Promise<MirrorState> {
   const db = getDb()
-  await ensureCatalog(db)
-
+  // Use the same catalog snapshot as the ratings join, without starting a sync.
   const catalog = db
     .prepare(
       `SELECT COUNT(*) AS skins, COUNT(DISTINCT champion_id) AS champions
@@ -254,15 +258,21 @@ export async function mirrorState(
     )
     .get() as { skins: number; champions: number }
 
-  const known = peekUser(db, restoreToken)
+  // peekUser refreshes the cookie and last_seen_at. Preserve the verified
+  // token for the client's backup without either side effect.
+  const user = peekUserReadOnly(db, restoreToken)
+  const token = user
+    ? db.prepare('SELECT guest_token FROM game_users WHERE id = ?').get(user.id)?.guest_token
+    : null
   const base: MirrorState = {
-    guestToken: known?.token ?? '',
-    tier: known?.user.trustTier ?? 'guest',
+    guestToken: typeof token === 'string' ? token : '',
+    tier: user?.trustTier ?? 'guest',
     totalBattles: 0,
     skinsRated: 0,
     catalogTotal: catalog.skins,
     championsTouched: 0,
     championsTotal: catalog.champions,
+    championTotals: {},
     tiers: [],
     contrarian: [],
     tasteOver: [],
@@ -270,18 +280,19 @@ export async function mirrorState(
     completion: [],
     completionMore: 0,
   }
-  if (!known) return base
+  if (!user) return base
 
-  const rows = loadRatedRows(db, known.user.id)
+  const rows = loadRatedRows(db, user.id)
   if (rows.length === 0) return base
 
   const taste = buildTaste(rows)
   const completion = buildCompletion(db, rows)
   return {
     ...base,
-    totalBattles: userBattleCounts(db, known.user.id).total,
+    totalBattles: userBattleCounts(db, user.id).total,
     skinsRated: rows.length,
-    championsTouched: new Set(rows.map((r) => r.championId)).size,
+    championsTouched: Object.keys(completion.championTotals).length,
+    championTotals: completion.championTotals,
     tiers: buildTiers(rows),
     contrarian: buildContrarian(db, rows),
     tasteOver: taste.over,

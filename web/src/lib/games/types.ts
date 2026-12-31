@@ -715,6 +715,11 @@ export interface MirrorSkin {
   splashUrl: string
   rating: number // personal rating, rounded
   battles: number // this user's battles involving the skin
+  communityRating: number | null
+  communityBattles: number
+  gap: number | null // rounded difference of the unrounded ratings
+  cost: number | null
+  lines: string[]
 }
 
 export interface MirrorTier {
@@ -763,6 +768,7 @@ export interface MirrorState {
   catalogTotal: number
   championsTouched: number
   championsTotal: number
+  championTotals: Record<string, number> // ownable skins per touched champion
   tiers: MirrorTier[] // empty until the first battle (the page shows a preview)
   contrarian: ContrarianTake[] // |gap| desc
   tasteOver: TasteEntry[]
