@@ -75,6 +75,21 @@ describe('buildRankingOgMeta', () => {
     })
   })
 
+  it('keeps an unrated one-skin champion in the empty state', () => {
+    expect(buildRankingOgMeta({
+      slice: 'champion-locke',
+      totalCount: 1,
+      rows: [],
+      answer: { confidence: 'empty' },
+      leaderVoters: { members: 0, guests: 0 },
+    })).toMatchObject({
+      mode: 'empty',
+      label: 'NO BATTLES YET',
+      proof: '',
+      cta: 'Cast first vote →',
+    })
+  })
+
   it('only uses the single-skin label for a champion and omits zero voters', () => {
     const single = { ...state, totalCount: 1, leaderVoters: { members: 0, guests: 0 } }
     expect(buildRankingOgMeta(single)).toMatchObject({
@@ -106,7 +121,8 @@ describe('rankingsOgResponse', () => {
         ('3', 'Akali', 'Akali', 3, 'PROJECT: Akali', '/3.jpg'),
         ('4', 'Ezreal', 'Ezreal', 1, 'Pulsefire Ezreal', '/4.jpg'),
         ('5', 'Irelia', 'Irelia', 1, 'Divine Sword Irelia', '/5.jpg'),
-        ('6', 'Irelia', 'Irelia', 2, 'High Noon Irelia', '/6.jpg');
+        ('6', 'Irelia', 'Irelia', 2, 'High Noon Irelia', '/6.jpg'),
+        ('7', 'Locke', 'Locke', 1, 'Locke Skin', '/7.jpg');
       INSERT INTO skin_ratings (skin_id, rating, uncertainty, battles, updated_at) VALUES
         ('1', 1600, 300, 4, 'today'), ('2', 1550, 300, 2, 'today'),
         ('3', 1500, 300, 2, 'today'), ('4', 1450, 300, 1, 'today');
@@ -117,6 +133,8 @@ describe('rankingsOgResponse', () => {
     ['champion-akali', 'podium with splash'],
     ['champion-ezreal', 'single skin with unavailable splash'],
     ['champion-irelia', 'empty ranking'],
+    ['champion-locke', 'unrated single skin'],
+    ['all', 'long headline with a full podium'],
   ])('renders %s (%s) as a 1200x630 PNG', async (slice) => {
     const response = await rankingsOgResponse(slice)
     expect(response.status).toBe(200)
@@ -132,6 +150,23 @@ describe('rankingsOgResponse', () => {
     expect(readdirSync(join(dataDir, 'cache'))).toContainEqual(
       expect.stringMatching(/^og-rankings-v7-champion-akali-provisional-1-2-3-4-0-3-/),
     )
+  })
+
+  it('replaces the stale PNG after a battle without pruning another slice', async () => {
+    const dir = join(dataDir, 'cache')
+    const cards = (champion: string) => readdirSync(dir).filter(
+      (name) => name.startsWith(`og-rankings-v7-champion-${champion}-`) && name.endsWith('.png'),
+    )
+    expect((await rankingsOgResponse('champion-ezreal')).status).toBe(200)
+    expect((await rankingsOgResponse('champion-akali')).status).toBe(200)
+    const akali = cards('akali')
+    expect(akali).toHaveLength(1)
+    expect(cards('ezreal')).toEqual([expect.stringContaining('-single-4-1-0-1-')])
+
+    getDb().exec("UPDATE skin_ratings SET battles = 2 WHERE skin_id = '4'")
+    expect((await rankingsOgResponse('champion-ezreal')).status).toBe(200)
+    expect(cards('ezreal')).toEqual([expect.stringContaining('-single-4-2-0-1-')])
+    expect(cards('akali')).toEqual(akali)
   })
 
   it('returns 404 for an invalid slice', async () => {

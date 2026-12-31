@@ -8,7 +8,7 @@
 // @resvg/resvg-js rasterizes to PNG. No system fonts, no headless browser -
 // works identically in dev (Windows) and the alpine container.
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import satori from 'satori'
@@ -835,7 +835,8 @@ type RankingOgState = Pick<RankingsState, 'slice' | 'totalCount' | 'leaderVoters
 }
 
 export function buildRankingOgMeta(state: RankingOgState) {
-  const isSingleSkin = /^champion-/.test(state.slice) && state.totalCount === 1
+  const isSingleSkin =
+    /^champion-/.test(state.slice) && state.totalCount === 1 && state.rows.length > 0
   const battles = state.rows[0]?.battles ?? 0
   const voters = state.leaderVoters.members + state.leaderVoters.guests
   const proof = battles > 0
@@ -898,13 +899,13 @@ function rankingStatus({ mode, label, proof }: ReturnType<typeof buildRankingOgM
   const live = mode === 'provisional'
   return el(
     'div',
-    { alignItems: 'center', gap: 16, fontSize: 19 },
+    { alignItems: 'center', gap: 12, fontSize: 22 },
     el(
       'div',
       {
         alignItems: 'center',
         gap: 10,
-        padding: '8px 16px',
+        padding: '9px 18px',
         borderRadius: 999,
         border: live ? '1.5px solid rgba(10,200,185,0.5)' : '1.5px solid rgba(214,182,111,0.5)',
         backgroundColor: live ? 'rgba(10,200,185,0.12)' : 'rgba(214,182,111,0.12)',
@@ -912,10 +913,10 @@ function rankingStatus({ mode, label, proof }: ReturnType<typeof buildRankingOgM
         whiteSpace: 'nowrap',
         flexShrink: 0,
       },
-      ...(live ? [el('div', { width: 10, height: 10, borderRadius: 999, backgroundColor: C.blue2 })] : []),
+      ...(live ? [el('div', { width: 11, height: 11, borderRadius: 999, backgroundColor: C.blue2 })] : []),
       text(label, {}),
     ),
-    ...(proof ? [text(proof, { color: '#c8d1e0', flexShrink: 1 })] : []),
+    ...(proof ? [text(proof, { color: '#d6deec', whiteSpace: 'nowrap' })] : []),
   )
 }
 
@@ -934,21 +935,20 @@ function rankingRow(name: string, rank: number, fontSize: number): Node {
     el(
       'div',
       {
-        minWidth: 64,
+        minWidth: 66,
         justifyContent: 'center',
         alignItems: 'center',
         ...(first && {
-          height: 46,
+          height: 48,
           borderRadius: 999,
-          backgroundColor: 'rgba(214,182,111,0.16)',
-          border: '1px solid rgba(214,182,111,0.5)',
+          backgroundColor: '#d6b66f',
         }),
       },
       text(`#${rank}`, {
         fontFamily: 'Cinzel',
         fontWeight: 700,
-        fontSize: 28,
-        color: first ? '#f0d27a' : rank === 2 ? '#eef3fa' : '#d6b66f',
+        fontSize: first ? 32 : 34,
+        color: first ? '#050a12' : rank === 2 ? '#eef3fa' : '#c98a55',
       }),
     ),
     text(name, {
@@ -986,12 +986,15 @@ async function rankingSizes(heading: string, names: string[]): Promise<number[]>
       if (typeof textContent === 'string') widths.push(width)
     },
   })
-  return widths.map((width, i) => {
-    if (i === 0) return Math.min(64, Math.floor((100 * 660) / width))
-    // Leave room for 40px padding, 64px rank, 16px gap and the rim.
+  const titleSize = Math.max(44, Math.min(64, Math.floor((100 * 660) / widths[0])))
+  const nameSizes = widths.slice(1).map((width, i) => {
+    // Leave room for 40px padding, 66px rank, 16px gap and the rim.
     const fit = Math.floor((100 * 550) / width)
-    return i === 1 ? Math.max(26, Math.min(40, fit)) : Math.max(24, Math.min(32, fit))
+    return i === 0
+      ? Math.max(26, Math.min(40, titleSize - 6, fit))
+      : Math.max(24, Math.min(32, fit))
   })
+  return [titleSize, ...nameSizes]
 }
 
 // Ranking-slice OG card - the share that has to make a stranger click: the
@@ -1011,20 +1014,25 @@ export async function rankingsOgResponse(slice: string): Promise<Response> {
     const { battles, voters } = meta
     const top = state.rows.slice(0, 3)
     const podiumKey = top.map((row) => row.skinId.replace(/[^a-z0-9]/gi, '')).join('-') || 'empty'
-    const path = join(
-      dir,
-      `og-rankings-v7-${slice}-${meta.mode}-${podiumKey}-${battles}-${voters}-${state.totalCount}-${puzzleDay()}.png`,
-    )
+    const prefix = `og-rankings-v7-${slice}-`
+    // Keep the v7 prefix for pruning, but refresh cards cached before the layout change.
+    const filename = `${prefix}${meta.mode}-${podiumKey}-${battles}-${voters}-${state.totalCount}-r2-${puzzleDay()}.png`
+    const path = join(dir, filename)
     let png: Buffer
     if (existsSync(path)) {
       png = readFileSync(path)
     } else {
-      const heading = state.title.replace(/\bskins\b/g, 'Skins')
+      const title = state.title.replace(/\bskins\b/g, 'Skins')
+      const heading = meta.mode === 'single' ? title.replace(/\bSkins$/, 'Skin') : title
       const [bg, [titleSize, ...sizes]] = await Promise.all([
         top[0] ? fetchAsDataUri(top[0].splashUrl) : null,
         rankingSizes(heading, top.map((row) => row.name)),
       ])
       const podium = top.map((row, i) => rankingRow(row.name, i + 1, sizes[i]))
+      const sparse = podium.length < 3
+      const emptyPrompt = state.totalCount === 1
+        ? 'No votes yet. Pit this skin against the roster.'
+        : 'Which skin takes #1? Cast the first vote.'
       const node = el(
         'div',
         { width: W, height: H, position: 'relative', backgroundColor: '#050a12' },
@@ -1043,7 +1051,8 @@ export async function rankingsOgResponse(slice: string): Promise<Response> {
             left: 56,
             width: 676,
             flexDirection: 'column',
-            justifyContent: 'space-between',
+            justifyContent: sparse ? 'flex-start' : 'space-between',
+            gap: sparse ? 24 : 0,
             fontFamily: 'Inter',
             fontWeight: 600,
           },
@@ -1054,29 +1063,31 @@ export async function rankingsOgResponse(slice: string): Promise<Response> {
             rankingStatus(meta),
             text(heading, {
               fontFamily: 'Cinzel', fontWeight: 700, fontSize: titleSize,
-              whiteSpace: 'nowrap', lineHeight: 1.1, color: '#ffffff',
+              maxWidth: 660, lineHeight: 1.08, color: '#ffffff',
             }),
           ),
           podium.length
             ? el('div', { flexDirection: 'column', gap: 8 }, ...podium)
-            : text('Which skin takes #1? Cast the first vote.', { fontSize: 32, color: '#e2e8f2' }),
+            : text(emptyPrompt, { fontSize: 32, color: '#e2e8f2' }),
           el(
             'div',
             {
+              marginTop: sparse ? 'auto' : 0,
               borderTop: '1px solid rgba(255,255,255,0.12)',
               paddingTop: 18,
               justifyContent: 'space-between',
               alignItems: 'center',
               gap: 16,
             },
-            text(meta.hook, { fontSize: 26, color: '#d6deec' }),
+            text(meta.hook, { fontSize: 28, color: '#f0f4fa' }),
             text(meta.cta, {
               borderRadius: 999,
               backgroundColor: '#d6b66f',
               color: '#050a12',
-              padding: '12px 26px',
-              fontSize: 24,
+              padding: '14px 30px',
+              fontSize: 28,
               fontWeight: 600,
+              whiteSpace: 'nowrap',
             }),
           ),
         ),
@@ -1089,6 +1100,16 @@ export async function rankingsOgResponse(slice: string): Promise<Response> {
       png = Buffer.from(
         new Resvg(svg, { fitTo: { mode: 'width', value: W } }).render().asPng(),
       )
+      for (const name of readdirSync(dir)) {
+        if (!name.startsWith(prefix) || !name.endsWith('.png') || name === filename) continue
+        // A longer skin-line slug can share this prefix. The mode must follow immediately.
+        if (!/^(single|provisional|settled|empty)-/.test(name.slice(prefix.length))) continue
+        try {
+          unlinkSync(join(dir, name))
+        } catch {
+          // Another request may already have removed the old card.
+        }
+      }
       writeFileSync(path, png)
     }
     return new Response(new Uint8Array(png), {
