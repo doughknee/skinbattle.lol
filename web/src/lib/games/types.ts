@@ -143,6 +143,8 @@ export interface BattleSkin {
   championId: string
   championName: string
   splashUrl: string
+  // League client rarity tier ('Epic', 'Legendary', ...); null for Standard.
+  rarity?: string | null
 }
 
 // Ratings are deliberately absent pre-pick (they'd bias the vote); they

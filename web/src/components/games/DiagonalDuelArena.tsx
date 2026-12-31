@@ -12,7 +12,19 @@ import { initAudio, playPick, playWhoosh, playWin, setMuted } from '~/lib/games/
 import { guestRestoreToken, rememberGuestToken } from '~/lib/games/client'
 import { fetchQuickBattle, submitBattleUndo, submitBattleVote } from '~/lib/games/serverFns'
 import { bumpSessionBattles } from '~/lib/games/settle'
+import { rarityGem } from './rarityGem'
+import {
+  nextReign,
+  pickRefill,
+  reignLabel,
+  reignTier,
+  resolveUndoTransition,
+  restoreOrder,
+  seatChampion,
+  type Reign,
+} from './kingOfTheHill'
 import type {
+  BattleMode,
   BattlePair,
   BattleScope,
   BattleSkin,
@@ -34,12 +46,20 @@ export interface DiagonalDuelArenaProps {
   poolRequestKey?: number
   warmPools?: Array<{ champion: string; skin?: string }>
   soundEnabled?: boolean
+  // 'champion' = King of the Hill: the winner stays on and defends.
+  mode?: BattleMode
+  onReignChange?: (reign: { skinId: string | null; count: number }) => void
+  // True while a deal, vote (including its result hold) or undo is in flight.
+  onBusyChange?: (busy: boolean) => void
   onVoteComplete?: (payload: {
     result: BattleVoteResult
     winner: BattleSkin
     loser: BattleSkin
     agreedWithConsensus: boolean | null
     streak: number
+    // King of the Hill reign after this vote (0 in shuffle mode).
+    reign: number
+    mode: BattleMode
   }) => void
   onUndoComplete?: (result: BattleUndoResult) => void
   onPoolError?: () => void
@@ -157,6 +177,7 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
       poolRequestKey,
       warmPools,
       soundEnabled,
+      mode = 'shuffle',
     } = props
     const [view, setView] = useState({
       pair: initialPair,
@@ -176,7 +197,12 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
       scope: BattleScope | null
       scopeBattles?: number
       pairSkinIds: [string, string]
+      reign: Reign | null
+      recent: string[]
+      mode: BattleMode
+      reignGen: number
     } | null>(null)
+    const [reign, setReign] = useState<Reign | null>(null)
     const [phase, setPhase] = useState<Phase>('idle')
     const canUndo = beforeVote !== null && phase === 'idle'
     const lock = useRef<Phase>('idle')
@@ -190,8 +216,23 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
     const recoveries = useRef(0)
     const [announcement, setAnnouncement] = useState('')
     const callbacks = useRef(props)
+    // The live mode, for async paths that outlive the render that started them.
+    const modeRef = useRef(mode)
+    // Bumped each time King of the Hill is switched off, so Undo never
+    // revives a reign the player explicitly ended.
+    const reignGenRef = useRef(0)
+    const refilling = useRef(false)
+    // Set when King of the Hill left Random without a queued pair; cleared
+    // once a refill or a fresh deal lands one. Other null-queue states (a
+    // first deal with no next) keep their existing behaviour.
+    const [needsRefill, setNeedsRefill] = useState(false)
     useLayoutEffect(() => {
       callbacks.current = props
+      if (modeRef.current === 'champion' && mode === 'shuffle') {
+        reignGenRef.current++
+        setNeedsRefill(true)
+      }
+      modeRef.current = mode
     })
 
     useEffect(() => {
@@ -257,6 +298,52 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
     useEffect(() => {
       callbacks.current.onCanUndoChange?.(canUndo)
     }, [canUndo])
+    useEffect(() => {
+      callbacks.current.onReignChange?.({
+        skinId: reign?.skinId ?? null,
+        count: reign?.count ?? 0,
+      })
+    }, [reign])
+    useEffect(() => {
+      callbacks.current.onBusyChange?.(phase !== 'idle')
+    }, [phase])
+    // Leaving King of the Hill ends the reign; the pair stays on screen.
+    useEffect(() => {
+      if (mode === 'shuffle') setReign(null)
+    }, [mode])
+
+    // King of the Hill queues nothing (the next pair depends on the winner).
+    // Back in Random, quietly refill the queued pair so picks stay instant.
+    useEffect(() => {
+      if (!needsRefill) return
+      if (mode !== 'shuffle' || view.next !== null) {
+        if (view.next !== null) setNeedsRefill(false)
+        return
+      }
+      if (phase !== 'idle' || refilling.current) return
+      refilling.current = true
+      const request = sequence.current
+      const version = poolVersion.current
+      const onScreen = view.pair
+      void fetchQuickBattle({ data: { restoreToken: guestRestoreToken(), champion } })
+        .then((data) => {
+          if (
+            request !== sequence.current ||
+            version !== poolVersion.current ||
+            modeRef.current !== 'shuffle' ||
+            (champion && data.scope?.slug !== champion)
+          )
+            return
+          const refill = pickRefill(onScreen, [data.pair, data.next])
+          if (!refill) return
+          warm(refill)
+          setView((v) => (v.next || v.pair !== onScreen ? v : { ...v, next: refill }))
+        })
+        .catch(() => {})
+        .finally(() => {
+          refilling.current = false
+        })
+    }, [needsRefill, mode, view.next, view.pair, phase, champion])
 
     // Lock synchronously so a key and a click in one frame can't both vote.
     function enter(next: Phase) {
@@ -296,6 +383,8 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
           setBeforeVote(null)
         }
         warm(data.next)
+        // Shuffle, a pool switch and a recovery re-deal all crown no one.
+        setReign(null)
         setView({ pair: data.pair, next: data.next, stats: data.stats, scope: data.scope })
         playWhoosh()
       } catch {
@@ -369,8 +458,10 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
 
       // The next pair is already signed. Exclude it too when asking the
       // matchmaker for the one that will follow it.
+      // In King of the Hill the queued shuffle pair is never shown.
+      const kingMode = mode === 'champion'
       const seen = [...recent.current, pair.a.skinId, pair.b.skinId]
-      if (view.next) seen.push(view.next.a.skinId, view.next.b.skinId)
+      if (view.next && !kingMode) seen.push(view.next.a.skinId, view.next.b.skinId)
       let result: BattleVoteResult
       try {
         result = await submitBattleVote({
@@ -378,7 +469,7 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
             restoreToken: guestRestoreToken(),
             pairToken: pair.token,
             winnerId: winner.skinId,
-            mode: 'shuffle',
+            mode,
             champion,
             recent: seen.slice(-16),
           },
@@ -400,7 +491,13 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
       bumpSessionBattles()
       playWin()
       streak.current++
-      recent.current = [...recent.current, pair.a.skinId, pair.b.skinId].slice(-16)
+      const recentBefore = recent.current
+      // A defending champion would otherwise fill half the exclusion window.
+      recent.current = [
+        ...recent.current.filter((id) => id !== pair.a.skinId && id !== pair.b.skinId),
+        pair.a.skinId,
+        pair.b.skinId,
+      ].slice(-16)
       const { delta, agreementPct } = result.feedback
       setDecision({ side, delta })
       setAnnouncement(
@@ -421,17 +518,40 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
         })
       }
       if (request !== sequence.current) return
+      // The toggle is disabled mid-vote; if the mode still moved, commit no
+      // reign from the stale mode.
+      const modeChanged = modeRef.current !== mode
 
-      setView({
-        pair: view.next ?? result.nextPair,
-        next: view.next ? result.nextPair : null,
-        stats: result.stats,
-        scope: result.scope,
-      })
+      // King of the Hill: the next pair depends on who wins, so nothing is
+      // queued. The champion keeps the side it just won from.
+      let nextReignState: Reign | null = null
+      if (kingMode) {
+        const seated = seatChampion(result.nextPair, side, winner.skinId)
+        nextReignState =
+          seated.seated && !modeChanged ? nextReign(reign, winner.skinId) : null
+        setView({
+          pair: seated.pair,
+          next: null,
+          stats: result.stats,
+          scope: result.scope,
+        })
+      } else {
+        setView({
+          pair: view.next ?? result.nextPair,
+          next: view.next ? result.nextPair : null,
+          stats: result.stats,
+          scope: result.scope,
+        })
+      }
+      setReign(nextReignState)
       setBeforeVote({
         scope,
         scopeBattles: stats.scopeBattles,
         pairSkinIds: [pair.a.skinId, pair.b.skinId],
+        reign,
+        recent: recentBefore,
+        mode,
+        reignGen: reignGenRef.current,
       })
       if (!queuedPool.current) playWhoosh()
       finishWrite()
@@ -442,6 +562,8 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
         agreedWithConsensus:
           agreementPct == null || agreementPct === 50 ? null : agreementPct > 50,
         streak: streak.current,
+        reign: nextReignState?.count ?? 0,
+        mode,
       })
     }
 
@@ -474,17 +596,27 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
           return
         }
         streak.current = Math.max(0, streak.current - 1)
-        recent.current = recent.current.slice(0, -2)
+        recent.current = beforeVote.recent
+        const restored = resolveUndoTransition({
+          voteMode: beforeVote.mode,
+          currentMode: modeRef.current,
+          snapshotReign: beforeVote.reign,
+          snapshotGen: beforeVote.reignGen,
+          currentGen: reignGenRef.current,
+          currentPair: pair,
+        })
         const restoredStats =
           beforeVote.scopeBattles === undefined
             ? result.stats
             : { ...result.stats, scopeBattles: beforeVote.scopeBattles }
         setView({
-          pair: result.pair,
-          next: pair,
+          pair: restoreOrder(result.pair, beforeVote.pairSkinIds),
+          // A King of the Hill pair is dealt per winner, so none is queued.
+          next: restored.next,
           stats: restoredStats,
           scope: beforeVote.scope,
         })
+        setReign(restored.reign)
         setAnnouncement('Pick undone.')
       } else {
         toast('Nothing to undo.', 'info')
@@ -574,17 +706,32 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
         {([0, 1] as const).map((side) => {
           const skin = side === 0 ? pair.a : pair.b
           const won = decision?.side === side
+          const gem = rarityGem(skin.rarity)
+          const reigning =
+            mode === 'champion' && reign !== null && reign.skinId === skin.skinId
+              ? reign
+              : null
+          const label = [
+            `Pick ${skin.name}`,
+            gem && `${gem.label} skin`,
+            reigning && `defending king, ${reigning.count} ${reigning.count === 1 ? 'win' : 'wins'}`,
+          ]
+            .filter(Boolean)
+            .join(', ')
           return (
             <button
               key={side}
               type="button"
-              className={`ab-fighter ab-side${side}${decision ? (won ? ' ab-won' : ' ab-lost') : ''}`}
-              aria-label={`Pick ${skin.name}`}
+              className={`ab-fighter ab-side${side}${decision ? (won ? ' ab-won' : ' ab-lost') : ''}${reigning ? ' ab-reigning' : ''}`}
+              data-reign-tier={reigning ? reignTier(reigning.count) : undefined}
+              aria-label={label}
               aria-keyshortcuts={side === 0 ? '1 ArrowLeft' : '2 ArrowRight'}
               aria-disabled={phase !== 'idle'}
               onClick={() => void vote(side)}
             >
-              <picture key={pair.token} className="ab-picture">
+              {/* Keyed per side and skin: a defending champion's splash stays
+                  put while only the fresh challenger deals in. */}
+              <picture key={`${side}:${skin.skinId}`} className="ab-picture">
                 <source
                   media={MOBILE_FIGHTER_MEDIA}
                   srcSet={fighterSrcForTier(skin.splashUrl, 480)}
@@ -612,8 +759,35 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
                 />
               </picture>
               <span className="ab-brackets" />
+              {reigning && (
+                <span className="ab-reign-badge" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" className="ab-reign-crown" focusable="false">
+                    <path
+                      fill="currentColor"
+                      d="M3 7.5l4.6 3.7L12 4l4.4 7.2L21 7.5 19.3 18H4.7L3 7.5zM5 19.5h14V21H5z"
+                    />
+                  </svg>
+                  {reignLabel(reigning.count)}
+                </span>
+              )}
               <span key={skin.skinId} className="ab-fighter-label">
-                <span className="ab-champ">{skin.championName}</span>
+                <span className="ab-champ">
+                  <span className="ab-champ-inner">
+                    {gem && (
+                      <img
+                        className="ab-rarity-gem"
+                        src={gem.src}
+                        alt=""
+                        aria-hidden="true"
+                        width={24}
+                        height={24}
+                        decoding="async"
+                        draggable={false}
+                      />
+                    )}
+                    <span className="ab-champ-name">{skin.championName}</span>
+                  </span>
+                </span>
                 <strong>{shortTitle(skin)}</strong>
                 <span className="ab-pick">
                   <kbd className="ab-kbd">{side + 1}</kbd>Pick this skin

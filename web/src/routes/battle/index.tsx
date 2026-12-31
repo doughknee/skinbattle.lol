@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
+  faChessKing,
   faCrown,
   faFire,
   faRotateLeft,
@@ -28,7 +29,7 @@ import { canonicalLink, ogMeta } from '~/lib/games/ogMeta'
 import { robotsMeta } from '~/lib/games/seo'
 import { fetchDailyHub, fetchQuickBattle, fetchRankings } from '~/lib/games/serverFns'
 import { fetchPersonalTake, type PersonalTakeState } from '~/lib/games/takeCardFn'
-import type { RankingRow } from '~/lib/games/types'
+import type { BattleMode, RankingRow } from '~/lib/games/types'
 import { fallbackToRaw, skinThumb } from '~/lib/img'
 import { countBattleAndMaybeOffer, SUPPORT_URL } from '~/lib/support'
 import { useAuth } from '~/lib/useAuth'
@@ -137,8 +138,10 @@ export const Route = createFileRoute('/battle/')({
   },
 })
 
-const control = `${btnChip} whitespace-nowrap hover:border-(--ab-gold)/45! max-[1161px]:gap-1 max-[1161px]:px-2 max-[1161px]:text-xs min-[1161px]:px-3`
+// shrink-0: pills never crush below their content; the Top 3 rail yields instead.
+const control = `${btnChip} min-w-11 shrink-0 justify-center whitespace-nowrap hover:border-(--ab-gold)/45! max-[1161px]:gap-1 max-[1161px]:px-2 max-[1161px]:text-xs min-[1161px]:px-3`
 const rankControl = `${control} col-start-2 row-start-1 justify-self-end text-right leading-tight min-[761px]:shrink-0`
+const BEST_REIGN_KEY = 'sb_battle_best_reign'
 
 function shortName(row: RankingRow) {
   const suffix = ` ${row.championName}`
@@ -217,6 +220,18 @@ function BattlePage() {
   const [stats, setStats] = useState(qb.stats)
   const [activePair, setActivePair] = useState(qb.pair)
   const [streak, setStreak] = useState(0)
+  // Random (shuffle) is the default; King of the Hill is opt-in per visit.
+  const [mode, setMode] = useState<BattleMode>('shuffle')
+  const [reignCount, setReignCount] = useState(0)
+  const [bestReign, setBestReign] = useState(0)
+  const [modeAnnouncement, setModeAnnouncement] = useState('')
+  const [arenaBusy, setArenaBusy] = useState(false)
+  // The best reign before the latest vote, so an immediate Undo can roll a
+  // freshly set record back too.
+  const bestBeforeVote = useRef<number | null>(null)
+  // Mirrors bestReign for callbacks that fire between renders.
+  const bestRef = useRef(0)
+  const kingMode = mode === 'champion'
   const [canUndo, setCanUndo] = useState(false)
   const [soundEnabled, setSoundEnabled] = useState<boolean>()
   const [pin, setPin] = useState(skin?.toString())
@@ -317,6 +332,58 @@ function BattlePage() {
     }
   }, [])
 
+  // Read after mount so the server and first client render agree.
+  useEffect(() => {
+    try {
+      const stored = Number(localStorage.getItem(BEST_REIGN_KEY))
+      if (Number.isFinite(stored) && stored > 0) {
+        bestRef.current = Math.floor(stored)
+        setBestReign(bestRef.current)
+      }
+    } catch {
+      // A best reign is a nicety; restricted storage just starts at zero.
+    }
+  }, [])
+
+  function storeBestReign(value: number) {
+    bestRef.current = value
+    setBestReign(value)
+    try {
+      if (value > 0) localStorage.setItem(BEST_REIGN_KEY, String(value))
+      else localStorage.removeItem(BEST_REIGN_KEY)
+    } catch {
+      // Still shown for this visit.
+    }
+  }
+
+  // Raised here rather than in an effect: after an Undo the arena reports
+  // the restored count in the same flush, and an effect would still see the
+  // pre-undo count and re-raise the record it just rolled back.
+  function handleReignChange({ count }: { count: number }) {
+    setReignCount(count)
+    if (count > bestRef.current) storeBestReign(count)
+  }
+
+  function rollBackBestReign() {
+    const previous = bestBeforeVote.current
+    bestBeforeVote.current = null
+    if (previous !== null && bestRef.current > previous) storeBestReign(previous)
+  }
+
+  function toggleMode() {
+    const next: BattleMode = kingMode ? 'shuffle' : 'champion'
+    setMode(next)
+    setModeAnnouncement(
+      next === 'champion'
+        ? 'King of the Hill on. Your pick stays on and defends.'
+        : 'King of the Hill off. Random matchups.',
+    )
+    posthog?.capture('battle_mode_changed', {
+      battle_mode: next,
+      scope_champion: scope?.slug ?? null,
+    })
+  }
+
   function toggleSound() {
     const enabled = !soundEnabled
     setSoundEnabled(enabled)
@@ -371,7 +438,10 @@ function BattlePage() {
     winner,
     loser,
     streak,
+    reign,
+    mode: votedMode,
   }) => {
+    bestBeforeVote.current = bestRef.current
     setStreak(streak)
     if ((result.stats.scopeBattles ?? result.stats.total) === 10) {
       toast(`10 duels in! Your Top ${takeSize} updated`, 'info')
@@ -388,7 +458,8 @@ function BattlePage() {
       agreement_pct: result.feedback.agreementPct,
       session_picks: sessionPicks.current,
       player_tier: result.stats.tier,
-      battle_mode: 'shuffle',
+      battle_mode: votedMode,
+      reign: votedMode === 'champion' ? reign : null,
       scope_champion: scope?.slug ?? null,
       ranking_state: result.scope?.state ?? null,
       scope_rank: result.feedback.scope?.rank ?? null,
@@ -422,11 +493,15 @@ function BattlePage() {
         pinnedSkinId={pin}
         poolRequestKey={poolRequestKey}
         soundEnabled={soundEnabled}
+        mode={mode}
+        onReignChange={handleReignChange}
+        onBusyChange={setArenaBusy}
         onStatsChange={(updated) => setStats(updated)}
         onCanUndoChange={setCanUndo}
         onVoteComplete={handleVote}
         onUndoComplete={() => {
           setStreak((n) => Math.max(0, n - 1))
+          rollBackBestReign()
           void refreshStandings()
         }}
       />
@@ -435,7 +510,7 @@ function BattlePage() {
           ref={stripRef}
           role="group"
           aria-label={`${scope?.championName ?? 'Global'} top ${takeSize}`}
-          className="@container col-start-1 row-start-1 grid w-[clamp(166px,52vw,238px)] min-w-0 grid-cols-3 items-center gap-2 min-[761px]:w-[198px] min-[981px]:w-[252px] min-[981px]:gap-4 min-[1161px]:w-[min(50vw,760px)]"
+          className="@container col-start-1 row-start-1 grid w-[clamp(166px,52vw,238px)] min-w-0 grid-cols-3 items-center gap-2 min-[761px]:w-[198px] min-[981px]:w-[252px] min-[981px]:gap-4 min-[1161px]:w-auto min-[1161px]:min-w-[240px] min-[1161px]:max-w-[540px] min-[1161px]:flex-1"
         >
           {standings.map((row) => (
             <Challenger
@@ -463,14 +538,53 @@ function BattlePage() {
           </Link>
         )}
         <div className="col-span-2 row-start-2 flex items-center justify-between border-t border-(--ab-line) min-[761px]:contents">
-          <span className="inline-flex shrink-0 items-center gap-1 text-(--ab-gold) min-[761px]:order-first min-[981px]:gap-2">
-            <FontAwesomeIcon
-              icon={faFire}
-              className="ab-flame"
-              data-heat={streak >= 10 ? 10 : streak >= 5 ? 5 : streak >= 3 ? 3 : 0}
-            />
-            <b className="min-w-[3ch] text-center tabular-nums">{streak}</b>
-            <span className={unlocked ? 'max-[981px]:sr-only' : ''}>streak</span>
+          {kingMode ? (
+            <span className="inline-flex shrink-0 items-center gap-1 text-(--ab-gold) min-[761px]:order-first min-[981px]:gap-2">
+              <FontAwesomeIcon
+                icon={faCrown}
+                className="ab-flame"
+                data-heat={reignCount >= 10 ? 10 : reignCount >= 5 ? 5 : reignCount >= 3 ? 3 : 0}
+              />
+              <b className="min-w-[3ch] text-center tabular-nums">{reignCount}</b>
+              <span className={unlocked ? 'max-[981px]:sr-only' : ''}>reign</span>
+              {bestReign > 0 && (
+                <span className="text-(--ab-dim) max-[1161px]:sr-only">· best {bestReign}</span>
+              )}
+            </span>
+          ) : (
+            <span className="inline-flex shrink-0 items-center gap-1 text-(--ab-gold) min-[761px]:order-first min-[981px]:gap-2">
+              <FontAwesomeIcon
+                icon={faFire}
+                className="ab-flame"
+                data-heat={streak >= 10 ? 10 : streak >= 5 ? 5 : streak >= 3 ? 3 : 0}
+              />
+              <b className="min-w-[3ch] text-center tabular-nums">{streak}</b>
+              <span className={unlocked ? 'max-[981px]:sr-only' : ''}>streak</span>
+            </span>
+          )}
+          <button
+            type="button"
+            className={`${control} aria-pressed:border-(--ab-gold)/60 aria-pressed:bg-(--ab-gold)/18 aria-pressed:text-[#f0d27a] disabled:cursor-wait`}
+            aria-pressed={kingMode}
+            // A flip mid-vote would race the reign; wait for the arena to settle.
+            disabled={arenaBusy}
+            aria-label="King of the Hill"
+            title="King of the Hill: your pick stays on and defends"
+            onClick={toggleMode}
+          >
+            {/* Chess king, not a crown: Rankings, My Top 3 and the reign
+                counter already use crowns. Full name only on a roomy locked
+                HUD; KOTH everywhere else (title + aria-label carry the name). */}
+            <FontAwesomeIcon icon={faChessKing} className="h-3.5! shrink-0 text-(--ab-gold)" />
+            <span aria-hidden className={unlocked ? 'hidden' : 'hidden min-[1440px]:inline'}>
+              King of the Hill
+            </span>
+            <span aria-hidden className={unlocked ? '' : 'min-[1440px]:hidden'}>
+              KOTH
+            </span>
+          </button>
+          <span className="sr-only" role="status">
+            {modeAnnouncement}
           </span>
           {unlocked && (
             <button
@@ -499,11 +613,11 @@ function BattlePage() {
             onClick={() => void arenaRef.current?.undo()}
           >
             <FontAwesomeIcon icon={faRotateLeft} className="text-(--ab-gold)" />
-            <span className={unlocked ? 'max-[350px]:sr-only' : ''}>Undo</span>
+            <span className={unlocked ? 'max-[460px]:sr-only' : ''}>Undo</span>
           </button>
           <button
             type="button"
-            className={`${control} shrink-0 ${unlocked ? 'min-[981px]:w-[9em]' : 'min-[370px]:w-[9em]'}`}
+            className={`${control} min-[981px]:w-[9em]`}
             aria-pressed={soundEnabled}
             onClick={toggleSound}
           >
@@ -511,7 +625,7 @@ function BattlePage() {
               icon={soundEnabled ? faVolumeHigh : faVolumeXmark}
               className="w-[1.5em] shrink-0 text-(--ab-gold)"
             />
-            <span className={unlocked ? 'max-[981px]:sr-only' : 'max-[370px]:sr-only'}>
+            <span className="max-[981px]:sr-only">
               {soundEnabled === undefined ? 'Sound' : soundEnabled ? 'Sound on' : 'Sound off'}
             </span>
           </button>

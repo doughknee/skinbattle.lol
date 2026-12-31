@@ -1111,16 +1111,96 @@ html {
 }
 
 .ab-champ {
+  --champ-tracking: 0.32em;
   display: block;
   width: 100%;
+  height: 1.25em;
+  line-height: 1.25;
   color: var(--ab-gold);
   text-transform: uppercase;
   font-size: 14px;
   font-weight: 800;
-  letter-spacing: 0.32em;
-  padding-left: 0.32em;
+  letter-spacing: var(--champ-tracking);
   margin-bottom: 7px;
 }
+
+/* Gem + name center as one unit. The name cancels its trailing tracking, so
+   optical centering holds with or without a gem, and the locked height above
+   means a gem skin and a Standard skin swap with zero layout shift. */
+.ab-champ-inner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+  height: 100%;
+  vertical-align: top;
+  line-height: 1.25;
+  letter-spacing: 0;
+}
+
+.ab-champ-name {
+  letter-spacing: var(--champ-tracking);
+  margin-right: calc(-1 * var(--champ-tracking));
+}
+
+.ab-rarity-gem {
+  width: 1.15em;
+  height: 1.15em;
+  object-fit: contain;
+  flex: none;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.85));
+}
+
+/* King of the Hill: a restrained Hextech gold frame on the defending side,
+   warming at 3+ and 5+ wins. */
+.ab-reigning .ab-brackets {
+  border-color: #f0d27a99;
+  box-shadow: inset 0 0 0 1px #c8aa6e33, inset 0 0 34px #fbb84b2e;
+}
+.ab-reigning[data-reign-tier="2"] .ab-brackets {
+  border-color: #f0d27acc;
+  box-shadow: inset 0 0 0 1px #c8aa6e55, inset 0 0 48px #fbb84b44;
+}
+.ab-reigning[data-reign-tier="3"] .ab-brackets {
+  border-color: #ffe49e;
+  box-shadow: inset 0 0 0 1px #f0d27a77, inset 0 0 64px #fbb84b5c, inset 0 0 18px #ffd37255;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ab-reigning[data-reign-tier="3"] .ab-brackets {
+    animation: ab-reign-breathe 3.2s ease-in-out infinite;
+  }
+}
+@keyframes ab-reign-breathe {
+  50% { box-shadow: inset 0 0 0 1px #f0d27a99, inset 0 0 76px #fbb84b6e, inset 0 0 22px #ffd37266; }
+}
+
+/* Sits above the label column, clear of the diagonal seam and VS diamond. */
+.ab-reign-badge {
+  position: absolute;
+  z-index: 2;
+  top: 16px;
+  left: 45%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px 5px 10px;
+  white-space: nowrap;
+  border: 1px solid #c8aa6eb3;
+  border-radius: 999px;
+  background: rgba(6, 11, 20, 0.9);
+  color: #f0d27a;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+  box-shadow: 0 4px 16px #0008;
+}
+.ab-side1 .ab-reign-badge { left: 55%; }
+.ab-reign-crown { width: 14px; height: 14px; flex: none; }
 
 .ab-pick {
   display: flex;
@@ -1359,7 +1439,10 @@ html {
     background: linear-gradient(0deg, #050a12ed, rgba(5, 10, 18, 0.64) 30%, transparent 64%);
   }
 
-  .ab-champ { letter-spacing: 0.17em; font-size: 11px; margin-bottom: 4px; }
+  .ab-champ { --champ-tracking: 0.17em; font-size: 11px; margin-bottom: 4px; }
+  /* Mobile labels hug the outer edge; keep the badge off the seam. */
+  .ab-reign-badge { top: 12px; left: 5%; transform: none; font-size: 11px; }
+  .ab-side1 .ab-reign-badge { top: 36px; left: auto; right: 5%; }
   .ab-pick { font-size: 11px; margin-top: 8px; }
   .ab-kbd { display: none; }
   .ab-versus { font-size: 18px; }

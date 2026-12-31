@@ -28,6 +28,7 @@ import { appendEvent, getDb } from './db'
 import { allCatalogSkins, ensureCatalog, getMeta, setMeta } from './catalog'
 import { ensureUser, peekUser, type GameUser } from './guests'
 import { puzzleDay } from './daily'
+import { factsFor } from './facts'
 import {
   applyLiveUpdate,
   applyPersonalUpdate,
@@ -481,6 +482,7 @@ function toBattleSkin(s: RatedSkin): BattleSkin {
     championId: s.championId,
     championName: s.championName,
     splashUrl: s.splashUrl,
+    rarity: factsFor(s.id)?.rarity ?? null,
   }
 }
 
@@ -941,6 +943,7 @@ function loadBattleSkin(db: DatabaseSync, skinId: string): BattleSkin | null {
     championId: row.championId,
     championName: row.championName,
     splashUrl: row.splashUrl,
+    rarity: factsFor(row.id)?.rarity ?? null,
   }
 }
 
