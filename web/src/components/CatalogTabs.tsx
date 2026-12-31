@@ -14,7 +14,7 @@ const LENSES = [
 
 // Scope the shared Dropdown's trigger and menu to the two catalog views.
 export const catalogSort =
-  'min-w-0 [&_button]:min-h-11 [&_button[aria-haspopup]]:bg-white/[0.04]! [&_button[aria-haspopup]+div]:rounded-md [&_button[aria-haspopup]+div]:bg-[#0b1322] [&_button[aria-haspopup]+div]:outline-white/12 [&_button[aria-haspopup]+div]:backdrop-filter-none'
+  'min-w-0 [&_button[aria-haspopup]]:min-h-11 [&_button[aria-haspopup]]:bg-white/[0.04]! [&_button[aria-haspopup]+div]:rounded-md [&_button[aria-haspopup]+div]:bg-[#0b1322] [&_button[aria-haspopup]+div]:outline-white/12 [&_button[aria-haspopup]+div]:backdrop-filter-none'
 
 export default function CatalogTabs({
   current,

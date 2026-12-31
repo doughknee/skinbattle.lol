@@ -4,7 +4,7 @@
 // their own engines and copy - this is the presentation they have in common.
 
 import { Link } from '@tanstack/react-router'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { usePostHog } from '~/lib/posthog'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
@@ -276,6 +276,8 @@ export function GuessInput({
   const [highlight, setHighlight] = useState(0)
   const [open, setOpen] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  const listboxId = useId()
+  const optionId = (index: number) => `${listboxId}-option-${index}`
 
   const searcher = useMemo(
     () =>
@@ -296,6 +298,7 @@ export function GuessInput({
     [options],
   )
   const matches = useMemo(() => searcher.search(query), [searcher, query])
+  const expanded = open && matches.length > 0
   // The options list loads in the background after first paint; until it
   // arrives, typing shows a loading row - never a false "no skins match".
   const listLoading = options.length === 0
@@ -348,15 +351,13 @@ export function GuessInput({
   }
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (open && matches.length > 0) {
-      if (e.key === 'ArrowDown') {
+    if (expanded) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault()
-        setHighlight((h) => (h + 1) % matches.length)
-        return
-      }
-      if (e.key === 'ArrowUp') {
-        e.preventDefault()
-        setHighlight((h) => (h - 1 + matches.length) % matches.length)
+        const step = e.key === 'ArrowDown' ? 1 : -1
+        const next = (highlight + step + matches.length) % matches.length
+        setHighlight(next)
+        document.getElementById(optionId(next))?.scrollIntoView({ block: 'nearest' })
         return
       }
       if (e.key === 'Enter') {
@@ -385,7 +386,9 @@ export function GuessInput({
           ref={inputRef}
           type="text"
           role="combobox"
-          aria-expanded={open && matches.length > 0}
+          aria-expanded={expanded}
+          aria-controls={listboxId}
+          aria-activedescendant={open && matches[highlight] ? optionId(highlight) : undefined}
           aria-autocomplete="list"
           aria-label="Guess the skin"
           placeholder="Start typing a skin name…"
@@ -402,16 +405,19 @@ export function GuessInput({
           onKeyDown={onKeyDown}
           className="h-12 min-h-11 w-full rounded-md border border-white/15 bg-[#0b1322] pl-11 pr-4 text-base text-white placeholder:text-(--ab-dim) transition-colors hover:border-white/25 focus:border-[#d6b66f]/70 focus-visible:ring-2 focus-visible:ring-[#d6b66f]/20 focus-visible:outline-none! disabled:cursor-not-allowed disabled:opacity-40"
         />
-        {open && matches.length > 0 && (
-          <ul
-            role="listbox"
-            className="animate-pop absolute z-20 mt-1.5 max-h-96 w-full overflow-y-auto overscroll-contain rounded-md border border-white/12 bg-[#0b1322] shadow-2xl"
-          >
-            {matches.map((o, i) => {
+        <ul
+          id={listboxId}
+          hidden={!expanded}
+          role="listbox"
+          className="animate-pop absolute z-20 mt-1.5 max-h-96 w-full overflow-y-auto overscroll-contain rounded-md border border-white/12 bg-[#0b1322] shadow-2xl"
+        >
+          {expanded &&
+            matches.map((o, i) => {
               const used = guessed.has(o.skinId)
               return (
                 <li
                   key={o.skinId}
+                  id={optionId(i)}
                   role="option"
                   aria-selected={i === highlight}
                   onMouseDown={(e) => {
@@ -419,9 +425,9 @@ export function GuessInput({
                     if (!used) pick(o)
                   }}
                   onMouseEnter={() => setHighlight(i)}
-                  className={`flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 transition-colors duration-75 ${
-                    i === highlight ? 'bg-(--ab-gold)/15' : ''
-                  } ${used ? 'cursor-not-allowed opacity-40' : ''}`}
+                  className={`flex min-h-11 cursor-pointer items-center gap-3 border-l-2 py-2 pr-3 pl-2.5 transition-colors duration-75 ${
+                    i === highlight ? 'border-(--ab-gold) bg-(--ab-gold)/15' : 'border-transparent'
+                  } ${used ? 'cursor-not-allowed *:opacity-40' : ''}`}
                 >
                   <img
                     src={o.tileUrl}
@@ -438,14 +444,13 @@ export function GuessInput({
                 </li>
               )
             })}
-            <li
-              aria-hidden
-              className="hidden border-t border-icon/20 px-3 py-1.5 text-[11px] uppercase tracking-widest text-grey1 sm:block"
-            >
-              ↑↓ navigate · Enter select · Enter again to guess
-            </li>
-          </ul>
-        )}
+          <li
+            aria-hidden
+            className="hidden border-t border-icon/20 px-3 py-1.5 text-[11px] uppercase tracking-widest text-grey1 sm:block"
+          >
+            ↑↓ navigate · Enter select · Enter again to guess
+          </li>
+        </ul>
         {typed && listLoading && (
           <div className="animate-pop absolute z-20 mt-1.5 w-full rounded-md border border-white/12 bg-[#0b1322] px-4 py-3 text-sm text-(--ab-dim) shadow-2xl [overflow-wrap:anywhere]">
             Loading the skin list…

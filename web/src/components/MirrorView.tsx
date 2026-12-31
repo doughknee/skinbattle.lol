@@ -1182,7 +1182,7 @@ function PopulatedMirror({ state }: { state: MirrorState }) {
               }}
               className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-sm px-1 font-sans text-sm font-bold transition-colors focus-visible:-outline-offset-4! ${
                 active
-                  ? 'bg-[#162338] text-(--ab-gold) inset-ring inset-ring-[#c8aa6e]/40'
+                  ? 'bg-[#162338] text-(--ab-gold) inset-ring inset-ring-[#d6b66f]/70 shadow-[inset_0_-2px_0_var(--ab-gold)]'
                   : 'text-(--ab-dim) hover:bg-white/[0.04] hover:text-white'
               }`}
             >
