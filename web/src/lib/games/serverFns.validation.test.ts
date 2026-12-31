@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   InputValidationError,
+  parseBattleUndoInput,
   parseBattleVoteInput,
   parseGuestInput,
   parseIdInput,
@@ -31,6 +32,11 @@ describe('server function input validation', () => {
       champion: 'ahri',
       skin: '103001',
     })
+    expect(parseBattleUndoInput({ restoreToken: 'a'.repeat(32), champion: 'ahri', x: 1 })).toEqual({
+      restoreToken: 'a'.repeat(32),
+      champion: 'ahri',
+    })
+    expect(() => parseBattleUndoInput({ champion: 'x'.repeat(10_000) })).toThrow(InputValidationError)
     expect(
       parseBattleVoteInput({ pairToken: 't', winnerId: '1', recent: ['1', '2'], mode: 'champion' }),
     ).toMatchObject({ pairToken: 't', winnerId: '1', recent: ['1', '2'], mode: 'champion' })

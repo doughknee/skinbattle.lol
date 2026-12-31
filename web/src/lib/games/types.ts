@@ -268,6 +268,9 @@ export interface QuickBattleState {
   stats: BattleStats
   guestToken: string
   scope: BattleScope | null
+  // The dock's Top 3 for this session's pool (the wardrobe when scoped), so
+  // /battle renders standings without a second round trip.
+  topThree?: RankingRow[]
 }
 
 export interface BattleVoteResult {
@@ -277,12 +280,16 @@ export interface BattleVoteResult {
   guestToken: string
   // Re-resolved after the vote: a pick can be the one that settles a ranking.
   scope: BattleScope | null
+  // Post-vote Top 3 for the same pool, inline with the feedback.
+  topThree?: RankingRow[]
 }
 
 export interface BattleUndoResult {
   // The exact matchup of the undone pick, freshly tokenised to decide again.
   pair: BattlePair
   stats: BattleStats
+  // Post-undo Top 3 for the requested pool (global when unscoped).
+  topThree?: RankingRow[]
 }
 
 // ─── Tier List ──────────────────────────────────────────────────────────────

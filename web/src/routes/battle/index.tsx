@@ -27,17 +27,13 @@ import { initAudio, setMuted } from '~/lib/games/battleSound'
 import { guestRestoreToken } from '~/lib/games/client'
 import { canonicalLink, ogMeta } from '~/lib/games/ogMeta'
 import { robotsMeta } from '~/lib/games/seo'
-import { fetchDailyHub, fetchQuickBattle, fetchRankings } from '~/lib/games/serverFns'
+import { fetchDailyHub, fetchQuickBattle } from '~/lib/games/serverFns'
 import { fetchPersonalTake, type PersonalTakeState } from '~/lib/games/takeCardFn'
+import { podiumChanged, shouldFetchTake } from '~/lib/games/takeRefresh'
 import type { BattleMode, RankingRow } from '~/lib/games/types'
 import { fallbackToRaw, skinThumb } from '~/lib/img'
 import { countBattleAndMaybeOffer, SUPPORT_URL } from '~/lib/support'
 import { useAuth } from '~/lib/useAuth'
-
-function fetchTopThree(champion?: string) {
-  const slice = champion ? `champion-${champion}` : 'all'
-  return fetchRankings({ data: { slice, limit: 3, includeH2h: false } }).catch(() => null)
-}
 
 interface BattleSearch {
   champion?: string
@@ -69,10 +65,11 @@ export const Route = createFileRoute('/battle/')({
     champion: search.champion,
     skin: search.skin === undefined ? undefined : String(search.skin),
   }),
-  // The first frame includes both fighters and the standings in the dock.
+  // The first frame includes both fighters and the standings in the dock:
+  // the deal carries its pool's Top 3 (global when the wardrobe didn't resolve).
   loader: async ({ deps }) => {
     const restoreToken = guestRestoreToken()
-    const [qb, hub, rankings] = await Promise.all([
+    const [qb, hub] = await Promise.all([
       fetchQuickBattle({
         data: {
           restoreToken,
@@ -81,12 +78,8 @@ export const Route = createFileRoute('/battle/')({
         },
       }),
       fetchDailyHub({ data: { restoreToken } }),
-      fetchTopThree(deps.champion),
     ])
-    // A missing or single-skin wardrobe resolves to the global battle pool.
-    const board =
-      deps.champion === qb.scope?.slug ? rankings : await fetchTopThree(qb.scope?.slug)
-    return { qb, hub, topThree: board?.rows ?? [] }
+    return { qb, hub }
   },
   head: ({ loaderData }) => {
     // A scoped session is the same page working on one wardrobe: it keeps
@@ -207,16 +200,17 @@ function Challenger({
 }
 
 function BattlePage() {
-  const { qb, hub, topThree } = Route.useLoaderData()
+  const { qb, hub } = Route.useLoaderData()
   const { skin } = Route.useSearch()
   const { scope } = qb
   const { login } = useAuth()
   const posthog = usePostHog()
   const arenaRef = useRef<DiagonalDuelHandle>(null)
   const stripRef = useRef<HTMLDivElement>(null)
-  const refreshId = useRef(0)
   const sessionPicks = useRef(0)
-  const [standings, setStandings] = useState(topThree)
+  const [standings, setStandings] = useState<RankingRow[]>(qb.topThree ?? [])
+  // Mirrors standings for vote/undo callbacks that fire between renders.
+  const standingsRef = useRef(standings)
   const [stats, setStats] = useState(qb.stats)
   const [activePair, setActivePair] = useState(qb.pair)
   const [streak, setStreak] = useState(0)
@@ -243,8 +237,19 @@ function BattlePage() {
   const [takeOpen, setTakeOpen] = useState(false)
   const [take, setTake] = useState<PersonalTakeState | null>(null)
   const takePanel = useRef<HTMLDivElement>(null)
+  const takeSection = useRef<HTMLDivElement>(null)
   const takeToggle = useRef<HTMLButtonElement>(null)
   const scrollRequested = useRef(false)
+  // Whether #personal-take is in the viewport. Assumed visible until the
+  // observer reports, and for good where IntersectionObserver is missing.
+  const [takeVisible, setTakeVisible] = useState(true)
+  // Bumped on every vote and every undo: undo + opposite revote returns to the
+  // same pick count with a different take, so the count alone can't mark it.
+  const [takeRevision, setTakeRevision] = useState(0)
+  // Revision at the open panel's last load (null = not loaded since it
+  // opened), and a sequence number so only the latest load lands.
+  const fetchedRevision = useRef<number | null>(null)
+  const takeRequest = useRef(0)
   const revealed = useRef(false)
   const previousPicks = useRef(scopePicks)
   const reduceMotion = useReducedMotion()
@@ -257,6 +262,8 @@ function BattlePage() {
       setTakeOpen(false)
       return
     }
+    // The fifth pick announces the take but leaves the panel shut: it sits
+    // below the fold, and an open panel there would reload on every pick.
     if (scopePicks !== 5 || previous >= 5 || revealed.current) return
     revealed.current = true
     const key = `sb:take-revealed:${scope?.slug ?? 'all'}`
@@ -266,32 +273,61 @@ function BattlePage() {
     } catch {
       // The ref still prevents a repeat reveal after an undo.
     }
-    setTakeOpen(true)
     toast(`Your Top ${takeSize} is ready! Tap My Top ${takeSize} to compare.`, 'success')
   }, [scopePicks, scope?.slug, takeSize])
 
   useEffect(() => {
+    const section = takeSection.current
+    if (!section || typeof IntersectionObserver === 'undefined') return
+    // The section sits flush under the 100dvh arena, where a threshold-0
+    // observer can report an edge touch with zero visible pixels. Require a
+    // real sliver of it 24px inside the bottom edge.
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[entries.length - 1]
+        if (entry) setTakeVisible(entry.isIntersecting && entry.intersectionRatio > 0)
+      },
+      { rootMargin: '0px 0px -24px 0px', threshold: 0.01 },
+    )
+    observer.observe(section)
+    return () => observer.disconnect()
+  }, [])
+
+  // Loads on open, then only reloads a stale take once the panel is back in
+  // view: votes cast with the panel scrolled away cost no extra round trips.
+  useEffect(() => {
     if (!takeOpen || !unlocked) {
+      takeRequest.current++
+      fetchedRevision.current = null
       scrollRequested.current = false
       setTake(null)
       return
     }
-    let current = true
+    const due = shouldFetchTake({
+      open: takeOpen,
+      unlocked,
+      revision: takeRevision,
+      fetchedRevision: fetchedRevision.current,
+      visible: takeVisible,
+      requested: scrollRequested.current,
+    })
+    if (!due) return
+    const request = ++takeRequest.current
+    fetchedRevision.current = takeRevision
     fetchPersonalTake({ data: { restoreToken: guestRestoreToken(), champion: scope?.slug } })
       .then((next) => {
-        if (!current) return
+        if (request !== takeRequest.current) return
         if (!next.yourTop3.length) throw new Error('Missing personal rankings')
         setTake(next)
       })
       .catch(() => {
-        if (!current) return
+        if (request !== takeRequest.current) return
         setTakeOpen(false)
         toast(`Could not load your picks. Tap My Top ${takeSize} to retry.`, 'error')
       })
-    return () => {
-      current = false
-    }
-  }, [takeOpen, unlocked, scopePicks, scope?.slug, takeSize])
+    // No cleanup: a visibility flip mid-load must not drop the load it
+    // already marked fetched. takeRequest supersedes stale responses instead.
+  }, [takeOpen, unlocked, takeRevision, takeVisible, scope?.slug, takeSize])
 
   useEffect(() => {
     if (!take || !takeOpen || !scrollRequested.current) return
@@ -309,7 +345,8 @@ function BattlePage() {
   function toggleTake() {
     const panel = takePanel.current
     if (takeOpen && panel) {
-      // The automatic reveal stays below the fold until the player asks for it.
+      // An open panel the player scrolled away from: bring it back (its
+      // observer then reloads it if picks moved on) rather than closing it.
       if (panel.getBoundingClientRect().top >= window.innerHeight - 96) {
         panel.focus({ preventScroll: true })
         panel.scrollIntoView({ behavior, block: 'start' })
@@ -407,7 +444,7 @@ function BattlePage() {
 
   useEffect(() => {
     return () => {
-      refreshId.current++
+      takeRequest.current++
     }
   }, [])
 
@@ -416,12 +453,13 @@ function BattlePage() {
     setPoolRequestKey((k) => k + 1)
   }
 
-  async function refreshStandings() {
-    const request = ++refreshId.current
-    const board = await fetchTopThree(qb.scope?.slug)
-    if (!board || request !== refreshId.current) return
-    setStandings(board.rows)
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  // The vote and undo replies carry the pool's Top 3; no second request.
+  function applyStandings(next: RankingRow[] | undefined) {
+    if (!next) return
+    const moved = podiumChanged(standingsRef.current, next)
+    standingsRef.current = next
+    setStandings(next)
+    if (moved && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       stripRef.current?.animate(
         [
           { filter: 'brightness(1)' },
@@ -442,11 +480,12 @@ function BattlePage() {
     mode: votedMode,
   }) => {
     bestBeforeVote.current = bestRef.current
+    setTakeRevision((r) => r + 1)
     setStreak(streak)
     if ((result.stats.scopeBattles ?? result.stats.total) === 10) {
       toast(`10 duels in! Your Top ${takeSize} updated`, 'info')
     }
-    void refreshStandings()
+    applyStandings(result.topThree)
     sessionPicks.current++
     posthog?.capture('battle_vote_submitted', {
       winner_skin_id: winner.skinId,
@@ -499,10 +538,11 @@ function BattlePage() {
         onStatsChange={(updated) => setStats(updated)}
         onCanUndoChange={setCanUndo}
         onVoteComplete={handleVote}
-        onUndoComplete={() => {
+        onUndoComplete={(result) => {
+          setTakeRevision((r) => r + 1)
           setStreak((n) => Math.max(0, n - 1))
           rollBackBestReign()
-          void refreshStandings()
+          applyStandings(result.topThree)
         }}
       />
       <div className="mx-auto grid h-[var(--ab-hud-height)] w-[calc(100%-2*clamp(16px,4vw,68px))] max-w-[1480px] grid-cols-[auto_1fr] grid-rows-[46px_44px] items-center gap-x-2 py-1 text-xs font-semibold tabular-nums min-[761px]:flex min-[761px]:justify-center min-[761px]:gap-2 min-[761px]:whitespace-nowrap min-[861px]:gap-3 min-[981px]:gap-[clamp(12px,1vw,20px)] min-[1161px]:text-sm min-[1600px]:text-base">
@@ -645,7 +685,7 @@ function BattlePage() {
           </span>
         </div>
       )}
-      <div id="personal-take">
+      <div id="personal-take" ref={takeSection}>
         <AnimatePresence initial={false}>
           {unlocked && takeOpen && take && (
             <motion.div

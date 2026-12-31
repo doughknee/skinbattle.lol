@@ -290,6 +290,60 @@ function buildRankingsBase(db: DatabaseSync, slice: string, resolved: Slice) {
   }
 }
 
+// ─── battle dock Top 3 ──────────────────────────────────────────────────────
+
+// The /battle dock's standings, returned inline with every deal, vote and
+// undo. Same rows rankingsState(slice, 0, { limit: 3, includeH2h: false })
+// produces - same catalog scope (num != 0), same order (rating desc, ties in
+// catalog order: champion_id, num) - but one indexed query instead of the
+// slice base build, which also scans the event log for the leader's voters
+// and counts every rating event. None of that is shown in the dock.
+export function topThreeRankings(
+  db: DatabaseSync,
+  championSlug?: string | null,
+): RankingRow[] {
+  const champion = championSlug ?? null
+  const rows = db
+    .prepare(
+      `SELECT r.skin_id AS skinId, r.rating AS rating, r.uncertainty AS uncertainty,
+              r.battles AS battles, r.wins AS wins, c.name AS name,
+              c.champion_name AS championName, c.champion_id AS championId,
+              c.splash_url AS splashUrl
+         FROM skin_ratings r
+         JOIN catalog_skins c ON c.id = r.skin_id
+        WHERE c.num != 0 AND r.battles > 0
+          AND (? IS NULL OR LOWER(c.champion_id) = LOWER(?))
+        ORDER BY r.rating DESC, c.champion_id, c.num
+        LIMIT 3`,
+    )
+    .all(champion, champion) as unknown as {
+    skinId: string
+    rating: number
+    uncertainty: number
+    battles: number
+    wins: number
+    name: string
+    championName: string
+    championId: string
+    splashUrl: string
+  }[]
+  return rows.map((r, i) => ({
+    rank: i + 1,
+    skinId: r.skinId,
+    slug: skinSlug(r.name, r.skinId),
+    name: r.name,
+    championName: r.championName,
+    championId: r.championId,
+    wins: r.wins,
+    splashUrl: r.splashUrl,
+    rating: Math.round(r.rating),
+    uncertainty: Math.round(r.uncertainty),
+    battles: r.battles,
+    cost: factsFor(r.skinId)?.cost ?? null,
+    release: factsFor(r.skinId)?.release ?? null,
+  }))
+}
+
 // ─── index ──────────────────────────────────────────────────────────────────
 
 export async function rankingsIndex(): Promise<RankingsIndex> {

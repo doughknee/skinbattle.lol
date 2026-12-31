@@ -573,7 +573,10 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
       enter('undoing')
       let result: BattleUndoResult | null
       try {
-        result = await submitBattleUndo({ data: { restoreToken: guestRestoreToken() } })
+        // The pool rides along so the reply carries its Top 3 standings.
+        result = await submitBattleUndo({
+          data: { restoreToken: guestRestoreToken(), champion },
+        })
       } catch {
         if (request !== sequence.current) return
         toast("Couldn't undo that pick. Try again.", 'error')

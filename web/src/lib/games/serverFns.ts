@@ -234,6 +234,17 @@ export function parseQuickBattleInput(
   }
 }
 
+// Undo names the session's pool only so the reply can carry its Top 3. Same
+// bound as a deal's `champion`; quickbattle applies the same slug test and
+// single-skin fallback resolveScope does.
+export function parseBattleUndoInput(d: unknown): GuestInput & { champion?: string } {
+  const o = plainObject(d)
+  return {
+    ...parseGuestInput(o),
+    champion: optStr(o, 'champion', ID_MAX),
+  }
+}
+
 export function parseBattleVoteInput(d: unknown): GuestInput & {
   pairToken: string
   winnerId: string
@@ -530,10 +541,10 @@ export const submitBattleVote = createServerFn({ method: 'POST' })
 // Undo the player's most recent pick: reverses the rating updates and returns
 // the exact matchup to decide again. Null when there's nothing to take back.
 export const submitBattleUndo = createServerFn({ method: 'POST' })
-  .inputValidator((d: GuestInput) => parseGuestInput(d))
+  .inputValidator((d: GuestInput & { champion?: string }) => parseBattleUndoInput(d))
   .handler(async ({ data }): Promise<BattleUndoResult | null> => {
     const { undoLastVote } = await import('./server/quickbattle')
-    return undoLastVote(data.restoreToken)
+    return undoLastVote(data.restoreToken, { champion: data.champion })
   })
 
 // Tier List: serve the daily (or a coverage-picked) board to rank — or, when

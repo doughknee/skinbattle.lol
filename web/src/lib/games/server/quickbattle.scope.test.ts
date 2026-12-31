@@ -51,7 +51,7 @@ describe('first matchup from a skin link', () => {
         num INTEGER, name TEXT, splash_url TEXT, tile_url TEXT, loadscreen_url TEXT,
         uncentered_splash_url TEXT);
       CREATE TABLE skin_ratings (skin_id TEXT PRIMARY KEY, rating REAL, uncertainty REAL,
-        battles INTEGER, last_battle_at TEXT);
+        battles INTEGER, wins INTEGER NOT NULL DEFAULT 0, last_battle_at TEXT);
       CREATE TABLE game_events (game TEXT, type TEXT);
     `)
     const insert = battleDb.prepare(

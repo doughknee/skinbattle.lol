@@ -29,6 +29,7 @@ import { allCatalogSkins, ensureCatalog, getMeta, setMeta } from './catalog'
 import { ensureUser, peekUser, type GameUser } from './guests'
 import { puzzleDay } from './daily'
 import { factsFor } from './facts'
+import { topThreeRankings } from './rankings'
 import {
   applyLiveUpdate,
   applyPersonalUpdate,
@@ -679,6 +680,7 @@ export async function quickBattleState(
     stats: statsFor(db, known?.user ?? null, scoped?.pool),
     guestToken: known?.token ?? '',
     scope: scoped?.info ?? null,
+    topThree: topThreeRankings(db, scoped?.info.slug ?? null),
   }
 }
 
@@ -818,6 +820,7 @@ export async function submitBattleVote(
     stats: statsFor(db, user, scoped?.pool),
     guestToken: token,
     scope: scoped?.info ?? null,
+    topThree: topThreeRankings(db, scoped?.info.slug ?? null),
   }
 }
 
@@ -828,6 +831,9 @@ export async function submitBattleVote(
 // taken back. Only the single most recent pick is undoable.
 export async function undoLastVote(
   restoreToken?: string | null,
+  // The pool the dock's Top 3 should come back for. Only its champion is read,
+  // and it resolves exactly like a deal's scope: unknown or single-skin → global.
+  scopeReq?: ScopeRequest | null,
 ): Promise<BattleUndoResult | null> {
   const db = getDb()
   const assetVersion = await ensureCatalog(db)
@@ -917,7 +923,21 @@ export async function undoLastVote(
     db.exec('ROLLBACK')
     throw err
   }
-  return { pair, stats: statsFor(db, user) }
+  return {
+    pair,
+    stats: statsFor(db, user),
+    topThree: topThreeRankings(db, scopeSlug(db, scopeReq)),
+  }
+}
+
+// The slug resolveScope would settle on, without building the pool's verdict
+// (scopeState may scan the event log for voters; the dock never shows it).
+function scopeSlug(db: DatabaseSync, req?: ScopeRequest | null): string | null {
+  const champion = typeof req?.champion === 'string' ? req.champion.trim() : ''
+  if (!/^[a-z0-9]{1,32}$/i.test(champion)) return null
+  const id = champion.toLowerCase()
+  const pool = allCatalogSkins(db).filter((s) => s.championId.toLowerCase() === id)
+  return pool.length < 2 ? null : pool[0].championId.toLowerCase()
 }
 
 function loadBattleSkin(db: DatabaseSync, skinId: string): BattleSkin | null {

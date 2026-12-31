@@ -154,11 +154,14 @@ export interface LiveUpdate {
 
 // One pick: winner gains, loser pays, both tighten their uncertainty.
 // Must run inside the caller's transaction alongside the event append.
+// `nowIso` defaults to now; the async refit's replay passes the event's own
+// created_at so last_battle_at keeps the original vote time.
 export function applyLiveUpdate(
   db: DatabaseSync,
   winnerId: string,
   loserId: string,
   weight: number,
+  nowIso: string = new Date().toISOString(),
 ): LiveUpdate {
   const w = getSkinRating(db, winnerId)
   const l = getSkinRating(db, loserId)
@@ -169,10 +172,9 @@ export function applyLiveUpdate(
   // period): an idled skin returns less certain, so it moves at a larger K and
   // its decay starts from the widened value - then persists, so the widening
   // sticks instead of being a read-only overlay.
-  const nowMs = Date.now()
+  const nowMs = Date.parse(nowIso)
   const wUnc = inflateUncertainty(w.uncertainty, w.lastBattleAt, nowMs)
   const lUnc = inflateUncertainty(l.uncertainty, l.lastBattleAt, nowMs)
-  const nowIso = new Date(nowMs).toISOString()
 
   const eWin = expectedScore(w.rating, l.rating)
   const winnerDelta = kFor(wUnc) * weight * (1 - eWin)
@@ -459,12 +461,27 @@ export function applyTierListUpdate(
   tiers: string[][],
   trust: number,
 ): TierSkinResult[] {
+  const community = applyCommunityTierUpdate(db, tiers, trust)
+  if (!community) return []
+  applyPersonalTierUpdate(db, userId, community.comps, community.dw, community.nowIso)
+  return community.results
+}
+
+// The community half of a submission on its own. The async refit replays a
+// submission that landed mid-solve through this: its personal half was
+// already applied when the event was written and must not run twice. The
+// replay passes the event's created_at as `nowIso`.
+function applyCommunityTierUpdate(
+  db: DatabaseSync,
+  tiers: string[][],
+  trust: number,
+  nowIso: string = new Date().toISOString(),
+): { results: TierSkinResult[]; comps: TierComparison[]; dw: number; nowIso: string } | null {
   const comps = tierComparisons(tiers)
   const placed = [...new Set(tiers.flat())]
-  if (comps.length === 0 || placed.length === 0) return []
+  if (comps.length === 0 || placed.length === 0) return null
   const { counts, dw, weight } = tierEvidence(comps, trust)
-  const nowMs = Date.now()
-  const nowIso = new Date(nowMs).toISOString()
+  const nowMs = Date.parse(nowIso)
   const bump = (m: Map<string, number>, k: string, v: number) =>
     m.set(k, (m.get(k) ?? 0) + v)
 
@@ -501,9 +518,7 @@ export function applyTierListUpdate(
     })
     results.push({ skinId: id, before: r.rating, after: r.rating + delta, delta })
   }
-
-  applyPersonalTierUpdate(db, userId, comps, dw, nowIso)
-  return results
+  return { results, comps, dw, nowIso }
 }
 
 // The same decomposition against the user's personal taste model. Unweighted by
@@ -629,14 +644,24 @@ export interface RefitSummary {
   tookMs: number
   // Skins flagged for vote concentration (one voter dominating their wins).
   flagged?: number
+  // Async refit only: events that landed mid-solve and were replayed live.
+  replayed?: number
 }
+
+// MM stopping rule: the largest per-skin log-strength move in one iteration.
+const REFIT_MAX_ITERATIONS = 500
+const REFIT_CONVERGED = 1e-7
+// The async refit's slice budget. Each slice stops at the first iteration
+// boundary past it, so a request queued behind the refit waits about this long.
+const REFIT_SLICE_MS = 8
 
 // Recompute every rated skin from the raw match log via the standard MM
 // algorithm for Bradley-Terry (Hunter 2004): iterate
 //   p_i ← (wins_i + prior) / ( Σ_j n_ij/(p_i+p_j) + 2·prior/(p_i+1) )
 // then map strengths onto the Elo scale (1500 + 400·log10 p, geometric mean
-// anchored at 1500). Synchronous and O(events) per iteration - fine for the
-// web tier at current scale; the Go port can move it to a worker.
+// anchored at 1500). Synchronous: the manual /games-refit trigger and the
+// undo path (which already holds the write lock) need the result before they
+// return. The auto-refit after a vote runs runRefitAsync instead.
 export function runRefit(db: DatabaseSync): RefitSummary {
   const t0 = Date.now()
   // Undo already owns the write lock. Otherwise solve optimistically, then
@@ -649,10 +674,7 @@ export function runRefit(db: DatabaseSync): RefitSummary {
   try {
     if (latest.get()!.id !== before) fit = solveRefit(db)
     for (const [id, rating] of fit.ratings) putSkinRating(db, id, rating)
-    // Consecutive refits in the same millisecond still need distinct epochs.
-    const previous = Date.parse(getMeta(db, 'refit_at') ?? '') || 0
-    setMeta(db, 'refit_at', new Date(Math.max(Date.now(), previous + 1)).toISOString())
-    setMeta(db, 'refit_events', String(fit.events))
+    stampRefit(db, fit.events)
     if (ownsTransaction) db.exec('COMMIT')
   } catch (err) {
     if (ownsTransaction) db.exec('ROLLBACK')
@@ -667,29 +689,530 @@ export function runRefit(db: DatabaseSync): RefitSummary {
   }
 }
 
-type Match = { i: string; j: string; n: number }
+// Consecutive refits in the same millisecond still need distinct epochs: an
+// undo compares the epoch its vote was cast under with the current one.
+function stampRefit(db: DatabaseSync, events: number): void {
+  const previous = Date.parse(getMeta(db, 'refit_at') ?? '') || 0
+  setMeta(db, 'refit_at', new Date(Math.max(Date.now(), previous + 1)).toISOString())
+  setMeta(db, 'refit_events', String(events))
+}
+
+// One auto-refit per database at a time. A vote that comes due while one is
+// solving does not queue another: the next vote after it commits re-checks.
+const refitInFlight = new WeakSet<DatabaseSync>()
+
+// A test (or a shutdown) can close the database while a refit is suspended.
+function dbOpen(db: DatabaseSync): boolean {
+  return (db as { isOpen?: boolean }).isOpen !== false
+}
+
+const yieldToEventLoop = () => new Promise<void>((resolve) => setImmediate(resolve))
+
+// The same fit as runRefit, solved in short slices so live requests interleave
+// with it. The solve reads a snapshot (every refit event up to MAX(id) at
+// start); the commit is one short write transaction that
+//  - abandons the fit if the snapshot went stale underneath it: an undo since
+//    the snapshot (its marker, or a missing row), or another refit's epoch;
+//  - otherwise writes the fitted ratings and replays, community-side only,
+//    the few events that landed during the solve. Their personal ratings were
+//    updated when they were written; replaying those would count them twice.
+// Resolves null when another auto-refit is already running, when the fit was
+// abandoned, or when the database closed mid-solve.
+export async function runRefitAsync(
+  db: DatabaseSync,
+  { sliceMs = REFIT_SLICE_MS }: { sliceMs?: number } = {},
+): Promise<RefitSummary | null> {
+  if (refitInFlight.has(db) || !dbOpen(db)) return null
+  refitInFlight.add(db)
+  try {
+    const t0 = Date.now()
+    const beforeEventId = Number(
+      (db.prepare('SELECT MAX(id) AS id FROM game_events').get() as { id: number | null }).id ?? 0,
+    )
+    const refitAtBefore = getMeta(db, 'refit_at')
+    // The snapshot's size, counted atomically up front: the chunked prepare
+    // reads it across many yields, so a row deleted before its batch was read
+    // would otherwise shrink data.events and slip past the commit check.
+    const snapshotEvents = (
+      db
+        .prepare(`SELECT COUNT(*) AS c FROM game_events WHERE id <= ? AND ${refitEvents()}`)
+        .get(beforeEventId) as { c: number }
+    ).c
+    const data = await prepareRefitDataAsync(db, beforeEventId, sliceMs)
+    if (!data || !dbOpen(db)) return null
+    const state = startRefitState(data)
+
+    await yieldToEventLoop()
+    if (!dbOpen(db)) return null
+    let sliceStart = performance.now()
+    while (!state.done) {
+      stepRefitIteration(data, state)
+      if (!state.done && performance.now() - sliceStart >= sliceMs) {
+        await yieldToEventLoop()
+        if (!dbOpen(db)) return null
+        sliceStart = performance.now()
+      }
+    }
+    const ratings = finalizeRefitRatings(data, state)
+
+    // Every write path runs its transaction synchronously, so none is open
+    // here unless something is badly wrong. Never touch someone else's.
+    if (db.isTransaction) return null
+    db.exec('BEGIN IMMEDIATE')
+    let replayed = 0
+    try {
+      const undone = db
+        .prepare(
+          `SELECT 1 AS hit FROM game_events
+            WHERE id > ? AND game = 'quick-battle' AND type = 'battle_undone' LIMIT 1`,
+        )
+        .get(beforeEventId)
+      const kept = (
+        db
+          .prepare(
+            `SELECT COUNT(*) AS c FROM game_events
+              WHERE id <= ? AND ${refitEvents()}`,
+          )
+          .get(beforeEventId) as { c: number }
+      ).c
+      if (
+        undone ||
+        kept < snapshotEvents ||
+        data.events < snapshotEvents ||
+        getMeta(db, 'refit_at') !== refitAtBefore
+      ) {
+        db.exec('ROLLBACK')
+        return null
+      }
+
+      for (const [id, rating] of ratings) putSkinRating(db, id, rating)
+
+      const arrivals = (
+        db
+          .prepare(
+            `SELECT e.type AS type, e.payload AS payload, u.logto_sub AS logtoSub,
+                    e.created_at AS createdAt
+               FROM game_events e
+               LEFT JOIN game_users u ON u.id = e.user_id
+              WHERE e.id > ? AND ${refitEvents('e')}
+              ORDER BY e.id ASC`,
+          )
+          .all(beforeEventId) as unknown as {
+          type: string
+          payload: string
+          logtoSub: string | null
+          createdAt: string
+        }[]
+      ).map((row) => {
+        if (row.type === 'battle_voted') {
+          const pl = JSON.parse(row.payload) as { winnerId: string; loserId: string }
+          return { ...row, winnerId: pl.winnerId, loserId: pl.loserId, tiers: null }
+        }
+        const pl = JSON.parse(row.payload) as { tiers?: Record<string, string[]> }
+        const tierMap = pl.tiers ?? {}
+        const tiers = TIER_ORDER.map((t) => tierMap[t] ?? [])
+        return { ...row, winnerId: '', loserId: '', tiers }
+      })
+
+      // A skin the snapshot never saw has no fitted row, so the one in
+      // skin_ratings now is its live update from an arrival - which the replay
+      // below would count a second time. Reset those to the snapshot's view
+      // (unrated: START_RATING, 0 battles) before replaying.
+      const participants = new Set<string>()
+      for (const ev of arrivals) {
+        if (ev.tiers) {
+          // A board with no cross-tier comparison never touched the ratings.
+          if (tierComparisons(ev.tiers).length > 0) for (const id of ev.tiers.flat()) participants.add(id)
+        } else {
+          participants.add(ev.winnerId)
+          participants.add(ev.loserId)
+        }
+      }
+      const dropRating = db.prepare('DELETE FROM skin_ratings WHERE skin_id = ?')
+      for (const id of participants) if (!ratings.has(id)) dropRating.run(id)
+
+      for (const ev of arrivals) {
+        // Current trust tier, the same weighting the fit just used; the
+        // event's own time, so last_battle_at keeps the original vote time.
+        const trust = ev.logtoSub ? MEMBER_WEIGHT : GUEST_WEIGHT
+        if (ev.tiers) applyCommunityTierUpdate(db, ev.tiers, trust, ev.createdAt)
+        else applyLiveUpdate(db, ev.winnerId, ev.loserId, trust, ev.createdAt)
+        replayed++
+      }
+
+      stampRefit(db, data.events + replayed)
+      db.exec('COMMIT')
+    } catch (err) {
+      if (db.isTransaction) db.exec('ROLLBACK')
+      throw err
+    }
+    return {
+      skins: ratings.size,
+      events: data.events + replayed,
+      iterations: state.iterations,
+      tookMs: Date.now() - t0,
+      flagged: data.flagged,
+      replayed,
+    }
+  } catch (err) {
+    if (!dbOpen(db)) return null
+    throw err
+  } finally {
+    refitInFlight.delete(db)
+  }
+}
+
+// The two event streams the fit reads, as one WHERE clause on game_events
+// (optionally aliased).
+function refitEvents(alias = ''): string {
+  const col = alias ? `${alias}.` : ''
+  return `((${col}game = 'quick-battle' AND ${col}type = 'battle_voted')
+    OR (${col}game = 'tier-list' AND ${col}type = 'tier_submitted'))`
+}
+
+// Everything the MM loop touches, dense and integer-indexed: skin k is
+// ids[k]; match m is the weighted count matchN[m] between skins matchI[m]
+// and matchJ[m]. The tallies are built in the same order the Map-based solver
+// built them, so sums (and therefore ratings) come out bit-identical.
+interface RefitData {
+  ids: string[]
+  wins: Float64Array // weighted win totals
+  games: Float64Array // weighted match totals
+  matchI: Int32Array
+  matchJ: Int32Array
+  matchN: Float64Array
+  // Connected components over real matches, skin indices in BFS order.
+  components: Int32Array[]
+  rawBattles: Map<string, number>
+  rawWins: Map<string, number>
+  lastAt: Map<string, string> // skin → most-recent battle ISO time
+  events: number
+  flagged: number
+}
+
+interface RefitState {
+  p: Float64Array
+  denom: Float64Array
+  iterations: number
+  done: boolean
+}
+
+function solveRefit(db: DatabaseSync) {
+  const data = prepareRefitData(db, null)
+  const state = startRefitState(data)
+  while (!state.done) stepRefitIteration(data, state)
+  return {
+    ratings: finalizeRefitRatings(data, state),
+    events: data.events,
+    iterations: state.iterations,
+    flagged: data.flagged,
+  }
+}
+
+interface BattleRow {
+  userId: string
+  payload: string
+  logtoSub: string | null
+  createdAt: string
+}
+
+interface TierRow {
+  payload: string
+  logtoSub: string | null
+  createdAt: string
+}
+
+interface ParsedBattle {
+  winnerId: string
+  loserId: string
+  weight: number
+  voter: string
+  createdAt: string
+}
+
+// The refit's tallies, built step by step so the sync and the chunked async
+// prepare run the exact same arithmetic in the exact same order (and so land
+// bit-identical fits). Call order: addBattle* → pass2* → flagConcentration →
+// addTier* → densify.
+function refitAccumulator() {
+  const wins = new Map<string, number>() // weighted win totals
+  const games = new Map<string, number>() // weighted match totals
+  const rawBattles = new Map<string, number>()
+  const rawWins = new Map<string, number>()
+  const lastAt = new Map<string, string>()
+  const pairs = new Map<string, number>() // "lo|hi" → weighted match count
+  const voterSkinW = new Map<string, number>() // "voter|skin" → weighted games
+  const voterSkinWins = new Map<string, number>() // "voter|skin" → raw wins
+  const battles: ParsedBattle[] = []
+  let tierEventCount = 0
+  let flagged = 0
+  const bump = (m: Map<string, number>, k: string, v: number) =>
+    m.set(k, (m.get(k) ?? 0) + v)
+  const seen = (k: string, ts: string) => {
+    const cur = lastAt.get(k)
+    if (!cur || ts > cur) lastAt.set(k, ts) // ISO strings sort chronologically
+  }
+  const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`)
+  const skinScale = (voter: string, skin: string) => {
+    const g = voterSkinW.get(`${voter}|${skin}`) ?? 0
+    return g > BATTLE_VOTER_SKIN_CAP ? BATTLE_VOTER_SKIN_CAP / g : 1
+  }
+
+  return {
+    battles,
+    // Parse one vote and run Pass 1 on it: each voter's weighted appearances
+    // + raw wins per skin. Raw counts (battles/wins, below) stay UNCAPPED —
+    // every vote is real volume — but a single voter's WEIGHTED pull on any
+    // one skin is capped (BATTLE_VOTER_SKIN_CAP), so one person can't farm a
+    // skin up the rankings. Mirrors Tier Drop's TIER_SKIN_CAP.
+    addBattle(row: BattleRow): void {
+      const pl = JSON.parse(row.payload) as { winnerId: string; loserId: string }
+      const b: ParsedBattle = {
+        winnerId: pl.winnerId,
+        loserId: pl.loserId,
+        weight: row.logtoSub ? MEMBER_WEIGHT : GUEST_WEIGHT,
+        voter: row.userId,
+        createdAt: row.createdAt,
+      }
+      battles.push(b)
+      bump(voterSkinW, `${b.voter}|${b.winnerId}`, b.weight)
+      bump(voterSkinW, `${b.voter}|${b.loserId}`, b.weight)
+      bump(voterSkinWins, `${b.voter}|${b.winnerId}`, 1)
+    },
+    // Pass 2 (after every vote went through Pass 1): raw counts uncapped; the
+    // weighted pull on the BT fit is scaled down by the more-constrained of
+    // the two skins, bounding any one voter's influence.
+    pass2(b: ParsedBattle): void {
+      const eff =
+        b.weight *
+        Math.min(skinScale(b.voter, b.winnerId), skinScale(b.voter, b.loserId))
+      bump(wins, b.winnerId, eff)
+      bump(games, b.winnerId, eff)
+      bump(games, b.loserId, eff)
+      bump(pairs, pairKey(b.winnerId, b.loserId), eff)
+      bump(rawBattles, b.winnerId, 1)
+      bump(rawBattles, b.loserId, 1)
+      bump(rawWins, b.winnerId, 1)
+      seen(b.winnerId, b.createdAt)
+      seen(b.loserId, b.createdAt)
+    },
+    // Concentration monitor: flag any skin whose wins are dominated by one
+    // voter (the cap blunts the rating impact, but surfacing it lets us spot a
+    // farm). One summary line per refit, not one stdout write per skin.
+    flagConcentration(): void {
+      const skinTopVoterWins = new Map<string, number>()
+      for (const [vk, w] of voterSkinWins) {
+        const skin = vk.slice(vk.indexOf('|') + 1)
+        if (w > (skinTopVoterWins.get(skin) ?? 0)) skinTopVoterWins.set(skin, w)
+      }
+      const concentrated: { skin: string; top: number; total: number }[] = []
+      for (const [skin, top] of skinTopVoterWins) {
+        const total = rawWins.get(skin) ?? 0
+        if (total >= 8 && top / total >= 0.6) concentrated.push({ skin, top, total })
+      }
+      flagged = concentrated.length
+      if (flagged > 0) {
+        const worst = concentrated
+          .sort((a, b) => b.top / b.total - a.top / a.total || b.total - a.total)
+          .slice(0, 3)
+          .map((c) => `${c.skin} ${c.top}/${c.total}`)
+          .join(', ')
+        console.warn(
+          `[quick-battle concentration] ${flagged} skin${flagged === 1 ? '' : 's'} >=60% single-voter wins (top: ${worst})`,
+        )
+      }
+    },
+    // Tier-list submissions feed the same tallies: explode each into
+    // down-weighted cross-tier comparisons. battles counts one appearance per
+    // placed skin (coverage proxy), not one per comparison; wins stays H2H only.
+    addTier(row: TierRow): void {
+      tierEventCount++
+      const parsed = JSON.parse(row.payload) as { tiers?: Record<string, string[]> }
+      const tierMap = parsed.tiers ?? {}
+      const tiers = TIER_ORDER.map((t) => tierMap[t] ?? [])
+      const comps = tierComparisons(tiers)
+      if (comps.length === 0) return
+      const evidence = tierEvidence(comps, row.logtoSub ? MEMBER_WEIGHT : GUEST_WEIGHT)
+      for (const { winnerId, loserId } of comps) {
+        // BT requires a single weight for the pair. Respect both endpoints.
+        const weight = Math.min(evidence.weight(winnerId), evidence.weight(loserId))
+        bump(wins, winnerId, weight)
+        bump(games, winnerId, weight)
+        bump(games, loserId, weight)
+        bump(pairs, pairKey(winnerId, loserId), weight)
+      }
+      for (const id of new Set(tiers.flat())) {
+        bump(rawBattles, id, 1) // one appearance, not one per comparison
+        seen(id, row.createdAt)
+      }
+    },
+    // Densify. Skin order is first appearance (the games Map's insertion
+    // order) and match order is the pairs Map's, exactly as the Map solver
+    // iterated. Components are computed separately (see matchComponents).
+    densify(): Omit<RefitData, 'components'> {
+      const ids = [...games.keys()]
+      const index = new Map(ids.map((id, k) => [id, k]))
+      const n = ids.length
+      const winsArr = new Float64Array(n)
+      const gamesArr = new Float64Array(n)
+      for (let k = 0; k < n; k++) {
+        winsArr[k] = wins.get(ids[k]) ?? 0
+        gamesArr[k] = games.get(ids[k])!
+      }
+      const matchI = new Int32Array(pairs.size)
+      const matchJ = new Int32Array(pairs.size)
+      const matchN = new Float64Array(pairs.size)
+      let m = 0
+      for (const [key, count] of pairs) {
+        const sep = key.indexOf('|')
+        matchI[m] = index.get(key.slice(0, sep))!
+        matchJ[m] = index.get(key.slice(sep + 1))!
+        matchN[m] = count
+        m++
+      }
+      return {
+        ids,
+        wins: winsArr,
+        games: gamesArr,
+        matchI,
+        matchJ,
+        matchN,
+        rawBattles,
+        rawWins,
+        lastAt,
+        events: battles.length + tierEventCount,
+        flagged,
+      }
+    },
+  }
+}
+
+// Weigh by the voter's CURRENT trust tier, not the tier recorded at vote
+// time - this is what makes guest→member conversion retroactive.
+const BATTLE_ROWS_SQL = `SELECT e.id AS id, e.user_id AS userId, e.payload AS payload,
+         u.logto_sub AS logtoSub, e.created_at AS createdAt
+       FROM game_events e
+       LEFT JOIN game_users u ON u.id = e.user_id
+       WHERE e.game = 'quick-battle' AND e.type = 'battle_voted'`
+const TIER_ROWS_SQL = `SELECT e.id AS id, e.payload AS payload, u.logto_sub AS logtoSub,
+         e.created_at AS createdAt
+       FROM game_events e
+       LEFT JOIN game_users u ON u.id = e.user_id
+       WHERE e.game = 'tier-list' AND e.type = 'tier_submitted'`
+
+// `maxEventId` bounds the snapshot; null reads everything. Synchronous: the
+// manual refit and the undo path. The auto-refit uses prepareRefitDataAsync.
+function prepareRefitData(db: DatabaseSync, maxEventId: number | null): RefitData {
+  const bounded = maxEventId !== null
+  const bound = bounded ? ' AND e.id <= ?' : ''
+  const args = bounded ? [maxEventId] : []
+  const acc = refitAccumulator()
+  const rows = db
+    .prepare(`${BATTLE_ROWS_SQL}${bound} ORDER BY e.id ASC`)
+    .all(...args) as unknown as BattleRow[]
+  for (const row of rows) acc.addBattle(row)
+  for (const b of acc.battles) acc.pass2(b)
+  acc.flagConcentration()
+  const tierRows = db
+    .prepare(`${TIER_ROWS_SQL}${bound} ORDER BY e.id ASC`)
+    .all(...args) as unknown as TierRow[]
+  for (const row of tierRows) acc.addTier(row)
+  const dense = acc.densify()
+  return { ...dense, components: matchComponents(dense.ids.length, dense.matchI, dense.matchJ) }
+}
+
+const REFIT_BATTLE_BATCH = 500
+const REFIT_TIER_BATCH = 50
+
+// The same snapshot as prepareRefitData(db, maxEventId), loaded in bounded
+// keyset batches and accumulated in slices of about `sliceMs`, yielding to the
+// event loop between them so a 10k-event prepare never stalls live requests.
+// Resolves null when the database closes mid-prepare. Rows deleted between
+// batches are caught by the caller's commit-time count check.
+async function prepareRefitDataAsync(
+  db: DatabaseSync,
+  maxEventId: number,
+  sliceMs: number,
+): Promise<RefitData | null> {
+  const acc = refitAccumulator()
+  let sliceStart = performance.now()
+  // The hot loops check `due()` synchronously and only await once the slice
+  // is spent; forceYield reports whether the db is still usable afterwards.
+  const due = () => performance.now() - sliceStart >= sliceMs
+  const forceYield = async (): Promise<boolean> => {
+    await yieldToEventLoop()
+    sliceStart = performance.now()
+    return dbOpen(db)
+  }
+
+  // Load + Pass 1, keyset batches.
+  const battleBatch = db.prepare(
+    `${BATTLE_ROWS_SQL} AND e.id > ? AND e.id <= ? ORDER BY e.id ASC LIMIT ${REFIT_BATTLE_BATCH}`,
+  )
+  let after = 0
+  for (;;) {
+    const rows = battleBatch.all(after, maxEventId) as unknown as (BattleRow & { id: number })[]
+    for (const row of rows) {
+      acc.addBattle(row)
+      if (due() && !(await forceYield())) return null
+    }
+    if (rows.length < REFIT_BATTLE_BATCH) break
+    after = rows[rows.length - 1].id
+  }
+
+  // Pass 2.
+  for (const b of acc.battles) {
+    acc.pass2(b)
+    if (due() && !(await forceYield())) return null
+  }
+  if (due() && !(await forceYield())) return null
+  acc.flagConcentration()
+
+  // Tier boards, smaller batches: one board explodes into many comparisons.
+  const tierBatch = db.prepare(
+    `${TIER_ROWS_SQL} AND e.id > ? AND e.id <= ? ORDER BY e.id ASC LIMIT ${REFIT_TIER_BATCH}`,
+  )
+  after = 0
+  for (;;) {
+    if (due() && !(await forceYield())) return null
+    const rows = tierBatch.all(after, maxEventId) as unknown as (TierRow & { id: number })[]
+    for (const row of rows) {
+      acc.addTier(row)
+      if (due() && !(await forceYield())) return null
+    }
+    if (rows.length < REFIT_TIER_BATCH) break
+    after = rows[rows.length - 1].id
+  }
+
+  if (!(await forceYield())) return null
+  const dense = acc.densify()
+  if (!(await forceYield())) return null
+  const components = matchComponents(dense.ids.length, dense.matchI, dense.matchJ)
+  if (!(await forceYield())) return null
+  return { ...dense, components }
+}
 
 // The phantom contributes a prior, not an edge between real opponents.
-function matchComponents(ids: string[], matches: Match[]): string[][] {
-  const neighbors = new Map(ids.map((id) => [id, [] as string[]]))
-  for (const { i, j } of matches) {
-    neighbors.get(i)!.push(j)
-    neighbors.get(j)!.push(i)
+function matchComponents(n: number, matchI: Int32Array, matchJ: Int32Array): Int32Array[] {
+  const neighbors: number[][] = Array.from({ length: n }, () => [])
+  for (let m = 0; m < matchI.length; m++) {
+    neighbors[matchI[m]].push(matchJ[m])
+    neighbors[matchJ[m]].push(matchI[m])
   }
-  const components: string[][] = []
-  const seen = new Set<string>()
-  for (const id of ids) {
-    if (seen.has(id)) continue
-    const group = [id]
-    seen.add(id)
-    for (const skin of group) {
-      for (const other of neighbors.get(skin)!) {
-        if (seen.has(other)) continue
-        seen.add(other)
+  const components: Int32Array[] = []
+  const seen = new Uint8Array(n)
+  for (let start = 0; start < n; start++) {
+    if (seen[start]) continue
+    const group = [start]
+    seen[start] = 1
+    for (let g = 0; g < group.length; g++) {
+      for (const other of neighbors[group[g]]) {
+        if (seen[other]) continue
+        seen[other] = 1
         group.push(other)
       }
     }
-    components.push(group)
+    components.push(Int32Array.from(group))
   }
   return components
 }
@@ -698,16 +1221,16 @@ function matchComponents(ids: string[], matches: Match[]): string[][] {
 // Maximize the fixed phantom likelihood along that direction. Its derivative
 // in log(scale), apart from BT_PRIOR, is sum((1 - x)/(1 + x)), x = scale * p.
 // It decreases strictly, and for two skins its root gives reciprocal strengths.
-function optimizeScale(group: string[], p: Map<string, number>): void {
+function optimizeScale(group: Int32Array, p: Float64Array): void {
   let scale = 1
   if (group.length === 2) {
-    scale = 1 / Math.sqrt(p.get(group[0])! * p.get(group[1])!)
+    scale = 1 / Math.sqrt(p[group[0]] * p[group[1]])
   } else {
     for (let step = 0; step < 20; step++) {
       let gradient = 0
       let curvature = 0
-      for (const id of group) {
-        const x = scale * p.get(id)!
+      for (let g = 0; g < group.length; g++) {
+        const x = scale * p[group[g]]
         gradient += (1 - x) / (1 + x)
         curvature += 2 * x / (1 + x) ** 2
       }
@@ -718,193 +1241,70 @@ function optimizeScale(group: string[], p: Map<string, number>): void {
     }
   }
   if (scale !== 1) {
-    for (const id of group) p.set(id, p.get(id)! * scale)
+    for (let g = 0; g < group.length; g++) p[group[g]] = p[group[g]] * scale
   }
 }
 
-function solveRefit(db: DatabaseSync) {
-  // Weigh by the voter's CURRENT trust tier, not the tier recorded at vote
-  // time - this is what makes guest→member conversion retroactive.
-  const rows = db
-    .prepare(
-      `SELECT e.user_id AS userId, e.payload AS payload, u.logto_sub AS logtoSub, e.created_at AS createdAt
-       FROM game_events e
-       LEFT JOIN game_users u ON u.id = e.user_id
-       WHERE e.game = 'quick-battle' AND e.type = 'battle_voted'`,
-    )
-    .all() as unknown as {
-    userId: string
-    payload: string
-    logtoSub: string | null
-    createdAt: string
-  }[]
-
-  const wins = new Map<string, number>() // weighted win totals
-  const games = new Map<string, number>() // weighted match totals
-  const rawBattles = new Map<string, number>()
-  const rawWins = new Map<string, number>()
-  const lastAt = new Map<string, string>() // skin → most-recent battle ISO time
-  const pairs = new Map<string, number>() // "lo|hi" → weighted match count
-  const bump = (m: Map<string, number>, k: string, v: number) =>
-    m.set(k, (m.get(k) ?? 0) + v)
-  const seen = (k: string, ts: string) => {
-    const cur = lastAt.get(k)
-    if (!cur || ts > cur) lastAt.set(k, ts) // ISO strings sort chronologically
+function startRefitState(data: RefitData): RefitState {
+  const n = data.ids.length
+  return {
+    p: new Float64Array(n).fill(1),
+    denom: new Float64Array(n),
+    iterations: 0,
+    done: n === 0,
   }
+}
 
-  const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`)
-
-  // Parse the votes once. Raw counts (battles/wins, below) stay UNCAPPED — every
-  // vote is real volume — but a single voter's WEIGHTED pull on any one skin is
-  // capped (BATTLE_VOTER_SKIN_CAP), so one person can't farm a skin up the
-  // rankings. See the cap's rationale above; mirrors Tier Drop's TIER_SKIN_CAP.
-  const battles = rows.map((row) => {
-    const pl = JSON.parse(row.payload) as { winnerId: string; loserId: string }
-    return {
-      winnerId: pl.winnerId,
-      loserId: pl.loserId,
-      weight: row.logtoSub ? MEMBER_WEIGHT : GUEST_WEIGHT,
-      voter: row.userId,
-      createdAt: row.createdAt,
-    }
-  })
-
-  // Pass 1: each voter's weighted appearances + raw wins per skin.
-  const voterSkinW = new Map<string, number>() // "voter|skin" → weighted games
-  const voterSkinWins = new Map<string, number>() // "voter|skin" → raw wins
-  for (const b of battles) {
-    bump(voterSkinW, `${b.voter}|${b.winnerId}`, b.weight)
-    bump(voterSkinW, `${b.voter}|${b.loserId}`, b.weight)
-    bump(voterSkinWins, `${b.voter}|${b.winnerId}`, 1)
+// One MM sweep plus the per-component scale step.
+function stepRefitIteration(data: RefitData, state: RefitState): void {
+  const { wins, matchI, matchJ, matchN, components } = data
+  const { p, denom } = state
+  const n = p.length
+  // Phantom-opponent prior term keeps every denominator positive.
+  for (let k = 0; k < n; k++) denom[k] = (2 * BT_PRIOR) / (p[k] + 1)
+  for (let m = 0; m < matchN.length; m++) {
+    const i = matchI[m]
+    const j = matchJ[m]
+    const s = matchN[m] / (p[i] + p[j])
+    denom[i] += s
+    denom[j] += s
   }
-  const skinScale = (voter: string, skin: string) => {
-    const g = voterSkinW.get(`${voter}|${skin}`) ?? 0
-    return g > BATTLE_VOTER_SKIN_CAP ? BATTLE_VOTER_SKIN_CAP / g : 1
+  let maxShift = 0
+  for (let k = 0; k < n; k++) {
+    const next = (wins[k] + BT_PRIOR) / denom[k]
+    maxShift = Math.max(maxShift, Math.abs(Math.log(next / p[k])))
+    p[k] = next
   }
-
-  // Pass 2: raw counts uncapped; the weighted pull on the BT fit is scaled down
-  // by the more-constrained of the two skins, bounding any one voter's influence.
-  for (const b of battles) {
-    const eff =
-      b.weight *
-      Math.min(skinScale(b.voter, b.winnerId), skinScale(b.voter, b.loserId))
-    bump(wins, b.winnerId, eff)
-    bump(games, b.winnerId, eff)
-    bump(games, b.loserId, eff)
-    bump(pairs, pairKey(b.winnerId, b.loserId), eff)
-    bump(rawBattles, b.winnerId, 1)
-    bump(rawBattles, b.loserId, 1)
-    bump(rawWins, b.winnerId, 1)
-    seen(b.winnerId, b.createdAt)
-    seen(b.loserId, b.createdAt)
+  // Check the unaccelerated MM residual so scaling cannot mask a bad fit.
+  for (const group of components) optimizeScale(group, p)
+  state.iterations++
+  if (maxShift < REFIT_CONVERGED || state.iterations >= REFIT_MAX_ITERATIONS) {
+    state.done = true
   }
+}
 
-  // Concentration monitor: flag any skin whose wins are dominated by one voter
-  // (the cap blunts the rating impact, but surfacing it lets us spot a farm).
-  const skinTopVoterWins = new Map<string, number>()
-  for (const [vk, w] of voterSkinWins) {
-    const skin = vk.slice(vk.indexOf('|') + 1)
-    if (w > (skinTopVoterWins.get(skin) ?? 0)) skinTopVoterWins.set(skin, w)
-  }
-  let flagged = 0
-  for (const [skin, top] of skinTopVoterWins) {
-    const total = rawWins.get(skin) ?? 0
-    if (total >= 8 && top / total >= 0.6) {
-      flagged++
-      console.warn(
-        `[quick-battle concentration] skin ${skin}: ${top}/${total} wins (${Math.round(
-          (100 * top) / total,
-        )}%) from a single voter`,
-      )
-    }
-  }
-
-  // Tier-list submissions feed the same tallies: explode each into
-  // down-weighted cross-tier comparisons. battles counts one appearance per
-  // placed skin (coverage proxy), not one per comparison; wins stays H2H only.
-  const tierRows = db
-    .prepare(
-      `SELECT e.payload AS payload, u.logto_sub AS logtoSub, e.created_at AS createdAt
-       FROM game_events e
-       LEFT JOIN game_users u ON u.id = e.user_id
-       WHERE e.game = 'tier-list' AND e.type = 'tier_submitted'`,
-    )
-    .all() as unknown as {
-    payload: string
-    logtoSub: string | null
-    createdAt: string
-  }[]
-
-  for (const row of tierRows) {
-    const parsed = JSON.parse(row.payload) as { tiers?: Record<string, string[]> }
-    const tierMap = parsed.tiers ?? {}
-    const tiers = TIER_ORDER.map((t) => tierMap[t] ?? [])
-    const comps = tierComparisons(tiers)
-    if (comps.length === 0) continue
-    const evidence = tierEvidence(comps, row.logtoSub ? MEMBER_WEIGHT : GUEST_WEIGHT)
-    for (const { winnerId, loserId } of comps) {
-      // BT requires a single weight for the pair. Respect both endpoints.
-      const weight = Math.min(evidence.weight(winnerId), evidence.weight(loserId))
-      bump(wins, winnerId, weight)
-      bump(games, winnerId, weight)
-      bump(games, loserId, weight)
-      const key =
-        winnerId < loserId ? `${winnerId}|${loserId}` : `${loserId}|${winnerId}`
-      bump(pairs, key, weight)
-    }
-    for (const id of new Set(tiers.flat())) {
-      bump(rawBattles, id, 1) // one appearance, not one per comparison
-      seen(id, row.createdAt)
-    }
-  }
-
-  const ids = [...games.keys()]
-  const matches = Array.from(pairs, ([key, n]) => {
-    const sep = key.indexOf('|')
-    return { i: key.slice(0, sep), j: key.slice(sep + 1), n }
-  })
-  const components = matchComponents(ids, matches)
-  const p = new Map(ids.map((id) => [id, 1]))
-  let iterations = 0
-  for (let iter = 0; ids.length && iter < 500; iter++) {
-    iterations = iter + 1
-    // Phantom-opponent prior term keeps every denominator positive.
-    const denom = new Map(
-      ids.map((id) => [id, (2 * BT_PRIOR) / (p.get(id)! + 1)]),
-    )
-    for (const { i, j, n } of matches) {
-      const s = n / (p.get(i)! + p.get(j)!)
-      denom.set(i, denom.get(i)! + s)
-      denom.set(j, denom.get(j)! + s)
-    }
-    let maxShift = 0
-    for (const id of ids) {
-      const next = ((wins.get(id) ?? 0) + BT_PRIOR) / denom.get(id)!
-      maxShift = Math.max(maxShift, Math.abs(Math.log(next / p.get(id)!)))
-      p.set(id, next)
-    }
-    // Check the unaccelerated MM residual so scaling cannot mask a bad fit.
-    for (const group of components) optimizeScale(group, p)
-    if (maxShift < 1e-7) break
-  }
-
+function finalizeRefitRatings(data: RefitData, state: RefitState): Map<string, SkinRating> {
+  const { ids, games, rawBattles, rawWins, lastAt } = data
+  const { p } = state
   // The phantom opponent fixes the scale during MM. Center only the final Elo.
-  const meanLog = ids.reduce((sum, id) => sum + Math.log10(p.get(id)!), 0) / (ids.length || 1)
+  let sumLog = 0
+  for (let k = 0; k < ids.length; k++) sumLog += Math.log10(p[k])
+  const meanLog = sumLog / (ids.length || 1)
   const ratings = new Map<string, SkinRating>()
-  for (const id of ids) {
-    const weighted = games.get(id)!
+  for (let k = 0; k < ids.length; k++) {
+    const id = ids[k]
     ratings.set(id, {
-      rating: START_RATING + 400 * (Math.log10(p.get(id)!) - meanLog),
+      rating: START_RATING + 400 * (Math.log10(p[k]) - meanLog),
       uncertainty: Math.min(
         START_UNCERTAINTY,
-        Math.max(MIN_UNCERTAINTY, START_UNCERTAINTY / Math.sqrt(weighted)),
+        Math.max(MIN_UNCERTAINTY, START_UNCERTAINTY / Math.sqrt(games[k])),
       ),
       battles: rawBattles.get(id) ?? 0,
       wins: rawWins.get(id) ?? 0,
       lastBattleAt: lastAt.get(id) ?? null,
     })
   }
-  return { ratings, events: rows.length + tierRows.length, iterations, flagged }
+  return ratings
 }
 
 // Opportunistic periodicity without a scheduler: after a vote settles, refit
@@ -927,21 +1327,33 @@ export function ratingEventCount(db: DatabaseSync): number {
   return row.c
 }
 
-export function maybeAutoRefit(db: DatabaseSync, totalEvents: number): void {
+function refitDue(db: DatabaseSync, totalEvents: number): boolean {
   const lastN = Number(getMeta(db, 'refit_events') ?? '0')
   const lastAt = Date.parse(getMeta(db, 'refit_at') ?? '') || 0
   const fresh = totalEvents - lastN
-  const due =
+  return (
     fresh >= REFIT_EVENT_INTERVAL ||
-    (Date.now() - lastAt > REFIT_TIME_INTERVAL_MS &&
-      fresh >= REFIT_TIME_MIN_EVENTS)
-  if (!due) return
+    (Date.now() - lastAt > REFIT_TIME_INTERVAL_MS && fresh >= REFIT_TIME_MIN_EVENTS)
+  )
+}
+
+export function maybeAutoRefit(db: DatabaseSync, totalEvents: number): void {
+  if (refitInFlight.has(db) || !refitDue(db, totalEvents)) return
   setImmediate(() => {
+    // Re-check: an earlier scheduled refit may have finished in between.
+    if (!dbOpen(db) || refitInFlight.has(db)) return
     try {
-      const summary = runRefit(db)
-      console.log('quick-battle rating refit:', summary)
-    } catch (err) {
-      console.error('quick-battle rating refit failed:', err)
+      if (!refitDue(db, totalEvents)) return
+    } catch {
+      return
     }
+    runRefitAsync(db).then(
+      (summary) => {
+        if (summary) console.log('quick-battle rating refit:', summary)
+      },
+      (err) => {
+        if (dbOpen(db)) console.error('quick-battle rating refit failed:', err)
+      },
+    )
   })
 }
