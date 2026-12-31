@@ -46,5 +46,15 @@ describe('home arena layout', () => {
     const rule = css.match(/\.ab-fighter strong \{([^}]+)\}/)?.[1] ?? ''
     expect(rule).toContain('height: 2.2em')
     expect(rule).toContain('-webkit-line-clamp: 2')
+    expect(rule).toContain('width: 100%')
+  })
+
+  it('keeps the champion tag full width and remounts labels per skin', () => {
+    const champ = css.match(/\.ab-champ \{([^}]+)\}/)?.[1] ?? ''
+    expect(champ).toContain('display: block')
+    expect(champ).toContain('width: 100%')
+    expect(read('./games/DiagonalDuelArena.tsx')).toContain(
+      '<span key={skin.skinId} className="ab-fighter-label">',
+    )
   })
 })

@@ -1111,6 +1111,8 @@ html {
 }
 
 .ab-champ {
+  display: block;
+  width: 100%;
   color: var(--ab-gold);
   text-transform: uppercase;
   font-size: 14px;

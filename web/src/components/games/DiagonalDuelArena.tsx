@@ -612,7 +612,7 @@ export const DiagonalDuelArena = forwardRef<DiagonalDuelHandle, DiagonalDuelAren
                 />
               </picture>
               <span className="ab-brackets" />
-              <span className="ab-fighter-label">
+              <span key={skin.skinId} className="ab-fighter-label">
                 <span className="ab-champ">{skin.championName}</span>
                 <strong>{shortTitle(skin)}</strong>
                 <span className="ab-pick">
