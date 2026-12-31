@@ -460,6 +460,33 @@ describe('catalog share cards', () => {
     expect(cards(other)).toEqual([`og-${other}-v7-other.png`])
   })
 
+  it('keeps full catalog counts on one line inside the 660px heading column', async () => {
+    // Extend the four champions and seven ownable skins to the reviewed totals.
+    const insert = getDb().prepare(`
+      INSERT INTO catalog_skins (id, champion_id, champion_name, num, name, splash_url)
+      VALUES (?, ?, ?, ?, 'Unrated', '/unused.jpg')
+    `)
+    for (let i = 0; i < 1971 - 7; i++) {
+      const champion = `Champion${i % 169}`
+      insert.run(`extra-${i}`, champion, champion, 1 + Math.floor(i / 169))
+    }
+    expect(buildChampionsOgMeta(await championsCatalogState()).proof).toBe('173 Champions · 1,971 Skins')
+    for (const card of ['champions', 'skins'] as const) {
+      const image = await Jimp.fromBuffer(await render(card))
+      const ink = new Set<number>()
+      let right = 0
+      image.scan(300, 85, 900, 105, (x, y) => {
+        if (image.getPixelColor(x, y) !== 0xd6deecff) return
+        ink.add(y)
+        right = Math.max(right, x)
+      })
+      expect(ink.size).toBeGreaterThanOrEqual(18)
+      expect(Math.max(...ink) - Math.min(...ink)).toBeLessThan(30)
+      expect(right).toBeGreaterThan(640)
+      expect(right).toBeLessThanOrEqual(56 + 660)
+    }
+  })
+
   it('uses wardrobe sizes and base art for an unrated roster and no art for unrated skins', async () => {
     getDb().exec('DELETE FROM skin_ratings')
     const champions = buildChampionsOgMeta(await championsCatalogState())

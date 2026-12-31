@@ -36,7 +36,7 @@ import {
   normalizeSkinsSearch,
   resolveCatalogSliceBridge,
   skinCardFactLine,
-  skinMatchesTrait,
+  skinCardTag,
 } from '~/lib/games/catalogHelpers'
 import type { SkinTrait, SkinsCatalogSearch, SkinsSort } from '~/lib/games/catalogHelpers'
 import type { CatalogSkinEntry, CatalogSkinLineOption } from '~/lib/games/types'
@@ -65,6 +65,7 @@ export const Route = createFileRoute('/skins/')({
   validateSearch: (s: Record<string, unknown>) => normalizeSkinsSearch(s),
   // The ownable catalog with live ratings, ranks, and the facet lists.
   // Every card links to a /skins/$slug page that exists.
+  shouldReload: false,
   loader: () => fetchSkinsCatalog(),
   head: () => ({
     meta: [
@@ -97,15 +98,8 @@ function rankBadgeClass(rank: number) {
   return 'bg-[#050a12]/88 text-white outline outline-white/15 -outline-offset-1'
 }
 
-function skinTag(skin: CatalogSkinEntry): string | null {
-  if (skinMatchesTrait(skin, 'prestige')) return 'Prestige'
-  if (skinMatchesTrait(skin, 'legacy')) return 'Legacy'
-  return null
-}
-
 // The caption plate has one fixed height per density, and the card reserves
-// exactly that below the splash, so rows never shift while art streams in or
-// while the browser skips offscreen cards.
+// exactly that below the splash, so rows never shift while art streams in.
 const CAPTION = {
   comfortable: { plate: 'h-[5.75rem]', reserve: 'pb-[5.75rem]' },
   compact: { plate: 'h-[3.75rem]', reserve: 'pb-[3.75rem]' },
@@ -113,7 +107,7 @@ const CAPTION = {
 
 function SkinCard({ skin, compact }: { skin: CatalogSkinEntry; compact: boolean }) {
   const caption = CAPTION[compact ? 'compact' : 'comfortable']
-  const tag = compact ? null : skinTag(skin)
+  const tag = compact ? null : skinCardTag(skin)
   const elo = skin.rating === null ? null : Math.round(skin.rating).toLocaleString('en-US')
   const facts = compact ? '' : skinCardFactLine(skin)
 
@@ -124,7 +118,7 @@ function SkinCard({ skin, compact }: { skin: CatalogSkinEntry; compact: boolean 
       <Link
         to="/skins/$slug"
         params={{ slug: skin.slug }}
-        className="absolute inset-0 block [content-visibility:auto] [contain-intrinsic-size:auto_240px]"
+        className="absolute inset-0 block"
       >
         <span className="relative block aspect-video w-full overflow-hidden">
           <img
@@ -200,6 +194,7 @@ function SkinLinePicker({
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const ref = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (!open) return
@@ -207,7 +202,11 @@ function SkinLinePicker({
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        setOpen(false)
+        trigger.current?.focus()
+      }
     }
     document.addEventListener('mousedown', onDown)
     document.addEventListener('keydown', onKey)
@@ -231,11 +230,13 @@ function SkinLinePicker({
     onPick(slug)
     setOpen(false)
     setQuery('')
+    trigger.current?.focus()
   }
 
   return (
     <div ref={ref} className="col-span-full sm:col-span-1">
       <button
+        ref={trigger}
         type="button"
         onClick={() => {
           setQuery('')
@@ -354,22 +355,34 @@ function AllSkinsPage() {
       resetScroll: false,
     })
 
-  // The input owns the keystrokes; the URL catches up a beat later so typing
-  // never waits on a navigation, and Back restores the last settled query.
+  // Filter immediately. Router acknowledgements must not replace newer keystrokes.
   const [draft, setDraft] = useState(search.q ?? '')
   const settledQ = normalizeSkinsSearch({ q: draft }).q
+  const lastWrittenQ = useRef(search.q)
+  const pendingQuery = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(pendingQuery.current), [])
   useEffect(() => {
-    if ((search.q ?? '') !== (settledQ ?? '')) setDraft(search.q ?? '')
-    // Only an outside URL change (Back, Clear) should overwrite the draft.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (search.q === lastWrittenQ.current) return
+    clearTimeout(pendingQuery.current)
+    lastWrittenQ.current = search.q
+    setDraft(search.q ?? '')
   }, [search.q])
-  useEffect(() => {
-    if ((search.q ?? '') === (settledQ ?? '')) return
-    const timer = setTimeout(() => update({ q: settledQ }), QUERY_SYNC_MS)
-    return () => clearTimeout(timer)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settledQ])
 
+  const changeQuery = (value: string) => {
+    setDraft(value)
+    clearTimeout(pendingQuery.current)
+    const q = normalizeSkinsSearch({ q: value }).q
+    if (q === lastWrittenQ.current) return
+    const write = () => {
+      lastWrittenQ.current = q
+      void update({ q })
+    }
+    if (q) pendingQuery.current = setTimeout(write, QUERY_SYNC_MS)
+    else write()
+  }
+
+  const [facetsOpen, setFacetsOpen] = useState(false)
+  const facetCount = [search.price, search.year, search.line].filter(Boolean).length
   const [density, setDensity] = useState<Density>('comfortable')
   // Read in an effect so SSR and the first client render agree.
   useEffect(() => {
@@ -409,6 +422,8 @@ function AllSkinsPage() {
   const sort = search.sort ?? 'az'
 
   const clearFilters = () => {
+    clearTimeout(pendingQuery.current)
+    lastWrittenQ.current = undefined
     setDraft('')
     update({ q: undefined, trait: undefined, price: undefined, line: undefined, year: undefined })
   }
@@ -455,7 +470,7 @@ function AllSkinsPage() {
           <input
             type="search"
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => changeQuery(e.target.value)}
             placeholder="Filter by skin, champion, or line…"
             aria-label="Filter by skin, champion, or skin line"
             className="block min-h-11 w-full rounded-full border border-white/12 bg-[#0a1220]! pr-4 pl-9 text-base placeholder-grey1 sm:text-sm"
@@ -498,21 +513,38 @@ function AllSkinsPage() {
       </div>
 
       {/* Row 2: trait chips plus the price, year, and skin line facets. */}
-      <div className="relative mb-6 flex flex-wrap items-center gap-2">
-        <div role="group" aria-label="Skin traits" className="flex flex-wrap gap-2">
+      <div className="relative mb-3 flex flex-wrap items-center gap-2 sm:mb-6">
+        <div
+          role="group"
+          aria-label="Skin traits"
+          className="flex min-w-0 flex-1 flex-nowrap gap-1 overflow-x-auto [scrollbar-width:none] sm:max-w-full sm:flex-none sm:flex-wrap sm:gap-2 sm:overflow-visible [&::-webkit-scrollbar]:hidden"
+        >
           {SKIN_TRAIT_OPTIONS.map((o) => (
             <button
               key={o.value}
               type="button"
               aria-pressed={trait === o.value}
               onClick={() => pickTrait(o.value)}
-              className={`${btnChip} ${trait === o.value ? chipActive : ''}`}
+              className={`${btnChip} shrink-0 whitespace-nowrap max-sm:px-2! max-sm:text-xs! max-sm:focus-visible:outline-offset-[-3px]! ${trait === o.value ? chipActive : ''}`}
             >
               {o.label}
             </button>
           ))}
         </div>
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+        <button
+          type="button"
+          aria-controls="skin-facets"
+          aria-expanded={facetsOpen}
+          onClick={() => setFacetsOpen((open) => !open)}
+          className={`${btnChip} shrink-0 px-2.5! text-xs! sm:hidden ${facetCount ? chipActive : ''}`}
+        >
+          Filters{facetCount > 0 && ` · ${facetCount}`}
+          <FontAwesomeIcon icon={faChevronDown} className={`h-3 transition-transform ${facetsOpen ? 'rotate-180' : ''}`} />
+        </button>
+        <div
+          id="skin-facets"
+          className={`${facetsOpen ? 'grid' : 'hidden'} order-last w-full grid-cols-2 gap-2 sm:order-none sm:flex sm:w-auto sm:flex-wrap`}
+        >
           <div className="min-w-0 sm:w-36">
             <Dropdown
               options={priceOptions}
@@ -536,7 +568,7 @@ function AllSkinsPage() {
           />
         </div>
         {filtered && (
-          <button type="button" onClick={clearFilters} className={btnChip}>
+          <button type="button" onClick={clearFilters} className={`${btnChip} max-sm:px-2! max-sm:text-xs!`}>
             <FontAwesomeIcon icon={faXmark} className="h-3.5" />
             Clear filters
           </button>

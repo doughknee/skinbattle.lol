@@ -959,7 +959,7 @@ function rankingStatus(meta: RankingCardMeta, fontSize = 22): Node {
   const live = mode === 'provisional' || mode === 'live'
   return el(
     'div',
-    { alignItems: 'center', gap: 12, fontSize, ...('catalog' in meta && { width: W - 112 }) },
+    { alignItems: 'center', gap: 12, fontSize },
     el(
       'div',
       {
@@ -976,13 +976,7 @@ function rankingStatus(meta: RankingCardMeta, fontSize = 22): Node {
       ...(live ? [el('div', { width: 11, height: 11, borderRadius: 999, backgroundColor: C.blue2 })] : []),
       text(label, {}),
     ),
-    ...(proof ? [text(proof, {
-      color: '#d6deec', whiteSpace: 'nowrap',
-      // Catalog totals extend over the splash at feed size.
-      ...('catalog' in meta && {
-        flexShrink: 0, backgroundColor: 'rgba(5,10,18,0.88)', borderRadius: 12, padding: '8px 12px',
-      }),
-    })] : []),
+    ...(proof ? [text(proof, { color: '#d6deec', whiteSpace: 'nowrap' })] : []),
   )
 }
 
@@ -1296,7 +1290,7 @@ function measuredRankingRow(
 
 function catalogFilename(card: string, proof: string, rows: PodiumValue[], splashUrl: string | null) {
   const key = createHash('sha256')
-    .update(JSON.stringify([proof, rows, splashUrl]))
+    .update(JSON.stringify(['r2', proof, rows, splashUrl]))
     .digest('hex').slice(0, 16)
   return `og-${card}-v7-${puzzleDay()}-${key}.png`
 }
@@ -1362,14 +1356,19 @@ async function livePodium(
         return { index, lines }
       })
     })
-    const [bg, [titleWidth, ...widths]] = await Promise.all([
+    const [bg, [titleWidth, labelWidth, proofWidth, ...widths]] = await Promise.all([
       splashUrl ? fetchAsDataUri(splashUrl) : null,
-      measureOgText([headline], names),
+      measureOgText([headline], [meta.label, meta.proof, ...names]),
     ])
+    // Keep both totals inside the text column, away from the leader's face.
+    // Reserve 72px for the live dot, pill padding, border and gaps.
+    const statusSize = 'catalog' in meta
+      ? Math.min(26, Math.floor((100 * (656 - 72)) / (labelWidth + proofWidth)))
+      : 30
     const heading = el(
       'div',
       { flexDirection: 'column', gap: 12 },
-      rankingStatus(meta, 30),
+      rankingStatus(meta, statusSize),
       text(headline, {
         fontFamily: 'Cinzel', fontWeight: 700, fontSize: Math.min(64, Math.floor(65600 / titleWidth)),
         maxWidth: 660, whiteSpace: 'nowrap', lineHeight: 1.08, color: '#ffffff',

@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { canonicalLink, ogMeta } from '~/lib/games/ogMeta'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
   faMagnifyingGlass,
@@ -16,7 +16,7 @@ import EmptyState from '~/components/EmptyState'
 import ErrorState from '~/components/ErrorState'
 import PageHeader from '~/components/PageHeader'
 import { RouteSkeleton } from '~/components/Skeletons'
-import { championDisplayName, displaySkinName } from '~/lib/skinName'
+import { championDisplayName } from '~/lib/skinName'
 import { fetchChampionsCatalog } from '~/lib/games/serverFns'
 import { createSearcher } from '~/lib/search'
 import { n } from '~/lib/games/droughtHelpers'
@@ -28,12 +28,14 @@ import {
   filterAndSortChampions,
   hasActiveChampionFilters,
   normalizeChampionsSearch,
+  shortChampionSkinName,
   type ChampionFilter,
   type ChampionsCatalogSearch,
   type ChampionsSort,
 } from '~/lib/games/catalogHelpers'
 import type { CatalogChampionEntry } from '~/lib/games/types'
 
+const QUERY_SYNC_MS = 200
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
 
 type Density = 'comfortable' | 'compact'
@@ -50,6 +52,7 @@ export const Route = createFileRoute('/champions/')({
   // One lean payload: roster, per-champion skin counts (the same rows the
   // champion page counts), top skin and drought. No full skin list.
   validateSearch: (s: Record<string, unknown>) => normalizeChampionsSearch(s),
+  shouldReload: false,
   loader: () => fetchChampionsCatalog(),
   head: () => ({
     meta: [
@@ -82,17 +85,17 @@ export const Route = createFileRoute('/champions/')({
 const pill =
   'rounded-full border px-2 py-0.5 text-[11px] font-bold uppercase leading-4 tracking-wider tabular-nums'
 
-function proofLine(champion: CatalogChampionEntry, sort: ChampionsSort) {
+function proofLine(champion: CatalogChampionEntry, sort: ChampionsSort, name: string) {
   if (sort === 'drought' && champion.droughtDays !== null) {
     return <>{n(champion.droughtDays)}d since last skin</>
   }
   if (champion.topSkin) {
     return (
-      <>
-        <span className="text-(--ab-gold)">#1</span>{' '}
-        {displaySkinName(champion.topSkin.name, champion.championId)} ·{' '}
-        {n(champion.topSkin.rating)} Elo
-      </>
+      <span className="flex items-baseline gap-1">
+        <span className="shrink-0 text-(--ab-gold)">#1</span>
+        <span className="truncate">{shortChampionSkinName(champion.topSkin.name, name)}</span>
+        <span className="shrink-0">· {n(champion.topSkin.rating)} Elo</span>
+      </span>
     )
   }
   return (
@@ -128,7 +131,13 @@ function ChampionCard({
   const name = championDisplayName(champion.championId)
   const skinCount = champion.skinCount
   const badge = championDroughtBadge(champion.droughtDays, { always: sort === 'drought' })
-  const proof = compact ? compactProof(champion, sort) : proofLine(champion, sort)
+  const proof = compact ? compactProof(champion, sort) : proofLine(champion, sort, name)
+  const countLabel = `${skinCount} ${skinCount === 1 ? 'skin' : 'skins'}`
+  const drought = badge && champion.droughtDays !== null
+    ? `, ${n(champion.droughtDays)} ${champion.droughtDays === 1 ? 'day' : 'days'} since last skin`
+    : ''
+  const label = `${name} wardrobe, ${countLabel}${drought}`
+  const badgeStyle = compact ? `${pill} max-sm:px-1.5 max-sm:tracking-normal` : pill
 
   return (
     <li
@@ -138,7 +147,8 @@ function ChampionCard({
       <Link
         to="/champions/$id"
         params={{ id: champion.championId.toLowerCase() }}
-        aria-label={`${name}, ${skinCount} ${skinCount === 1 ? 'skin' : 'skins'}`}
+        aria-label={label}
+        title={label}
         className="absolute inset-0 z-0 block"
       >
         <img
@@ -160,25 +170,20 @@ function ChampionCard({
       />
       <span aria-hidden className="card-sheen" />
 
-      {/* Top row: drought badge left, skin count right. Always visible. */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-1 p-1 sm:p-2">
-        {badge ? (
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start gap-1 p-1 sm:p-2">
+        {badge && (
           <span
-            title={`${n(champion.droughtDays ?? 0)} days since last skin`}
-            className={`${pill} ${
+            className={`${badgeStyle} ${
               badge.club
                 ? 'border-(--ab-gold)/55 bg-[#050a12]/90 text-(--ab-gold)'
                 : 'border-(--ab-live)/45 bg-[#050a12]/90 text-[#8efaf0]'
-            } ${compact ? 'max-sm:hidden' : ''}`}
+            } ${compact && sort !== 'drought' ? 'max-sm:hidden' : ''}`}
           >
-            <span className="sr-only">Drought </span>
             {badge.label}
           </span>
-        ) : (
-          <span />
         )}
-        <span aria-hidden className={`${pill} border-white/12 bg-[#050a12]/90 text-[#d7deea]`}>
-          {compact ? skinCount : `${skinCount} ${skinCount === 1 ? 'skin' : 'skins'}`}
+        <span className={`${badgeStyle} ml-auto border-white/12 bg-[#050a12]/90 text-[#d7deea]`}>
+          {compact ? skinCount : countLabel}
         </span>
       </div>
 
@@ -206,7 +211,7 @@ const firstLetter = (champion: CatalogChampionEntry) =>
   championDisplayName(champion.championId).charAt(0).toUpperCase()
 
 const chip = (active: boolean) =>
-  `inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full border px-4 text-xs font-bold whitespace-nowrap transition-colors sm:text-sm ${
+  `inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1 rounded-full border px-2 text-xs font-bold whitespace-nowrap transition-colors sm:gap-2 sm:px-4 sm:text-sm ${
     active
       ? 'border-(--ab-gold)/45 bg-(--ab-gold)/14 text-(--ab-gold)'
       : 'border-white/12 bg-[#0a1220] text-[#c8d1e0] hover:border-white/25 hover:text-white'
@@ -222,14 +227,6 @@ function ChampionsPage() {
   const [density, setDensity] = useState<Density>('comfortable')
   const [hoveredLetter, setHoveredLetter] = useState<number | null>(null)
 
-  // The field is local so typing never waits on the router; the URL follows
-  // every keystroke with replace, so Back from a champion restores it.
-  const [draft, setDraft] = useState(search.q ?? '')
-  useEffect(() => {
-    const q = search.q ?? ''
-    setDraft((current) => (normalQuery(current) === q ? current : q))
-  }, [search.q])
-
   const update = (patch: Partial<ChampionsCatalogSearch>) =>
     navigate({
       search: (prev) => normalizeChampionsSearch({ ...prev, ...patch }),
@@ -237,11 +234,34 @@ function ChampionsPage() {
       resetScroll: false,
     })
 
+  // Filter immediately. Router acknowledgements must not replace newer keystrokes.
+  const [draft, setDraft] = useState(search.q ?? '')
+  const lastWrittenQ = useRef(search.q)
+  const pendingQuery = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(pendingQuery.current), [])
+  useEffect(() => {
+    if (search.q === lastWrittenQ.current) return
+    clearTimeout(pendingQuery.current)
+    lastWrittenQ.current = search.q
+    setDraft(search.q ?? '')
+  }, [search.q])
+
   const changeQuery = (value: string) => {
     setDraft(value)
-    update({ q: value })
+    clearTimeout(pendingQuery.current)
+    const q = normalQuery(value) || undefined
+    if (q === lastWrittenQ.current) return
+    const write = () => {
+      lastWrittenQ.current = q
+      void update({ q })
+    }
+    if (q) pendingQuery.current = setTimeout(write, QUERY_SYNC_MS)
+    else write()
   }
+
   const clearFilters = () => {
+    clearTimeout(pendingQuery.current)
+    lastWrittenQ.current = undefined
     setDraft('')
     navigate({
       search: (prev) => normalizeChampionsSearch({ sort: prev.sort }),
@@ -407,7 +427,7 @@ function ChampionsPage() {
         <div
           role="group"
           aria-label="Quick filters"
-          className="-mx-1 flex max-w-full gap-2 overflow-x-auto px-1 [scrollbar-width:none]"
+          className="flex max-w-full flex-wrap gap-1.5 sm:gap-2"
         >
           {CHAMPION_FILTER_OPTIONS.map((option) => {
             const active = option.value === filter

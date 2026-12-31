@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   CATALOG_PRICE_TIERS,
+  SKIN_TRAIT_OPTIONS,
   championDroughtBadge,
   championMatchesFilter,
   filterAndSortChampions,
@@ -10,7 +11,9 @@ import {
   normalizeChampionsSearch,
   normalizeSkinsSearch,
   resolveCatalogSliceBridge,
+  shortChampionSkinName,
   skinCardFactLine,
+  skinCardTag,
   skinMatchesTrait,
   type ChampionsSort,
   type SkinsCatalogSearch,
@@ -31,7 +34,7 @@ describe('catalog search parameters', () => {
     const q = 'a'.repeat(80)
     expect(normalizeSkinsSearch({
       q: '  ahri ', trait: 1350, price: '1350', line: 'k-da', year: 2024, sort: 'rating',
-    })).toEqual({ q: 'ahri', trait: '1350', price: 1350, line: 'k-da', year: '2024', sort: 'rating' })
+    })).toEqual({ q: 'ahri', price: 1350, line: 'k-da', year: '2024', sort: 'rating' })
     expect(normalizeChampionsSearch({ q: '  ' + q + 'b ', sort: 'za', filter: 'club-1000' }))
       .toEqual({ q, sort: 'za', filter: 'club-1000' })
     expect(normalizeSkinsSearch({ q: q + 'b' })).toEqual({ q })
@@ -41,6 +44,18 @@ describe('catalog search parameters', () => {
     }
     expect(hasActiveSkinFilters({ q: 'lux' })).toBe(true)
     expect(hasActiveChampionFilters({ filter: 'two-years' })).toBe(true)
+  })
+
+  it('keeps an emoji intact at the 80th code point in both lenses', () => {
+    const q = 'x'.repeat(79) + '🌙'
+    expect(normalizeSkinsSearch({ q: q + 'z' })).toEqual({ q })
+    expect(normalizeChampionsSearch({ q: q + 'z' })).toEqual({ q })
+  })
+
+  it('prefers an explicit valid price to the 1,350 RP shortcut', () => {
+    expect(normalizeSkinsSearch({ trait: '1350', price: '975' })).toEqual({ price: 975 })
+    expect(normalizeSkinsSearch({ trait: 1350, price: 390 })).toEqual({ trait: '1350' })
+    expect(normalizeSkinsSearch({ trait: 'legacy', price: 975 })).toEqual({ trait: 'legacy', price: 975 })
   })
 
   it('rejects malformed values, including arrays masquerading as scalars', () => {
@@ -164,6 +179,23 @@ describe('ranking and tier board links', () => {
     ]
     for (const search of invalid) expect(bridge(search)).toBeNull()
   })
+})
+
+it('labels Mythic+ cards with their actual rarity unless the name says Prestige', () => {
+  expect(SKIN_TRAIT_OPTIONS).toContainEqual({ value: 'prestige', label: 'Mythic+' })
+  expect(skinCardTag({ name: 'Revenant Reign Viego', rarity: 'Exalted', availability: null })).toBe('Exalted')
+  expect(skinCardTag({ name: 'Neo PAX Jax', rarity: 'Mythic', availability: 'Legacy' })).toBe('Mythic')
+  expect(skinCardTag({ name: 'Prestige Coven Akali', rarity: 'Mythic', availability: 'Legacy' })).toBe('Prestige')
+  expect(skinCardTag({ ...unknown, rarity: 'Transcendent' })).toBe('Transcendent')
+  expect(skinCardTag(beta)).toBe('Legacy')
+  expect(skinCardTag(unknown)).toBeNull()
+})
+
+it('shortens only a trailing champion name and always keeps a nonempty label', () => {
+  expect(shortChampionSkinName('Blood Moon Aatrox', 'Aatrox')).toBe('Blood Moon')
+  expect(shortChampionSkinName('True Damage Akali', 'akali')).toBe('True Damage')
+  expect(shortChampionSkinName('Birdio', 'Galio')).toBe('Birdio')
+  expect(shortChampionSkinName(' Akali', 'Akali')).toBe(' Akali')
 })
 
 it('keeps fact lines compact and badges accurate at milestone boundaries', () => {

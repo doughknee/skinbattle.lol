@@ -31,7 +31,7 @@ export const SKIN_TRAIT_OPTIONS: Option<SkinTrait>[] = [
   { value: 'legendary', label: 'Legendary+' },
   { value: '1350', label: '1,350 RP' },
   { value: 'legacy', label: 'Legacy' },
-  { value: 'prestige', label: 'Prestige' },
+  { value: 'prestige', label: 'Mythic+' },
 ]
 
 export const CATALOG_PRICE_TIERS = [520, 750, 975, 1350, 1820, 3250] as const
@@ -61,7 +61,7 @@ export const CHAMPION_FILTER_OPTIONS: Option<ChampionFilter>[] = [
 ]
 
 function query(raw: unknown) {
-  return typeof raw === 'string' ? raw.trim().slice(0, 80).trimEnd() : ''
+  return typeof raw === 'string' ? Array.from(raw.trim()).slice(0, 80).join('').trimEnd() : ''
 }
 
 function priceTier(raw: unknown) {
@@ -78,7 +78,8 @@ export function normalizeSkinsSearch(raw: Record<string, unknown>): SkinsCatalog
   const year = typeof raw.year === 'number' ? String(raw.year) : raw.year
   if (q) search.q = q
   if (sort && sort !== 'az') search.sort = sort
-  if (trait && trait !== 'all') search.trait = trait
+  // A specific price supersedes the 1,350 RP shortcut in hand-written URLs.
+  if (trait && trait !== 'all' && !(trait === '1350' && price)) search.trait = trait
   if (price) search.price = price
   if (typeof raw.line === 'string' && /^[a-z0-9-]{1,64}$/.test(raw.line)) search.line = raw.line
   if (typeof year === 'string' && /^\d{4}$/.test(year)) search.year = year
@@ -105,8 +106,9 @@ export function hasActiveChampionFilters({ q, filter = 'all' }: ChampionsCatalog
   return Boolean(q?.trim() || filter !== 'all')
 }
 
-const prestige = new Set(['Mythic', 'Exalted', 'Transcendent'])
-const premium = new Set(['Legendary', 'Ultimate', ...prestige])
+const mythic = new Set(['Mythic', 'Exalted', 'Transcendent'])
+const premium = new Set(['Legendary', 'Ultimate', ...mythic])
+const prestigeName = /\bprestige\b/i
 
 export function skinMatchesTrait(skin: CatalogSkinEntry, trait: SkinTrait): boolean {
   switch (trait) {
@@ -114,7 +116,7 @@ export function skinMatchesTrait(skin: CatalogSkinEntry, trait: SkinTrait): bool
     case 'legendary': return (skin.cost ?? 0) >= 1820 || premium.has(skin.rarity ?? '')
     case '1350': return skin.cost === 1350
     case 'legacy': return skin.availability === 'Legacy'
-    case 'prestige': return prestige.has(skin.rarity ?? '') || /\bprestige\b/i.test(skin.name)
+    case 'prestige': return mythic.has(skin.rarity ?? '') || prestigeName.test(skin.name)
   }
 }
 
@@ -206,6 +208,21 @@ export function resolveCatalogSliceBridge(
   if (year && /^\d{4}$/.test(year)) return bridge('year', year, year)
   const option = skinLines.find((item) => item.slug === line)
   return option && option.count >= 4 ? bridge('line', option.slug, option.name) : null
+}
+
+export function skinCardTag(
+  { name, rarity, availability }: Pick<CatalogSkinEntry, 'name' | 'rarity' | 'availability'>,
+): string | null {
+  if (prestigeName.test(name)) return 'Prestige'
+  if (rarity && mythic.has(rarity)) return rarity
+  return availability === 'Legacy' ? 'Legacy' : null
+}
+
+export function shortChampionSkinName(skinName: string, championName: string): string {
+  const suffix = ` ${championName}`
+  return skinName.toLowerCase().endsWith(suffix.toLowerCase())
+    ? skinName.slice(0, -suffix.length).trim() || skinName
+    : skinName
 }
 
 export function skinCardFactLine({ cost, release, sets }: Pick<CatalogSkinEntry, 'cost' | 'release' | 'sets'>): string {
