@@ -206,7 +206,15 @@ function addMissingColumns(d: DatabaseSync): void {
       columnsByTable.set(table, columns)
     }
     if (columns.has(column)) continue
-    d.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`)
+    try {
+      d.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`)
+    } catch (err) {
+      // Another process booting on the same file can add the column between
+      // the table_info read and this ALTER. Only that error is benign.
+      if (!/duplicate column name/i.test(err instanceof Error ? err.message : String(err))) {
+        throw err
+      }
+    }
     columns.add(column)
   }
 }

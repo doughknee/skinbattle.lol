@@ -85,8 +85,10 @@ function str(o: Obj, key: string, max: number): string {
   return v
 }
 
+// Optional strings: absent, null and "" all mean "not given" - callers have
+// long sent "" for an unset field (an empty name box, no restore token yet).
 function optStr(o: Obj, key: string, max: number): string | undefined {
-  if (o[key] === undefined || o[key] === null) return undefined
+  if (o[key] === undefined || o[key] === null || o[key] === '') return undefined
   return str(o, key, max)
 }
 
@@ -148,7 +150,7 @@ const SHARE_MODES: readonly ShareMode[] = ['reveal', 'hide', 'board']
 export function parseGuestInput(d: unknown): GuestInput {
   const o = plainObject(d)
   const v = o.restoreToken
-  if (v === undefined) return {}
+  if (v === undefined || v === '') return {}
   if (v === null) return { restoreToken: null }
   return { restoreToken: str(o, 'restoreToken', TOKEN_MAX) }
 }

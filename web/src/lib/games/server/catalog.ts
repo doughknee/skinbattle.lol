@@ -238,40 +238,29 @@ function championsByKey(
   return byKey
 }
 
-// A stable digest of what replaceCatalog would import: every skin id whose
-// champion Data Dragon lists, plus its name (renames must re-import too).
-// Same filter as the import, so a difference means the stored catalog is
-// behind the upstream one and nothing else.
-export function catalogFingerprint(
+type CatalogRow = [string, string, string, number, string, string, string, string, string]
+
+// The rows an upstream payload would import, one per skin id (a repeated id
+// keeps its first entry - the table's primary key could only hold one), for
+// every skin whose champion Data Dragon lists. Shared by the fingerprint and
+// the import so the two can never disagree about what "the catalog" is.
+function importableRows(
   champions: Record<string, DDragonChampion>,
   skins: Record<string, CDragonSkin>,
-): string {
+): CatalogRow[] {
   const byKey = championsByKey(champions)
-  const entries = Object.values(skins)
-    .filter((s) => byKey.has(Math.floor(s.id / 1000)))
-    .map((s) => `${s.id}:${s.name}`)
-    .sort()
-  return createHash('sha1').update(entries.join('\n')).digest('hex')
-}
-
-function replaceCatalog(
-  db: DatabaseSync,
-  champions: Record<string, DDragonChampion>,
-  skins: Record<string, CDragonSkin>,
-): void {
-  const byKey = championsByKey(champions)
-
-  // Build every row first: the size check must pass BEFORE the delete.
-  const rows: Array<[string, string, string, number, string, string, string, string, string]> = []
+  const rows = new Map<string, CatalogRow>()
   for (const skin of Object.values(skins)) {
     if (!skin || typeof skin.id !== 'number' || typeof skin.name !== 'string') continue
+    const id = String(skin.id)
+    if (rows.has(id)) continue
     // skin.id = championKey * 1000 + num. Base skins (num 0) are kept in
     // the catalog but excluded from guess pools by allCatalogSkins.
     const champ = byKey.get(Math.floor(skin.id / 1000))
     if (!champ) continue // a champion Data Dragon doesn't list this patch
     const splash = cdragonAsset(skin.splashPath)
-    rows.push([
-      String(skin.id),
+    rows.set(id, [
+      id,
       champ.id,
       champ.name,
       skin.id % 1000,
@@ -282,14 +271,41 @@ function replaceCatalog(
       cdragonAsset(skin.uncenteredSplashPath) || splash,
     ])
   }
+  return [...rows.values()]
+}
+
+// A stable digest of what replaceCatalog would import: every skin id, its
+// name (renames must re-import too) and its splash URL (so repaired artwork
+// re-imports). Same rows as the import, so a difference means the stored
+// catalog is behind the upstream one and nothing else.
+export function catalogFingerprint(
+  champions: Record<string, DDragonChampion>,
+  skins: Record<string, CDragonSkin>,
+): string {
+  const entries = importableRows(champions, skins)
+    .map((r) => `${r[0]}:${r[4]}:${r[5]}`)
+    .sort()
+  return createHash('sha1').update(entries.join('\n')).digest('hex')
+}
+
+function replaceCatalog(
+  db: DatabaseSync,
+  champions: Record<string, DDragonChampion>,
+  skins: Record<string, CDragonSkin>,
+): void {
+  // Build every row first: the size check must pass BEFORE the delete. Only
+  // distinct skins WITH artwork count toward the floor, so a payload padded
+  // with repeated ids or blank art can't pass as a full catalog.
+  const rows = importableRows(champions, skins)
+  const usable = rows.filter((r) => r[5] !== '').length
   const existingCount = skinCount(db)
   const floor = Math.max(
     MIN_CATALOG_ROWS,
     existingCount > 0 ? Math.floor(existingCount * MIN_CATALOG_RATIO) : 0,
   )
-  if (rows.length < floor) {
+  if (usable < floor) {
     throw new Error(
-      `catalog import refused: ${rows.length} skins matched, need at least ${floor} (have ${existingCount})`,
+      `catalog import refused: ${usable} skins with artwork matched, need at least ${floor} (have ${existingCount})`,
     )
   }
 
@@ -304,11 +320,13 @@ function replaceCatalog(
     db.exec('DELETE FROM catalog_skins')
     for (const row of rows) insert.run(...row)
     db.exec('COMMIT')
-    bumpCatalogVersion(db)
   } catch (err) {
-    db.exec('ROLLBACK')
+    if (db.isTransaction) db.exec('ROLLBACK')
     throw err
   }
+  // After the commit, outside the try: a failure here must not ROLLBACK a
+  // transaction that already landed.
+  bumpCatalogVersion(db)
 }
 
 const SKIN_COLUMNS = `id, champion_id AS championId, champion_name AS championName,

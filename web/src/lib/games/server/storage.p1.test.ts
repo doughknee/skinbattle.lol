@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openGamesDb } from './db'
-import { ensureCatalog, getMeta, refreshCatalog, setMeta } from './catalog'
+import { catalogFingerprint, ensureCatalog, getMeta, refreshCatalog, setMeta } from './catalog'
 import { getStreak, recordCompletion } from './streaks'
 
 describe('#4 games database open', () => {
@@ -39,6 +39,25 @@ describe('#4 games database open', () => {
     d.close()
     // Re-opening an up-to-date database must not trip on existing columns.
     openGamesDb(path).close()
+  })
+
+  it('treats a duplicate-column ALTER (concurrent boot race) as done', () => {
+    const path = join(dir, 'games.db')
+    openGamesDb(path).close() // every column already present
+    // The other process won the race: table_info (read before its ALTER
+    // landed) says username is missing, so ours hits "duplicate column name".
+    const realPrepare = DatabaseSync.prototype.prepare
+    vi.spyOn(DatabaseSync.prototype, 'prepare').mockImplementation(function (this: DatabaseSync, sql: string) {
+      if (sql === 'PRAGMA table_info(game_users)') {
+        return { all: () => [{ name: 'id' }] } as unknown as ReturnType<DatabaseSync['prepare']>
+      }
+      return realPrepare.call(this, sql)
+    })
+    const d = openGamesDb(path)
+    vi.restoreAllMocks()
+    const cols = (d.prepare('PRAGMA table_info(game_users)').all() as Array<{ name: string }>).map((c) => c.name)
+    expect(cols.filter((c) => c === 'username')).toHaveLength(1)
+    d.close()
   })
 
   it('rethrows a real migration error and closes the half-initialised handle', () => {
@@ -94,11 +113,12 @@ function upstreamSkins(n: number): Record<string, unknown> {
   return out
 }
 
-function stubUpstream(skinCount: number, version = '16.1.1') {
+function stubUpstream(skinCount: number | Record<string, unknown>, version = '16.1.1') {
+  const skins = typeof skinCount === 'number' ? upstreamSkins(skinCount) : skinCount
   const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
     if (url.endsWith('versions.json')) return Response.json([version])
     if (url.endsWith('champion.json')) return Response.json({ data: champions })
-    return Response.json(upstreamSkins(skinCount))
+    return Response.json(skins)
   })
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
@@ -185,6 +205,46 @@ describe('#2 / #20 catalog sync', () => {
     stubUpstream(40)
     await expect(ensureCatalog(d)).rejects.toThrow(/import refused/)
     expect(count(d)).toBe(0)
+  })
+
+  it('counts distinct skin ids: repeated entries cannot pad past the floor', async () => {
+    stubUpstream(200, '16.1.1')
+    await ensureCatalog(d)
+    // 400 upstream entries, but only 20 distinct ids (each repeated 20x).
+    const one = upstreamSkins(20)
+    const padded: Record<string, unknown> = {}
+    let k = 0
+    for (let rep = 0; rep < 20; rep++) {
+      for (const skin of Object.values(one)) padded[`dup-${k++}`] = skin
+    }
+    stubUpstream(padded, '16.2.1')
+    await expect(refreshCatalog(d)).rejects.toThrow(/import refused: 20 skins/)
+    expect(count(d)).toBe(200)
+  })
+
+  it('counts only skins with artwork toward the floor', async () => {
+    stubUpstream(200, '16.1.1')
+    await ensureCatalog(d)
+    const blank = upstreamSkins(200)
+    for (const skin of Object.values(blank)) (skin as { splashPath: null }).splashPath = null
+    stubUpstream(blank, '16.2.1')
+    await expect(refreshCatalog(d)).rejects.toThrow(/import refused: 0 skins with artwork/)
+    expect(count(d)).toBe(200)
+    expect(getMeta(d, 'dd_version')).toBe('16.1.1')
+  })
+
+  it('re-imports when only the artwork changes', () => {
+    const before = upstreamSkins(3) as Parameters<typeof catalogFingerprint>[1]
+    const repaired = structuredClone(before)
+    repaired['103001']!.splashPath = '/lol-game-data/assets/ASSETS/x/fixed.jpg'
+    expect(catalogFingerprint(champions, repaired)).not.toBe(catalogFingerprint(champions, before))
+  })
+
+  it('leaves no open transaction after a successful import', async () => {
+    stubUpstream(120)
+    await ensureCatalog(d)
+    expect(d.isTransaction).toBe(false)
+    expect(count(d)).toBe(120)
   })
 
   it('refuses an import that shrinks the catalog below 85% and keeps the old rows', async () => {

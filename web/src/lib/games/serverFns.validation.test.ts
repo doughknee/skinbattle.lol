@@ -49,6 +49,23 @@ describe('server function input validation', () => {
     })
   })
 
+  it('treats "" in optional string fields as not given', () => {
+    expect(parseGuestInput({ restoreToken: '' })).toEqual({})
+    expect(parseQuickBattleInput({ restoreToken: '', champion: '', skin: '' })).toEqual({
+      champion: undefined,
+      skin: undefined,
+    })
+    expect(parseTierFeedInput({ axis: '', boardId: '' })).toEqual({
+      offset: undefined,
+      axis: undefined,
+      boardId: undefined,
+    })
+    expect(parseTierShareInput({ boardId: 'daily', mode: 'hide', name: '' }).name).toBeUndefined()
+    // Required strings still refuse "".
+    bad(() => parseSkinGuess({ skinId: '' }))
+    bad(() => parseTierShareInput({ boardId: '', mode: 'hide' }))
+  })
+
   it('rejects non-object payloads', () => {
     for (const d of [null, 'x', 42, [], true]) bad(() => parseGuestInput(d))
     bad(() => parseTierFeedInput(null))
