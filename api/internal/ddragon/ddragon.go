@@ -29,6 +29,8 @@ const (
 	// current patch. Bump this whenever the stored art/columns must be rebuilt.
 	// cdragon-2: reconcile away stale Data-Dragon-only skins (broken splashes).
 	catalogRev = "cdragon-2"
+	// Keep the absolute floor and 90% threshold in sync with seed/import.js.
+	minCatalogSkins = 100
 )
 
 var httpClient = &http.Client{Timeout: 60 * time.Second}
@@ -98,11 +100,11 @@ func resolveVersion(ctx context.Context, pinned string) (string, error) {
 }
 
 func catalogCurrent(champions, skins int, stored, rev, version string) bool {
-	return champions > 0 && skins > 0 && stored == version && rev == catalogRev
+	return champions > 0 && skins >= minCatalogSkins && stored == version && rev == catalogRev
 }
 
 func validateSkinCount(present, existing int) error {
-	if present == 0 || (existing > 0 && present < int(float64(existing)*0.9)) {
+	if present < minCatalogSkins || present*10 < existing*9 {
 		return fmt.Errorf("incomplete catalog: %d skins received, %d existing", present, existing)
 	}
 	return nil

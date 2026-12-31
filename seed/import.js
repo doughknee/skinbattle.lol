@@ -27,6 +27,7 @@ const CDRAGON_BASE =
 // api/internal/ddragon (catalogRev). Bump to rebuild stored art.
 // cdragon-2: reconcile away stale Data-Dragon-only skins (broken splashes).
 const CATALOG_REV = 'cdragon-2';
+const MIN_CATALOG_SKINS = 100; // Matches api/internal/ddragon.minCatalogSkins
 
 if (!process.env.DATABASE_URL) {
   console.error('DATABASE_URL is required');
@@ -141,11 +142,11 @@ async function main() {
   const version = await resolveVersion();
   const lastVersion = await getMeta('ddragon_version');
   const lastRev = await getMeta('catalog_rev');
-  const { rows: [{ count, has_skins }] } = await pool.query(
-    'SELECT count(*)::int AS count, EXISTS (SELECT 1 FROM skins) AS has_skins FROM champions',
+  const { rows: [{ count, skin_count }] } = await pool.query(
+    'SELECT count(*)::int AS count, (SELECT count(*)::int FROM skins) AS skin_count FROM champions',
   );
 
-  if (count > 0 && has_skins && lastVersion === version && lastRev === CATALOG_REV) {
+  if (count > 0 && skin_count >= MIN_CATALOG_SKINS && lastVersion === version && lastRev === CATALOG_REV) {
     console.log(
       `already at Data Dragon ${version} rev ${CATALOG_REV} (${count} champions); nothing to sync.`,
     );
@@ -182,7 +183,7 @@ async function main() {
       ids.add(String(skin.id));
     }
     const present = [...ids];
-    if (present.length < 100 || present.length < Math.floor(existingCount * 0.9)) {
+    if (present.length < MIN_CATALOG_SKINS || present.length * 10 < existingCount * 9) {
       throw new Error(`Incomplete catalog: ${present.length} skins received, ${existingCount} existing`);
     }
     // Migration 0008 removed legacy votes. Protect them on older databases.

@@ -221,11 +221,23 @@ func (c *Client) DeleteUser(ctx context.Context, logtoUserID string) error {
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode == http.StatusNoContent || resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusNotFound {
+	if resp.StatusCode == http.StatusNoContent || resp.StatusCode == http.StatusOK {
 		log.Printf("logto: deleted user %s", logtoUserID)
 		return nil
 	}
 
-	raw, _ := io.ReadAll(resp.Body)
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return fmt.Errorf("read delete user response: %w", err)
+	}
+	if resp.StatusCode == http.StatusNotFound {
+		// Only Logto can confirm a missing user. A proxy or bad route can also return 404.
+		var result struct {
+			Code string `json:"code"`
+		}
+		if json.Unmarshal(raw, &result) == nil && (result.Code == "entity.not_exists" || result.Code == "entity.not_found") {
+			return nil
+		}
+	}
 	return fmt.Errorf("delete user %s: status %d: %s", logtoUserID, resp.StatusCode, string(raw))
 }

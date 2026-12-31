@@ -58,8 +58,10 @@ func TestSkinIDMath(t *testing.T) {
 }
 
 func TestCatalogCurrentRequiresSkins(t *testing.T) {
-	if catalogCurrent(1, 0, "patch", catalogRev, "patch") || !catalogCurrent(1, 1, "patch", catalogRev, "patch") {
-		t.Fatal("startup must sync an empty catalog, even when metadata matches")
+	for _, count := range []int{0, 1, 99, 100} {
+		if catalogCurrent(1, count, "patch", catalogRev, "patch") != (count >= 100) {
+			t.Errorf("unexpected startup decision for %d skins with matching metadata", count)
+		}
 	}
 }
 
@@ -68,7 +70,8 @@ func TestMinimumSkinCount(t *testing.T) {
 		present, existing int
 		valid             bool
 	}{
-		{0, 0, false}, {0, 1, false}, {1, 0, true}, {89, 100, false}, {90, 100, true}, {90, 101, true},
+		{0, 0, false}, {1, 0, false}, {99, 0, false}, {100, 0, true},
+		{90, 101, false}, {180, 200, true}, {180, 201, false}, {181, 201, true},
 	} {
 		if (validateSkinCount(tc.present, tc.existing) == nil) != tc.valid {
 			t.Errorf("unexpected guard result: %+v", tc)
@@ -106,36 +109,40 @@ func TestSyncRollbackAndVoteProtection(t *testing.T) {
 	pool := testutil.Postgres(t)
 	original := httpClient
 	defer func() { httpClient = original }()
-	source := &catalogTransport{count: 20}
+	source := &catalogTransport{count: 1}
 	httpClient = &http.Client{Transport: source}
 	mustExec(ctx, t, pool, `INSERT INTO champions(id) VALUES ('Ahri')`)
 	mustExec(ctx, t, pool, `INSERT INTO seed_meta(key,value) VALUES ('ddragon_version','p1'),('catalog_rev',$1)`, catalogRev)
-	// Metadata matches, but the empty table still needs to be populated.
+	// Matching metadata must not mask an empty table or allow a truncated import.
+	if err := Sync(ctx, pool, "p1"); err == nil {
+		t.Fatal("accepted a single skin on an empty database")
+	}
+	source.count = 201
 	if err := Sync(ctx, pool, "p1"); err != nil {
 		t.Fatal(err)
 	}
 	mustExec(ctx, t, pool, `CREATE TABLE user_skin_votes(skin_id text REFERENCES skins(id) ON DELETE CASCADE);
-		INSERT INTO user_skin_votes(skin_id) VALUES('103019');
+		INSERT INTO user_skin_votes(skin_id) VALUES('103200');
 		UPDATE seed_meta SET value='previous' WHERE key='catalog_rev'`)
-	for _, n := range []int{0, 17} {
+	for _, n := range []int{0, 180} {
 		source.count = n
 		if err := Sync(ctx, pool, "p2"); err == nil {
-			t.Fatalf("accepted %d of 20 skins", n)
+			t.Fatalf("accepted %d of 201 skins", n)
 		}
 		var intact bool
-		if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM skins)=20 AND
+		if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM skins)=201 AND
 			(SELECT value FROM seed_meta WHERE key='ddragon_version')='p1' AND
 			(SELECT value FROM seed_meta WHERE key='catalog_rev')='previous'`).Scan(&intact); err != nil || !intact {
 			t.Fatalf("failed rollback: %v", err)
 		}
 	}
-	source.count = 18
+	source.count = 181
 	if err := Sync(ctx, pool, "p2"); err != nil {
 		t.Fatal(err)
 	}
 	var ok bool
-	if err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM user_skin_votes WHERE skin_id='103019')
-		AND NOT EXISTS(SELECT 1 FROM skins WHERE id='103018')`).Scan(&ok); err != nil || !ok {
+	if err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM user_skin_votes WHERE skin_id='103200')
+		AND NOT EXISTS(SELECT 1 FROM skins WHERE id='103199')`).Scan(&ok); err != nil || !ok {
 		t.Fatalf("legacy vote or prune result incorrect: %v", err)
 	}
 }

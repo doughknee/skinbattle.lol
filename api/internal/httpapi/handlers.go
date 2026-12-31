@@ -332,15 +332,16 @@ func (h *handlers) deleteUser(w http.ResponseWriter, r *http.Request) {
 	// Once Logto has deleted the account, finish locally even if the client disconnects.
 	deleteCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
 	defer cancel()
+	// Block token replay immediately, even if the local transaction fails.
+	h.authMW.InvalidateCache(user.Sub)
+	if err := h.cache.MarkDeleted(deleteCtx, user.Sub); err != nil {
+		// Still attempt the durable tombstone if Redis is down.
+		log.Printf("cache.MarkDeleted: %v", err)
+	}
 	if err := h.store.DeleteUser(deleteCtx, user.LocalID, user.Sub); err != nil {
 		log.Printf("store.DeleteUser: %v", err)
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
-	}
-	h.authMW.InvalidateCache(user.Sub)
-	if err := h.cache.MarkDeleted(deleteCtx, user.Sub); err != nil {
-		// Postgres is authoritative even if Redis is down.
-		log.Printf("cache.MarkDeleted: %v", err)
 	}
 
 	writeJSON(w, http.StatusOK, map[string]string{

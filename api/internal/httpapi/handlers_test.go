@@ -22,14 +22,15 @@ import (
 
 type accountStub struct {
 	*store.Store
-	events  []string
-	deleted string
+	events    []string
+	deleted   string
+	deleteErr error
 }
 
 func (s *accountStub) DeleteUser(_ context.Context, id int64, sub string) error {
 	s.events = append(s.events, fmt.Sprintf("local:%d", id))
 	s.deleted = sub
-	return nil
+	return s.deleteErr
 }
 
 func (s *accountStub) ChampionExists(_ context.Context, id string) (bool, error) {
@@ -66,6 +67,9 @@ func managementAPI(t *testing.T, s *accountStub, status int) *logto.Client {
 	mux.HandleFunc("DELETE /api/users/{subject}", func(w http.ResponseWriter, r *http.Request) {
 		s.events = append(s.events, "remote:"+r.PathValue("subject"))
 		w.WriteHeader(status)
+		if status == http.StatusNotFound {
+			fmt.Fprint(w, `{"code":"entity.not_exists"}`)
+		}
 	})
 	mux.HandleFunc("PATCH /api/users/sub", func(w http.ResponseWriter, r *http.Request) {
 		var profile logto.UserProfile
@@ -146,8 +150,8 @@ func TestPatchMeAvatarAndRevert(t *testing.T) {
 	}
 }
 
-func TestDeleteUserPersistsTombstones(t *testing.T) {
-	pool := testutil.Postgres(t)
+func deletionCache(t *testing.T) *cache.Client {
+	t.Helper()
 	url := os.Getenv("TEST_REDIS_URL")
 	if url == "" {
 		t.Skip("set TEST_REDIS_URL to test Redis tombstones")
@@ -156,7 +160,28 @@ func TestDeleteUserPersistsTombstones(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.Close()
+	t.Cleanup(func() { _ = c.Close() })
+	return c
+}
+
+func TestDeleteUserBlocksReplayOnLocalFailure(t *testing.T) {
+	c := deletionCache(t)
+	sub := rand.Text()
+	defer c.Delete(t.Context(), "deleted:"+sub)
+	endpoint, token := testutil.Issuer(t, sub)
+	s := &accountStub{deleteErr: errors.New("postgres unavailable")}
+	h := &handlers{store: s, logto: managementAPI(t, s, 204), cache: c}
+	if got := authenticated(t, h, endpoint, token, "DELETE", ""); got != 500 || s.deleted != sub {
+		t.Fatalf("local deletion: status %d, attempted subject %q", got, s.deleted)
+	}
+	if got := authenticated(t, h, endpoint, token, "DELETE", ""); got != 401 {
+		t.Fatalf("replayed token after failed transaction: %d", got)
+	}
+}
+
+func TestDeleteUserPersistsTombstones(t *testing.T) {
+	pool := testutil.Postgres(t)
+	c := deletionCache(t)
 	ctx := t.Context()
 	sub := rand.Text()
 	defer c.Delete(ctx, "deleted:"+sub)
