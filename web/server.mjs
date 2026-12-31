@@ -244,7 +244,7 @@ const publicPages = new Set([
 
 export function publicSsrCacheControl(pathname, search) {
   if (search !== '') return null
-  if (!publicPages.has(pathname) && !/^\/(champions|rankings)\/[a-zA-Z0-9_-]+$/.test(pathname)) {
+  if (!publicPages.has(pathname) && !/^\/(champions|rankings|skins)\/[a-zA-Z0-9_-]+$/.test(pathname)) {
     return null
   }
   return 'public, max-age=0, s-maxage=30, stale-while-revalidate=300'

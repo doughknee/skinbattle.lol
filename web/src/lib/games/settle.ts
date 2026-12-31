@@ -135,6 +135,36 @@ export function rankingShareText(opts: {
   return lines.join('\n')
 }
 
+// One skin's share: where it stands in its own wardrobe and overall, and
+// the ask. Built from the dossier's own loader data, so the share can never
+// claim a rank the page does not print. No link: shareOrCopy owns it.
+export function skinShareText(opts: {
+  name: string
+  championName: string
+  championRank: number | null // null = never battled
+  championTotal: number // the champion's ownable skins
+  globalRank: number | null
+  ratedTotal: number
+  battles: number
+  state: RankingState
+}): string {
+  const n = (v: number) => v.toLocaleString('en-US')
+  if (opts.championRank === null || opts.globalRank === null || opts.battles <= 0) {
+    return `${opts.name} hasn't been through a battle yet. Cast the first vote, no account needed:`
+  }
+  const overall = `#${n(opts.globalRank)} of ${n(opts.ratedTotal)} overall`
+  const standing =
+    opts.championTotal <= 1
+      ? `${opts.championName}'s only skin, ${overall}`
+      : `#${opts.championRank} of ${n(opts.championTotal)} ${opts.championName} skins, ${overall}`
+  const fought = `${n(opts.battles)} ${opts.battles === 1 ? 'battle' : 'battles'}`
+  const ask =
+    opts.state === 'settled'
+      ? `Settled after ${fought}. Think the community got it wrong? Vote, no account needed:`
+      : `Early ranking after ${fought}. Your vote could move it, no account needed:`
+  return `${opts.name}: ${standing}.\n${ask}`
+}
+
 // ─── the arrival ────────────────────────────────────────────────────────────
 
 export type PageType =

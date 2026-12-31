@@ -543,6 +543,40 @@ export interface RankingsIndex {
 
 // ─── Skin pages (stable URLs) ───────────────────────────────────────────────
 
+// A wardrobe-mate as the dossier's rival cards show it: art, its place in
+// the champion's own ranking, and the verified facts a card line prints.
+export interface SkinPeerCard {
+  skinId: string
+  name: string
+  slug: string
+  splashUrl: string
+  championName: string
+  rank: number // champion rank among rated non-base skins
+  rating: number
+  battles: number
+  cost: number | null
+  release: string | null
+  rarity: string | null
+  availability: string | null
+}
+
+// A skin from the same line, possibly another champion's. Global rank,
+// because a line spans wardrobes.
+export interface SkinLinePeer {
+  skinId: string
+  name: string
+  slug: string
+  championName: string
+  splashUrl: string
+  globalRank: number | null // null = never battled
+  rating: number | null
+  cost: number | null
+  release: string | null
+}
+
+// Anonymous by construction: the same slug renders the same HTML for every
+// visitor, so the edge may cache it. The viewer's own take is fetched on the
+// client (SkinPersonalTake) after hydration.
 export interface SkinPageState {
   skinId: string
   slug: string // canonical - loaders redirect non-canonical spellings here
@@ -570,22 +604,56 @@ export interface SkinPageState {
   // Skins catalogued, base looks (num 0) excluded - the same denominator
   // /skins and the champion pages count.
   catalogTotal: number
+  // Place in its own wardrobe: 1-indexed among the champion's rated non-base
+  // skins, same rule as the OG card. null = unrated.
+  championRank: number | null
+  championRatedTotal: number // the champion's rated non-base skins
+  championTotal: number // the champion's ownable (non-base) skins
+  // Heads behind this skin's battles (members + guests). An aggregate count
+  // only: no id leaves the server. 0 when unrated.
+  votersCount: number
   // The dossier's verdict, built server-side from this skin's own band and
-  // its own voters so head() and the body quote one sentence. Voter counts
-  // stay on the server: only the prose crosses.
+  // its own voters so head() and the body quote one sentence.
   answer: AnswerBlock
-  // Wardrobe neighbours, for readers and for crawl depth.
+  // Neighbours in the champion's rated wardrobe. `leader` is #1 only when
+  // neither this skin nor `above` already is, so no card repeats.
+  rivals: {
+    above: SkinPeerCard | null
+    below: SkinPeerCard | null
+    leader: SkinPeerCard | null
+  }
+  // Wardrobe neighbours in release order (wrapping), for readers and for
+  // crawl depth. Empty for a one-skin champion.
   related: {
     skinId: string
     name: string
     slug: string
     splashUrl: string
+    rank: number | null // champion rank, null = unrated
+    rating: number | null
+    cost: number | null
+    release: string | null
+    rarity: string | null
+    availability: string | null
   }[]
-  personal: {
-    rating: number
-    battles: number
-    gap: number | null // vs community; null when the skin is unranked
+  // Other skins in this skin's primary (non-Legacy) line. null = no line or
+  // no other members.
+  linePeers: {
+    line: string
+    lineSlug: string
+    skins: SkinLinePeer[]
   } | null
+}
+
+// The viewer's own read of one skin, fetched client-side so the dossier HTML
+// stays anonymous. null from the server = no known viewer, or one who has
+// never battled this skin.
+export interface SkinPersonalTake {
+  rating: number
+  battles: number
+  gap: number | null // vs community; null when the skin is unranked
+  championRank: number | null // in the viewer's own ratings of this wardrobe
+  championRated: number // wardrobe skins the viewer has rated
   guestToken: string
 }
 

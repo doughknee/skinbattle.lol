@@ -27,6 +27,7 @@ import type {
   RoadmapState,
   SettleHubState,
   SkinPageState,
+  SkinPersonalTake,
   SplashdleState,
   SharedTierListState,
   TierFeedState,
@@ -131,13 +132,24 @@ export const fetchRankingsIndex = createServerFn({ method: 'GET' }).handler(
   },
 )
 
-// Skin pages are read-only (peekUser - viewing never mints a user). Returns
-// null for unknown slugs/ids; the route turns that into a 404.
-export const fetchSkinPage = createServerFn({ method: 'POST' })
-  .inputValidator((d: GuestInput & { slug: string }) => d)
+// Skin pages are anonymous GETs: no cookie, no restore token, nothing about
+// the viewer in the HTML, so /skins/$slug can be edge-cached like the
+// champion pages. Returns null for unknown slugs/ids; the route 404s.
+export const fetchSkinPage = createServerFn({ method: 'GET' })
+  .inputValidator((d: { slug: string }) => d)
   .handler(async ({ data }): Promise<SkinPageState | null> => {
     const { skinPageState } = await import('./server/skinpage')
-    return skinPageState(data.slug, data.restoreToken)
+    return skinPageState(data.slug)
+  })
+
+// The viewer's own take on one skin, fetched by the dossier after hydration.
+// Read-only (peekUser - never mints a guest); null when nobody is known or
+// the viewer has never battled the skin.
+export const fetchSkinPersonalTake = createServerFn({ method: 'POST' })
+  .inputValidator((d: GuestInput & { skinId: string; championId: string }) => d)
+  .handler(async ({ data }): Promise<SkinPersonalTake | null> => {
+    const { skinPersonalTake } = await import('./server/skinpage')
+    return skinPersonalTake(data.skinId, data.restoreToken)
   })
 
 // Home page state: the daily hero slide set + live community numbers.

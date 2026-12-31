@@ -216,7 +216,7 @@ describe('public HTML cache', () => {
   it.each([
     '/champions', '/champions/akali', '/rankings/all', '/rankings/drought',
     '/rankings/price-975', '/rankings/line-k-da', '/rankings/year-2026',
-    '/rankings/champion-akali', '/skins',
+    '/rankings/champion-akali', '/skins', '/skins/star-guardian-akali-84007', '/skins/84007',
     '/methodology', '/roadmap', '/releases', '/privacy', '/terms',
   ])('sets the shared policy on GET and HEAD for %s', async (path) => {
     expect(await header(path)).toBe(policy)
@@ -228,7 +228,8 @@ describe('public HTML cache', () => {
   it.each([
     '/', '/battle', '/battle/splashdle', '/profile', '/api/skins', '/_serverFn/foo',
     '/callback', '/og/test', '/img/480/a.webp', '/champions/akali?tab=1',
-    '/champions/a/b', '/rankings/', '/skins/star-guardian-akali', '/skins/a%2Fb', '/skins/a/b',
+    '/champions/a/b', '/rankings/', '/skins/', '/skins/star-guardian-akali-84007?ref=1',
+    '/skins/a%2Fb', '/skins/a/b',
   ])('leaves %s uncached', async (path) => {
     expect(await header(path)).toBeNull()
     expect(await header(path, { headers: { cookie } })).toBeNull()
