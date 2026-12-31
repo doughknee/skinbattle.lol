@@ -1,5 +1,7 @@
+import { faLock } from '@fortawesome/free-solid-svg-icons'
 import { useAuth } from '~/lib/useAuth'
 import { btnPrimary } from '~/lib/ui'
+import { StatePanel } from './EmptyState'
 
 // Centered "sign in to continue" gate, shared by auth-only pages.
 export default function AuthPrompt({
@@ -11,12 +13,14 @@ export default function AuthPrompt({
 }) {
   const { login } = useAuth()
   return (
-    <div className="animate-fade-up container mx-auto px-6 pt-28 min-h-[70vh] flex flex-col items-center justify-center text-center">
-      <h1 className="font-serif text-4xl font-bold text-gold2 mb-3">{title}</h1>
-      <p className="text-lg text-grey1 mb-10 max-w-md">{message}</p>
-      <button onClick={login} className={btnPrimary}>
-        Sign In
-      </button>
+    <div className="mx-auto flex min-h-[70vh] max-w-2xl items-center px-4 pt-28 pb-16 sm:px-6">
+      <StatePanel icon={faLock}>
+        <h1 className="ab-page-title">{title}</h1>
+        <p className="mt-3 mb-8 max-w-md text-(--ab-dim) sm:text-lg">{message}</p>
+        <button onClick={login} className={`${btnPrimary} w-full sm:w-auto`}>
+          Sign In
+        </button>
+      </StatePanel>
     </div>
   )
 }

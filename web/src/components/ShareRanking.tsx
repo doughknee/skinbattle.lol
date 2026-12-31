@@ -73,7 +73,7 @@ export default function ShareRanking({
       onClick={share}
       disabled={busy}
       aria-label={`Share the ${title} ranking`}
-      className={btnSecondarySm}
+      className={`${btnSecondarySm} min-w-44 max-w-full focus-visible:outline-offset-[-3px]!`}
     >
       <FontAwesomeIcon icon={copied ? faCheck : faShareNodes} className="h-4" />
       {copied ? 'Copied' : 'Share ranking'}

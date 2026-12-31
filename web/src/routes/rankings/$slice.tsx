@@ -169,6 +169,10 @@ function DatasetDetails({
 
 // ─── slice picker ───────────────────────────────────────────────────────────
 
+const activePill = 'bg-(--ab-gold) text-(--ab-base) font-bold focus-visible:outline-black!'
+const inactivePill = 'bg-[#0b1524] border border-[#c8aa6e]/25 font-semibold text-gold1 hover:border-(--ab-gold) hover:bg-(--ab-gold)/10'
+const pillBase = 'ab-cut-sm flex min-h-11 max-w-full items-center gap-2 px-3 text-sm transition-colors duration-150 focus-visible:outline-offset-[-3px]!'
+
 function PickChip({
   link,
   current,
@@ -176,7 +180,7 @@ function PickChip({
 }: {
   link: SliceLink
   current: string
-  onPick: () => void
+  onPick?: () => void
 }) {
   const active = link.slice === current
   return (
@@ -185,15 +189,11 @@ function PickChip({
       params={{ slice: link.slice }}
       onClick={onPick}
       aria-current={active ? 'page' : undefined}
-      className={`flex min-h-8 max-w-full items-center gap-1.5 px-2.5 text-xs font-bold outline -outline-offset-1 transition duration-150 ${
-        active
-          ? 'bg-gold5/40 text-gold1 outline-gold2'
-          : 'bg-hextech-black/40 text-gold1 outline-icon/25 hover:bg-gold5/25 hover:outline-gold2/70'
-      }`}
+      className={`${pillBase} sm:min-h-9 ${active ? activePill : inactivePill}`}
     >
-      {link.label}
+      <span className="min-w-0 [overflow-wrap:anywhere]">{link.label}</span>
       {link.count > 0 && (
-        <span className={active ? 'font-normal text-gold1' : 'font-normal text-grey1'}>
+        <span className={active ? 'font-normal' : 'font-normal text-(--ab-dim)'}>
           {link.count}
         </span>
       )}
@@ -280,11 +280,7 @@ function SliceBar({
           params={{ slice: 'all' }}
           onClick={close}
           aria-current={current === 'all' ? 'page' : undefined}
-          className={`flex min-h-11 items-center px-3 text-sm font-bold outline -outline-offset-1 transition duration-150 ${
-            current === 'all'
-              ? 'bg-gold5/40 text-gold1 outline-gold2'
-              : 'bg-hextech-black/40 text-gold1 outline-icon/30 hover:bg-gold5/25 hover:outline-gold2/70'
-          }`}
+          className={`${pillBase} ${current === 'all' ? activePill : inactivePill}`}
         >
           Full ranking
         </Link>
@@ -300,12 +296,12 @@ function SliceBar({
                 setOpenKey(isOpen ? null : g.key)
               }}
               aria-expanded={isOpen}
-              className={`flex min-h-11 max-w-full cursor-pointer items-center gap-2 px-3 text-sm font-bold outline -outline-offset-1 transition duration-150 ${
+              className={`${pillBase} cursor-pointer ${
                 isActive
-                  ? 'bg-gold5/40 text-gold1 outline-gold2'
+                  ? activePill
                   : isOpen
-                    ? 'bg-hextech-black/60 text-gold1 outline-gold2/70'
-                    : 'bg-hextech-black/40 text-gold1 outline-icon/30 hover:bg-gold5/25 hover:outline-gold2/70'
+                    ? 'border border-(--ab-gold) bg-[#101c30] font-semibold text-gold1'
+                    : inactivePill
               }`}
             >
               {isActive && currentLabel ? (
@@ -318,7 +314,7 @@ function SliceBar({
               )}
               <FontAwesomeIcon
                 icon={faChevronDown}
-                className={`h-3 text-gold2 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
+                className={`h-3 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
               />
             </button>
           )
@@ -326,7 +322,7 @@ function SliceBar({
       </div>
 
       {open && (
-        <div className="animate-pop absolute inset-x-0 top-full z-30 mt-2 max-h-96 overflow-y-auto bg-hextech-black/95 p-4 shadow-2xl outline outline-gold2/30 -outline-offset-1 backdrop-blur">
+        <div className="ab-cut-sm animate-pop absolute inset-x-0 top-full z-30 mt-2 max-h-96 overflow-y-auto border border-(--ab-line) bg-[#0a1322] p-4 [overflow-wrap:anywhere]">
           {open.searchable && (
             <div className="relative mb-3">
               <FontAwesomeIcon
@@ -339,7 +335,7 @@ function SliceBar({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={`Find a ${open.name.toLowerCase()}…`}
-                className="h-10 w-full bg-hextech-black/60 pl-9 pr-3 text-sm text-gold1 outline outline-icon/30 -outline-offset-1 placeholder:text-grey1 focus:outline-gold2"
+                className="ab-cut-sm min-h-11 w-full border border-white/15 bg-(--ab-base) pl-9 pr-3 text-base text-gold1 placeholder:text-(--ab-dim) focus:border-(--ab-gold) focus-visible:outline-offset-[-3px]! sm:text-sm"
               />
             </div>
           )}
@@ -404,39 +400,24 @@ function SliceDirectory({
             <details
               key={g.key}
               open={hasCurrent}
-              className="bg-hextech-black/30 px-4 py-2.5 outline outline-icon/15 -outline-offset-1"
+              className="ab-cut-sm group border border-(--ab-line) bg-[#0a1322] open:border-(--ab-gold)/45"
             >
-              <summary className="cursor-pointer select-none text-sm font-bold text-gold1 marker:text-gold2">
+              <summary className="min-h-11 flex cursor-pointer select-none items-center px-4 text-sm font-bold text-gold1 transition-colors hover:text-(--ab-gold) focus-visible:outline-offset-[-3px]! [&::-webkit-details-marker]:hidden">
                 {g.name}
                 <span className="ml-1.5 font-normal text-grey1">
                   {links.length}
                 </span>
+                <FontAwesomeIcon
+                  icon={faChevronDown}
+                  className="ml-auto h-3 text-(--ab-gold) transition-transform group-open:rotate-180"
+                />
               </summary>
-              <ul className="mt-3 flex flex-wrap gap-1.5">
-                {links.map((link) => {
-                  const active = link.slice === current
-                  return (
-                    <li key={link.slice}>
-                      <Link
-                        to="/rankings/$slice"
-                        params={{ slice: link.slice }}
-                        aria-current={active ? 'page' : undefined}
-                        className={`flex items-center gap-1 px-2 py-1 text-xs outline -outline-offset-1 transition duration-150 ${
-                          active
-                            ? 'bg-gold5/40 text-gold1 outline-gold2'
-                            : 'bg-hextech-black/40 text-gold1 outline-icon/20 hover:bg-gold5/20 hover:text-gold1 hover:outline-gold2/60'
-                        }`}
-                      >
-                        {link.label}
-                        {link.count > 0 && (
-                          <span className={active ? 'text-gold1' : 'text-grey1'}>
-                            {link.count}
-                          </span>
-                        )}
-                      </Link>
-                    </li>
-                  )
-                })}
+              <ul className="flex flex-wrap gap-2 px-4 pt-1 pb-4">
+                {links.map((link) => (
+                  <li key={link.slice} className="min-w-0 max-w-full">
+                    <PickChip link={link} current={current} />
+                  </li>
+                ))}
               </ul>
             </details>
           )
@@ -616,7 +597,7 @@ function RankingSlicePage() {
                   ) : (
                     <Link
                       to={crumb.path}
-                      className="inline-flex min-h-6 items-center transition duration-150 hover:text-gold1"
+                      className="inline-flex min-h-11 items-center transition duration-150 hover:text-gold1"
                     >
                       {crumb.name}
                     </Link>
@@ -712,7 +693,7 @@ function RankingSlicePage() {
         {state.slice !== 'all' && (
           <Link
             to="/settle"
-            className="py-3 text-sm font-bold text-(--ab-gold) underline underline-offset-4 transition-colors hover:text-white"
+            className="inline-flex min-h-11 items-center text-sm font-bold text-(--ab-gold) underline underline-offset-4 transition-colors hover:text-white"
           >
             <FontAwesomeIcon icon={faFlaskVial} className="mr-1.5 h-3.5" />
             Rankings that need you

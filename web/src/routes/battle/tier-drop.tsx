@@ -44,6 +44,7 @@ import {
   faXmark,
 } from '@fortawesome/free-solid-svg-icons'
 import { usePostHog } from '~/lib/posthog'
+import { btnGoldChamferSm, btnSecondarySm } from '~/lib/ui'
 import ErrorState from '~/components/ErrorState'
 import {
   completedDailyIds,
@@ -148,6 +149,15 @@ export const Route = createFileRoute('/battle/tier-drop')({
 
 const TIERS: TierName[] = ['S', 'A', 'B', 'C', 'D']
 const MIN_PLACED = 4
+
+const primaryAction = `${btnGoldChamferSm} cta-sheen`
+const iconAction = 'ab-cut-sm flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center border border-(--ab-line) bg-[#0b1524] text-(--ab-dim) transition-colors hover:border-(--ab-gold) hover:text-(--ab-gold) focus-visible:outline-offset-[-3px]!'
+const field = 'ab-cut-sm min-h-11 w-full border border-white/15 bg-(--ab-base) py-2 pr-3 text-base text-gold1 placeholder:text-(--ab-dim) focus:border-(--ab-gold) focus-visible:outline-offset-[-3px]! sm:text-sm'
+const panel = 'ab-cut-sm border border-(--ab-line) bg-[#0a1322]'
+
+// Give the background the cut corners so tiles can drag outside their zone.
+const zoneFrame = 'ab-cut-sm pointer-events-none absolute inset-0 border transition-colors duration-150'
+const idleZone = 'border-(--ab-line) bg-[#0a1322]'
 
 // Classic tier colors, kept muted enough to sit on the hextech canvas.
 const TIER_TONE: Record<TierName, string> = {
@@ -259,7 +269,7 @@ function DraggableTile({
             }
       }
       transition={{ type: 'spring', stiffness: 520, damping: 30 }}
-      className={`group relative aspect-square w-[4.5rem] shrink-0 overflow-hidden bg-hextech-black/60 md:w-20 ${
+      className={`group relative aspect-square min-h-11 w-[4.5rem] shrink-0 overflow-hidden bg-hextech-black/60 md:w-20 ${
         locked ? 'cursor-pointer' : 'cursor-grab touch-none'
       }`}
       title={
@@ -429,8 +439,8 @@ function TierListLanding({ state }: { state: TierListState }) {
   const dailyTitle = state.board.title.replace(/^Rank /, '')
   const splash = state.board.skins[0]?.splashUrl
   const done = !!state.submitted
-  const actionCard = 'group flex items-center gap-4 border border-(--ab-line) bg-linear-to-br from-grey3/90 to-hextech-black p-5 text-left shadow-[inset_0_1px_0_var(--ab-line)] transition-[border-color,box-shadow] hover:border-gold2 hover:shadow-glow disabled:opacity-50'
-  const actionIcon = 'ab-cut-sm grid size-11 shrink-0 place-items-center border border-gold2/45 bg-gold5/25 text-(--ab-gold) transition-colors group-hover:bg-gold5/50'
+  const actionCard = 'ab-cut-sm group flex min-h-11 min-w-0 items-center gap-4 border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] p-5 text-left transition-colors hover:border-(--ab-gold) focus-visible:outline-offset-[-3px]! disabled:opacity-50'
+  const actionIcon = 'ab-cut-sm grid size-11 shrink-0 place-items-center border border-(--ab-gold)/40 bg-(--ab-gold)/10 text-(--ab-gold) transition-colors group-hover:bg-(--ab-gold)/20'
 
   return (
     <div className="container mx-auto max-w-3xl px-6 pt-28 pb-16">
@@ -719,7 +729,7 @@ function RandomCase({
               <div
                 key={i}
                 style={{ width: CARD_W }}
-                className={`flex h-32 shrink-0 flex-col items-center justify-center gap-2 border bg-hextech-black/60 px-2 text-center transition-[transform,box-shadow,opacity] duration-300 ${AXIS_TONE[item.axis]} ${
+                className={`ab-cut-sm flex h-32 shrink-0 flex-col items-center justify-center gap-2 border bg-[#0a1322] px-2 text-center transition-[transform,box-shadow,opacity] duration-300 ${AXIS_TONE[item.axis]} ${
                   landed && i === TARGET_INDEX
                     ? 'scale-110 shadow-[0_0_28px_rgba(214,170,74,0.55)]'
                     : landed
@@ -761,6 +771,7 @@ function Builder({
 }) {
   const posthog = usePostHog()
   const sweep = useDailySweep()
+  const reduce = useReducedMotion()
   const [board, setBoard] = useState<TierBoard>(initialBoard)
   const [challengeActive, setChallengeActive] = useState(true)
   // Start in results mode when the player already ranked this board.
@@ -1011,6 +1022,7 @@ function Builder({
     [result],
   )
   const locked = result !== null
+  const pulseSubmit = !reduce && placedCount >= MIN_PLACED && !submitting
 
   return (
     <>
@@ -1018,7 +1030,7 @@ function Builder({
       <GameBreadcrumb label="Tier Drop" completedIds={completedDailyIds(sweep)} />
       {banner}
       <header className="animate-fade-up mb-6">
-        <div className="mb-2 flex items-center justify-between gap-3">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm font-semibold uppercase tracking-[0.3em] text-gold2">
             <FontAwesomeIcon icon={faLayerGroup} className="mr-2 h-3.5" />
             Tier Drop
@@ -1037,7 +1049,7 @@ function Builder({
               whileTap={{ scale: 0.85 }}
               title={muted ? 'Unmute sounds' : 'Mute sounds'}
               aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
-              className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center text-grey1 outline outline-icon/20 -outline-offset-1 transition-colors duration-150 hover:text-gold1 hover:outline-gold2/60"
+              className={iconAction}
             >
               <FontAwesomeIcon
                 icon={muted ? faVolumeXmark : faVolumeHigh}
@@ -1046,7 +1058,7 @@ function Builder({
             </motion.button>
           </div>
         </div>
-        <h1 className="ab-page-title">
+        <h1 className="ab-page-title [overflow-wrap:anywhere]">
           {board.title}
         </h1>
         {locked ? (
@@ -1058,7 +1070,7 @@ function Builder({
             <p className="mt-2 text-sm text-grey1">{board.subtitle}</p>
             <button
               onClick={openPicker}
-              className="group mt-3 inline-flex min-h-11 min-w-11 cursor-pointer items-center gap-2 text-sm font-semibold text-gold2 transition-colors duration-150 hover:text-gold1"
+              className={`${btnSecondarySm} group mt-3`}
             >
               <FontAwesomeIcon icon={faLayerGroup} className="h-3.5" />
               Rank a different set
@@ -1117,16 +1129,18 @@ function Builder({
                 ref={(el) => {
                   zonesRef.current.set(t, el)
                 }}
-                className={`flex min-h-[5.5rem] md:min-h-[6rem] flex-1 flex-wrap content-center items-center gap-2 p-2 outline -outline-offset-1 transition-colors duration-300 ${
-                  locked
-                    ? 'bg-hextech-black/40 outline-icon/15'
-                    : flash?.tier === t
-                      ? 'bg-gold5/30 outline-gold1'
-                      : hoverZone === t
-                        ? 'bg-gold5/15 outline-gold1'
-                        : 'bg-hextech-black/40 outline-icon/15'
-                }`}
+                className="relative flex min-h-[5.5rem] min-w-0 flex-1 flex-wrap content-center items-center gap-2 p-2 md:min-h-[6rem]"
               >
+                <span
+                  aria-hidden
+                  className={`${zoneFrame} ${
+                    !locked && flash?.tier === t
+                      ? 'border-(--ab-gold) bg-(--ab-gold)/30'
+                      : !locked && hoverZone === t
+                        ? 'border-(--ab-gold) bg-(--ab-gold)/15'
+                        : idleZone
+                  }`}
+                />
                 {placed[t].map((id) => {
                   const s = byId.get(id)
                   return s ? (
@@ -1143,7 +1157,7 @@ function Builder({
                   ) : null
                 })}
                 {placed[t].length === 0 && (
-                  <span className="px-2 text-xs text-grey1">
+                  <span className="relative px-2 text-xs text-grey1">
                     {locked ? 'Empty' : 'drop here'}
                   </span>
                 )}
@@ -1167,12 +1181,14 @@ function Builder({
             ref={(el) => {
               zonesRef.current.set('tray', el)
             }}
-            className={`flex min-h-[5.5rem] md:min-h-[6rem] flex-wrap content-start gap-2 p-2 outline -outline-offset-1 transition-colors duration-150 ${
-              hoverZone === 'tray'
-                ? 'bg-gold5/10 outline-gold1'
-                : 'bg-hextech-black/30 outline-icon/15'
-            }`}
+            className="relative flex min-h-[5.5rem] flex-wrap content-start gap-2 p-2 md:min-h-[6rem]"
           >
+            <span
+              aria-hidden
+              className={`${zoneFrame} ${
+                hoverZone === 'tray' ? 'border-(--ab-gold) bg-(--ab-gold)/10' : idleZone
+              }`}
+            />
             {unplaced.map((s) => (
               <DraggableTile
                 key={s.skinId}
@@ -1184,7 +1200,7 @@ function Builder({
               />
             ))}
             {unplaced.length === 0 && (
-              <span className="px-2 py-4 text-xs text-grey1">
+              <span className="relative px-2 py-4 text-xs text-grey1">
                 All placed. Submit when you're happy.
               </span>
             )}
@@ -1215,7 +1231,7 @@ function Builder({
               <motion.button
                 onClick={rankAnother}
                 whileTap={{ scale: 0.97 }}
-                className="flex cursor-pointer items-center gap-2 bg-gold5/20 px-6 py-3 font-serif text-lg font-bold text-gold1 outline outline-gold2/60 -outline-offset-1 transition duration-150 hover:bg-gold5/30 hover:outline-gold1"
+                className={primaryAction}
               >
                 <FontAwesomeIcon icon={faRotate} className="h-4" />
                 Rank another
@@ -1223,7 +1239,7 @@ function Builder({
               <motion.button
                 onClick={openPicker}
                 whileTap={{ scale: 0.97 }}
-                className="flex cursor-pointer items-center gap-2 bg-hextech-black/50 px-5 py-3 font-serif text-lg font-bold text-gold2 outline outline-icon/25 -outline-offset-1 transition duration-150 hover:text-gold1 hover:outline-gold2/60"
+                className={primaryAction}
               >
                 <FontAwesomeIcon icon={faLayerGroup} className="h-4" />
                 Pick a set
@@ -1255,23 +1271,19 @@ function Builder({
               }}
               disabled={placedCount < MIN_PLACED || submitting}
               animate={
-                placedCount >= MIN_PLACED && !submitting
+                pulseSubmit
                   ? {
-                      boxShadow: [
-                        '0 0 0px rgba(214,170,74,0)',
-                        '0 0 22px rgba(214,170,74,0.45)',
-                        '0 0 0px rgba(214,170,74,0)',
-                      ],
+                      filter: ['brightness(1)', 'brightness(1.12)', 'brightness(1)'],
                     }
-                  : { boxShadow: '0 0 0px rgba(214,170,74,0)' }
+                  : { filter: 'brightness(1)' }
               }
               transition={
-                placedCount >= MIN_PLACED && !submitting
+                pulseSubmit
                   ? { duration: 1.8, repeat: Infinity, ease: 'easeInOut' }
                   : { duration: 0.2 }
               }
               whileTap={{ scale: 0.97 }}
-              className="flex cursor-pointer items-center gap-2 bg-gold5/20 px-6 py-3 font-serif text-lg font-bold text-gold1 outline outline-gold2/60 -outline-offset-1 transition-colors duration-150 hover:bg-gold5/30 hover:outline-gold1 disabled:cursor-not-allowed disabled:opacity-40"
+              className={primaryAction}
             >
               <FontAwesomeIcon icon={faCheck} className="h-4" />
               {submitting
@@ -1356,7 +1368,7 @@ function SkinZoom({
         onClick={onClose}
         aria-label="Close"
         title="Close (Esc)"
-        className="absolute right-4 top-4 flex min-h-11 min-w-11 cursor-pointer items-center justify-center bg-hextech-black/60 text-grey1 outline outline-icon/30 -outline-offset-1 transition duration-150 hover:text-gold1 hover:outline-icon"
+        className={`${iconAction} absolute right-4 top-4`}
       >
         <FontAwesomeIcon icon={faXmark} className="h-5" />
       </button>
@@ -1367,7 +1379,7 @@ function SkinZoom({
         transition={{ type: 'spring', stiffness: 300, damping: 28 }}
         src={skin.splashUrl}
         alt={`${skin.name} splash art`}
-        className="max-h-[60vh] max-w-full object-contain shadow-2xl outline outline-gold5/60 -outline-offset-1"
+        className="ab-cut max-h-[60vh] max-w-full border border-(--ab-line) object-contain shadow-2xl"
       />
 
       <div className="text-center">
@@ -1390,7 +1402,7 @@ function SkinZoom({
             </p>
           )}
           {compare.hotTake && (
-            <span className="flex items-center gap-1 bg-blue5/30 px-2 py-0.5 text-[11px] font-bold text-blue1 outline outline-blue3/50 -outline-offset-1">
+            <span className="ab-tier-badge ab-cut-sm flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold text-blue1">
               <FontAwesomeIcon icon={faBolt} className="h-3" />
               Hot take
             </span>
@@ -1406,7 +1418,7 @@ function SkinZoom({
               key={t}
               onClick={() => onPlace(t)}
               aria-label={`Place in tier ${t}`}
-              className={`flex h-11 w-11 cursor-pointer items-center justify-center font-serif text-lg font-bold outline -outline-offset-1 transition duration-150 hover:scale-110 ${TIER_TONE[t]} ${
+              className={`ab-cut-sm flex min-h-11 w-11 cursor-pointer items-center justify-center font-serif text-lg font-bold outline -outline-offset-2 focus-visible:outline-offset-[-4px]! transition duration-150 hover:scale-110 ${TIER_TONE[t]} ${
                 currentTier === t ? 'outline-2 outline-gold1' : 'outline-transparent'
               }`}
             >
@@ -1416,7 +1428,7 @@ function SkinZoom({
           {currentTier && (
             <button
               onClick={() => onPlace(null)}
-              className="flex h-11 cursor-pointer items-center gap-1.5 bg-hextech-black/60 px-3 text-sm font-bold text-grey1 outline outline-icon/30 -outline-offset-1 transition duration-150 hover:text-gold1 hover:outline-gold2"
+              className={btnSecondarySm}
             >
               <FontAwesomeIcon icon={faRotate} className="h-3.5" />
               Tray
@@ -1506,7 +1518,7 @@ function BoardPicker({
             onClick={onClose}
           />
           <motion.div
-            className="relative flex h-[85vh] max-h-[85vh] w-full max-w-lg flex-col bg-hextech-black outline outline-gold2/40 -outline-offset-1 sm:h-[38rem]"
+            className="ab-cut relative flex h-[85dvh] max-h-[85dvh] w-full max-w-lg flex-col border border-(--ab-gold)/45 bg-linear-to-br from-[#101c30] to-[#060b14] shadow-2xl sm:h-[38rem]"
             initial={{ opacity: 0, scale: 0.96, y: 28 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 28 }}
@@ -1524,7 +1536,7 @@ function BoardPicker({
               <button
                 onClick={onClose}
                 aria-label="Close"
-                className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center text-grey1 transition-colors hover:text-gold1"
+                className={iconAction}
               >
                 <FontAwesomeIcon icon={faXmark} className="h-4" />
               </button>
@@ -1538,14 +1550,14 @@ function BoardPicker({
                     setTab(t.key)
                     setQ('')
                   }}
-                  className={`relative min-h-11 min-w-11 cursor-pointer px-3 py-1.5 text-sm font-semibold transition-colors duration-150 ${
-                    tab === t.key ? 'text-gold1' : 'text-grey1 hover:text-gold2'
+                  className={`relative min-h-11 min-w-11 cursor-pointer px-3 py-1.5 text-sm font-bold transition-colors duration-150 focus-visible:outline-offset-[-3px]! ${
+                    tab === t.key ? 'text-(--ab-base) focus-visible:outline-black!' : 'text-(--ab-dim) hover:text-(--ab-gold)'
                   }`}
                 >
                   {tab === t.key && (
                     <motion.span
                       layoutId="picker-tab"
-                      className="absolute inset-0 bg-gold5/25 outline outline-gold2/60 -outline-offset-1"
+                      className="ab-cut-sm absolute inset-0 bg-(--ab-gold)"
                       transition={{ type: 'spring', stiffness: 420, damping: 34 }}
                     />
                   )}
@@ -1570,7 +1582,7 @@ function BoardPicker({
                     value={q}
                     onChange={(e) => setQ(e.target.value)}
                     placeholder={`Search ${tab === 'champions' ? 'champions' : 'lines'}…`}
-                    className="w-full bg-hextech-black/60 py-2 pl-9 pr-3 text-sm text-gold1 outline outline-icon/30 -outline-offset-1 placeholder:text-grey1 focus:outline-gold2"
+                    className={`${field} pl-9`}
                   />
                 </div>
               </motion.div>
@@ -1590,7 +1602,7 @@ function BoardPicker({
                   transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
                 >
                   {filtered.length === 0 ? (
-                    <p className="py-12 text-center text-sm text-grey1">
+                    <p className="py-12 text-center text-sm text-grey1 [overflow-wrap:anywhere]">
                       {needle ? `Nothing matches “${q.trim()}”.` : 'No sets here yet.'}
                     </p>
                   ) : (
@@ -1600,7 +1612,7 @@ function BoardPicker({
                           <button
                             disabled={busy}
                             onClick={() => onPick(o.boardId)}
-                            className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 bg-hextech-black/40 px-3 py-2 text-left text-sm text-gold1 outline outline-icon/15 -outline-offset-1 transition-colors duration-150 hover:bg-gold5/15 hover:outline-gold2/60 disabled:cursor-wait disabled:opacity-50"
+                            className={`${panel} flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left text-sm text-gold1 transition-colors hover:border-(--ab-gold) hover:bg-(--ab-gold)/10 focus-visible:outline-offset-[-3px]! disabled:cursor-wait disabled:opacity-50`}
                           >
                             <span className="truncate font-semibold">{o.label}</span>
                             <span className="shrink-0 text-xs tabular-nums text-grey1">
@@ -1831,7 +1843,7 @@ function VerdictSummary({ rows }: { rows: TierResultRow[] }) {
       initial={{ opacity: 0, y: -8, scale: 0.97 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ type: 'spring', stiffness: 260, damping: 22 }}
-      className="mb-6 bg-hextech-black/40 p-4 text-center outline outline-gold5/40 -outline-offset-1"
+      className={`${panel} mb-6 p-4 text-center`}
     >
         <p className="font-serif text-lg font-extrabold text-gold1">
           You agree with the community on{' '}
@@ -1869,7 +1881,7 @@ function TierShowcase({ ranking }: { ranking: SharedRankingRow[] }) {
             >
               {t}
             </span>
-            <div className="flex min-h-[3.75rem] flex-1 flex-wrap content-center items-center gap-2 bg-hextech-black/40 p-2 outline outline-icon/15 -outline-offset-1">
+            <div className={`${panel} flex min-h-[3.75rem] min-w-0 flex-1 flex-wrap content-center items-center gap-2 p-2`}>
               {skins.map((r) => (
                 <button
                   key={r.skinId}
@@ -1881,7 +1893,7 @@ function TierShowcase({ ranking }: { ranking: SharedRankingRow[] }) {
                     })
                   }
                   title={`${r.name}: click to zoom`}
-                  className="aspect-square w-14 shrink-0 cursor-zoom-in overflow-hidden outline outline-icon/25 -outline-offset-1 transition duration-150 hover:outline-gold2 md:w-16"
+                  className="ab-cut-sm aspect-square min-h-11 w-14 shrink-0 cursor-zoom-in overflow-hidden border border-white/15 transition-colors hover:border-(--ab-gold) focus-visible:outline-offset-[-3px]! md:w-16"
                 >
                   <img
                     src={skinThumb(r.splashUrl, 160)}
@@ -1923,7 +1935,7 @@ function RevealView({
           <FontAwesomeIcon icon={faShareNodes} className="mr-2 h-3.5" />
           Shared tier list
         </p>
-        <h1 className="ab-page-title">
+        <h1 className="ab-page-title [overflow-wrap:anywhere]">
           {name ? `${name}'s Tier List` : 'A Shared Tier List'}
         </h1>
         <p className="mt-2 text-sm text-grey1">
@@ -1938,7 +1950,7 @@ function RevealView({
       <div className="mt-8 flex justify-center">
         <button
           onClick={onStart}
-          className="flex cursor-pointer items-center gap-2 bg-gold5/20 px-6 py-3 font-serif text-lg font-bold text-gold1 outline outline-gold2/60 -outline-offset-1 transition duration-150 hover:bg-gold5/30 hover:outline-gold1"
+          className={primaryAction}
         >
           <FontAwesomeIcon icon={faLayerGroup} className="h-4" />
           Rank it yourself
@@ -1950,7 +1962,7 @@ function RevealView({
 
 function ShareNotice({ children }: { children: ReactNode }) {
   return (
-    <div className="mb-6 flex items-center gap-2 bg-gold5/10 px-4 py-3 text-sm text-gold1 outline outline-gold2/40 -outline-offset-1">
+    <div className={`${panel} mb-6 flex items-center gap-2 px-4 py-3 text-sm text-gold1 [overflow-wrap:anywhere]`}>
       <FontAwesomeIcon icon={faShareNodes} className="h-3.5 shrink-0 text-gold2" />
       <span>{children}</span>
     </div>
@@ -1986,9 +1998,6 @@ function SharedTierList({ shared }: { shared: SharedTierListState }) {
   return <Builder initialBoard={shared.board} challenge={challenge} banner={banner} />
 }
 
-const ACTION_BTN =
-  'flex min-h-11 min-w-11 cursor-pointer items-center gap-2 bg-hextech-black/60 px-4 py-2 text-sm font-bold text-grey1 no-underline outline outline-icon/30 -outline-offset-1 transition duration-150 hover:text-gold1 hover:outline-gold2 disabled:cursor-not-allowed disabled:opacity-50'
-
 function Choice({
   active,
   onClick,
@@ -2003,10 +2012,10 @@ function Choice({
   return (
     <button
       onClick={onClick}
-      className={`flex cursor-pointer items-start gap-2.5 px-3 py-2 text-left outline -outline-offset-1 transition duration-150 ${
+      className={`flex min-h-11 min-w-0 cursor-pointer items-start gap-2.5 px-3 py-2 text-left transition duration-150 focus-visible:outline-offset-[-3px]! ${
         active
-          ? 'bg-gold5/25 outline-gold1'
-          : 'bg-hextech-black/40 outline-icon/20 hover:outline-icon/50'
+          ? 'ab-cut-sm border border-(--ab-gold) bg-(--ab-gold)/10'
+          : `${panel} hover:border-(--ab-gold)/70`
       }`}
       aria-pressed={active}
     >
@@ -2014,8 +2023,8 @@ function Choice({
       <span
         className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[11px] ${
           active
-            ? 'bg-gold1 text-hextech-black'
-            : 'text-transparent outline outline-icon/40 -outline-offset-1'
+            ? 'bg-(--ab-gold) text-(--ab-base)'
+            : 'border border-white/25 text-transparent'
         }`}
       >
         <FontAwesomeIcon icon={faCheck} />
@@ -2131,7 +2140,7 @@ function SharePanel({
           <motion.button
             onClick={() => setOpen(true)}
             whileTap={{ scale: 0.97 }}
-            className="flex cursor-pointer items-center gap-2 bg-gold5/20 px-6 py-3 font-serif text-lg font-bold text-gold1 outline outline-gold2/60 -outline-offset-1 transition duration-150 hover:bg-gold5/30 hover:outline-gold1"
+            className={primaryAction}
           >
             <FontAwesomeIcon icon={faShareNodes} className="h-4" />
             Share this
@@ -2140,7 +2149,7 @@ function SharePanel({
       ) : (
         <motion.section
           key="share-panel"
-          className="mt-8 overflow-hidden bg-hextech-black/40 p-4 outline outline-icon/15 -outline-offset-1"
+          className={`${panel} mt-8 overflow-hidden p-4`}
           initial={{ opacity: 0, y: 16, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 12, transition: { duration: 0.18 } }}
@@ -2160,7 +2169,7 @@ function SharePanel({
           onChange={(e) => setName(e.target.value)}
           maxLength={40}
           placeholder="Your name"
-          className="w-full max-w-xs bg-hextech-black/60 px-3 py-2 text-sm text-gold1 outline outline-icon/30 -outline-offset-1 focus:outline-gold2"
+          className={`${field} max-w-xs pl-3`}
         />
       </label>
 
@@ -2206,15 +2215,15 @@ function SharePanel({
       </AnimatePresence>
 
       <div className="flex flex-wrap gap-2">
-        <button onClick={shareLink} disabled={busy} className={ACTION_BTN}>
-          <FontAwesomeIcon icon={faLink} className="h-3.5 text-gold2" />
+        <button onClick={shareLink} disabled={busy} className={primaryAction}>
+          <FontAwesomeIcon icon={faLink} className="h-3.5" />
           {canShare ? 'Share link' : 'Copy link'}
         </button>
-        <button onClick={downloadImage} disabled={busy} className={ACTION_BTN}>
+        <button onClick={downloadImage} disabled={busy} className={btnSecondarySm}>
           <FontAwesomeIcon icon={faDownload} className="h-3.5 text-gold2" />
           Download image
         </button>
-        <button onClick={copyImage} disabled={busy} className={ACTION_BTN}>
+        <button onClick={copyImage} disabled={busy} className={btnSecondarySm}>
           <FontAwesomeIcon icon={faImage} className="h-3.5 text-gold2" />
           Copy image
         </button>

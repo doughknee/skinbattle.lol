@@ -6,7 +6,6 @@ import {
   faFlaskVial,
   faShuffle,
 } from '@fortawesome/free-solid-svg-icons'
-import PageHeader from '~/components/PageHeader'
 import ErrorState from '~/components/ErrorState'
 import { canonicalLink, ogMeta } from '~/lib/games/ogMeta'
 import { fetchMethodology } from '~/lib/games/serverFns'
@@ -70,10 +69,10 @@ const day = (iso: string | null): string | null =>
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="animate-fade-up mt-12">
-      <h2 className="mb-3 font-serif text-2xl font-bold text-gold2">
+      <h2 className="mb-3 font-serif text-2xl font-bold text-(--ab-gold)">
         {title}
       </h2>
-      <div className="space-y-4 text-grey1 [&_b]:text-gold1 [&_b]:font-semibold">
+      <div className="space-y-4 leading-relaxed text-(--ab-dim) [&_b]:text-gold1 [&_b]:font-semibold">
         {children}
       </div>
     </section>
@@ -94,25 +93,25 @@ function ExampleRow({
   note: string
 }) {
   return (
-    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 bg-hextech-black/40 p-4 outline outline-icon/20 -outline-offset-2">
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 ab-cut-sm border border-white/10 bg-[#0a1322] p-4 tabular-nums">
       <p className="w-full font-serif font-bold text-gold1 sm:w-44">{name}</p>
-      <p className="text-sm text-grey1">
+      <p className="text-sm text-(--ab-dim)">
         {before} <FontAwesomeIcon icon={faArrowRight} className="mx-1 h-3" />{' '}
         <b className="font-semibold text-gold1">{after}</b>{' '}
-        <span className="font-serif font-bold text-gold2">({delta})</span>
+        <span className="font-bold text-(--ab-live)">({delta})</span>
       </p>
-      <p className="w-full text-xs text-grey1">{note}</p>
+      <p className="w-full text-xs text-(--ab-dim)">{note}</p>
     </div>
   )
 }
 
 function Figure({ label, value }: { label: string; value: string }) {
   return (
-    <div className="bg-hextech-black/30 p-4 text-center outline outline-icon/20 -outline-offset-2">
-      <p className="font-serif text-2xl font-bold text-gold1">
+    <div className="ab-cut-sm border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] flex flex-col justify-center px-2 py-4 text-center sm:p-5">
+      <p className="text-xl font-extrabold tabular-nums text-(--ab-gold) [text-shadow:0_0_14px_#ffbd4a55] sm:text-2xl">
         {value}
       </p>
-      <p className="mt-1 text-xs uppercase tracking-widest text-grey1">
+      <p className="mt-1 text-xs font-bold uppercase tracking-wider text-(--ab-dim)">
         {label}
       </p>
     </div>
@@ -145,15 +144,15 @@ function AnswerSample({
     block.confidence === 'confident'
       ? 'text-gold1'
       : block.confidence === 'provisional'
-        ? 'text-blue1'
-        : 'text-grey1'
+        ? 'text-(--ab-live)'
+        : 'text-(--ab-dim)'
   return (
-    <div className="bg-hextech-black/40 p-4 outline outline-icon/20 -outline-offset-2">
-      <p className="text-xs uppercase tracking-widest text-grey1">
+    <div className="ab-cut-sm border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] p-4 tabular-nums">
+      <p className="text-xs font-bold uppercase tracking-wide text-(--ab-dim)">
         {caption} · <span className={tone}>{block.confidence}</span>
       </p>
-      <p className="mt-2 text-grey1">{block.answer}</p>
-      <p className="mt-1 text-sm text-grey1">{block.basis}</p>
+      <p className="mt-2 text-slate-100">{block.answer}</p>
+      <p className="mt-1 text-sm text-(--ab-dim)">{block.basis}</p>
     </div>
   )
 }
@@ -170,16 +169,21 @@ function MethodologyPage() {
   const hasRatings = s.ratedSkins > 0
 
   return (
-    <div className="container mx-auto max-w-3xl px-6 pt-28 pb-16">
-      <PageHeader
-        eyebrow="Methodology"
-        title="How the rankings work"
-        subtitle="Every skin starts at 1500. Every battle moves two numbers. This page is the full accounting: where the data comes from, how it is computed, and how much confidence it has earned."
-        className="mb-4"
-      />
+    <div className="container mx-auto max-w-3xl px-4 pt-24 pb-16 sm:px-6 md:pt-28">
+      <header className="animate-fade-up mb-8 max-w-3xl">
+        <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-(--ab-gold) sm:text-sm sm:tracking-[0.28em]">
+          Methodology
+        </p>
+        <h1 className="ab-page-title">How the rankings work</h1>
+        <p className="mt-3 text-(--ab-dim) sm:text-lg">
+          Every skin starts at 1500. Every battle moves two numbers. This page
+          is the full accounting: where the data comes from, how it is computed,
+          and how much confidence it has earned.
+        </p>
+      </header>
 
-      <section className="animate-fade-up mt-8 bg-blue5/30 p-5 outline outline-blue3/40 -outline-offset-2">
-        <p className="text-grey1">
+      <section className="animate-fade-up mt-8 ab-cut-sm border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] border-l-2 border-l-(--ab-live) p-5 leading-relaxed tabular-nums sm:p-6">
+        <p className="text-(--ab-dim)">
           SkinBattle ranks League of Legends skins from{' '}
           <b className="font-semibold text-gold1">votes cast by its visitors</b>
           . There is no editorial list, no critic score, and no paid placement.
@@ -192,7 +196,7 @@ function MethodologyPage() {
           catalog.
         </p>
         {hasRatings && (
-          <p className="mt-3 text-sm text-grey1">
+          <p className="mt-3 text-sm text-(--ab-dim)">
             That is a median of{' '}
             <b className="font-semibold text-gold1">
               {n(s.medianBattles)} battles per rated skin
@@ -286,11 +290,11 @@ function MethodologyPage() {
         </p>
       </Section>
 
-      <section className="animate-fade-up mt-12 bg-blue5/30 p-5 outline outline-blue3/40 -outline-offset-2">
-        <h2 className="font-serif text-2xl font-bold text-blue1">
+      <section className="animate-fade-up mt-12 ab-cut-sm border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] border-l-2 border-l-(--ab-live) p-5 leading-relaxed tabular-nums sm:p-6">
+        <h2 className="font-serif text-2xl font-bold text-(--ab-live)">
           A worked example: the upset
         </h2>
-        <p className="mt-2 text-grey1">
+        <p className="mt-2 text-(--ab-dim)">
           Elementalist Lux sits at 1620, with a narrow band
           (± 70). Pool Party Graves just hit the arena at 1430, still wobbly (±
           300). The math expects Lux to win about 3 times in 4. You pick Graves.
@@ -311,7 +315,7 @@ function MethodologyPage() {
             note="A narrow band keeps the loss small."
           />
         </div>
-        <p className="mt-4 text-sm text-grey1">
+        <p className="mt-4 text-sm text-(--ab-dim)">
           If Lux had won instead she would have gained about 4 points and Graves
           would have dropped about 14. Expected results barely move the needle.
           Upsets are where rankings are made.
@@ -350,7 +354,7 @@ function MethodologyPage() {
           a rating can shift on a day nobody battled that skin: the room got
           smarter about everyone.
         </p>
-        <p className="text-sm text-grey1">
+        <p className="text-sm text-(--ab-dim)">
           For the stats-minded: live updates are Elo-style with a
           confidence-scaled K; the recount is a Bradley-Terry model fit by
           minorization-maximization over the raw match log, with one virtual win
@@ -361,22 +365,23 @@ function MethodologyPage() {
       </Section>
 
       <Section title="What the ± actually is">
-        <p>
+        <p className="ab-cut-sm border border-white/10 bg-[#0a1322] p-4 tabular-nums">
           After a recount, a skin's band is set directly by how much evidence it
-          has: <b>± 350 ÷ √(weighted battles)</b>, floored at ± 60. It is a sample
+          has: <strong className="text-(--ab-live)">± 350 ÷ √(weighted battles)</strong>,
+          floored at ± 60. It is a sample
           size wearing different clothes, and it is the single most useful number
           on this site.
         </p>
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[24rem] text-left text-sm">
-            <thead className="text-xs uppercase tracking-widest text-grey1">
+        <div className="ab-cut-sm border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] px-3 sm:px-5">
+          <table className="w-full text-left text-sm leading-snug tabular-nums">
+            <thead className="text-xs font-bold uppercase tracking-wide text-(--ab-dim)">
               <tr>
-                <th className="py-2 pr-4 font-normal">Weighted battles</th>
-                <th className="py-2 pr-4 font-normal">Band</th>
-                <th className="py-2 font-normal">What it supports</th>
+                <th className="py-3 pr-2 sm:pr-5">Weighted battles</th>
+                <th className="py-3 pr-2 sm:pr-5">Band</th>
+                <th className="py-3">What it supports</th>
               </tr>
             </thead>
-            <tbody className="text-grey1">
+            <tbody className="text-(--ab-dim)">
               {[
                 ['1', '± 350', 'Nothing. This is the starting band.'],
                 ['3', '± 202', 'A page worth showing. Not an order.'],
@@ -387,11 +392,11 @@ function MethodologyPage() {
                 ],
                 ['34', '± 60', 'The narrowest possible band.'],
               ].map(([votes, band, means]) => (
-                <tr key={band} className="border-t border-icon/20">
-                  <td className="py-2 pr-4 font-serif font-bold text-gold1">
+                <tr key={band} className="border-t border-(--ab-line)">
+                  <td className="py-3 pr-2 font-bold text-slate-100 sm:pr-5">
                     {votes}
                   </td>
-                  <td className="py-2 pr-4 font-serif font-bold text-gold2">
+                  <td className="py-3 pr-2 font-bold whitespace-nowrap text-(--ab-gold) sm:pr-5">
                     {band}
                   </td>
                   <td className="py-2">{means}</td>
@@ -407,7 +412,7 @@ function MethodologyPage() {
           back in front of voters.
         </p>
         {s.tightestBand !== null && s.widestBand !== null && (
-          <p className="text-sm text-grey1">
+          <p className="text-sm text-(--ab-dim)">
             Today the site's bands run from ± {n(s.tightestBand)} at the
             tightest to ± {n(s.widestBand)} at the widest.
           </p>
@@ -420,18 +425,18 @@ function MethodologyPage() {
           all three conditions. A skin page applies the same checks to that
           skin’s own record.
         </p>
-        <ul className="list-disc space-y-3 pl-5">
-          <li>
+        <ul className="space-y-3 [&_b]:block [&_b]:mb-1">
+          <li className="ab-cut-sm border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] p-4 tabular-nums">
             <b>Uncertainty of ±{MAX_CONFIDENT_UNCERTAINTY} Elo or less.</b>{' '}
             About {confidentWeighted} weighted battles can bring a skin inside
             that band. Its position can still change as votes come in.
           </li>
-          <li>
+          <li className="ab-cut-sm border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] p-4 tabular-nums">
             <b>At least {MIN_CONFIDENT_BATTLES} battles.</b> Each head-to-head
             appearance or placement on a submitted Tier Drop board counts once
             toward this total, regardless of its weight in the rating.
           </li>
-          <li>
+          <li className="ab-cut-sm border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] p-4 tabular-nums">
             <b>At least {MIN_CONFIDENT_VOTERS} separate voters after weighting.</b>{' '}
             A member counts once and a signed-out visitor counts as half,
             however often they vote on that skin. So {MIN_CONFIDENT_VOTERS} members
@@ -499,7 +504,7 @@ function MethodologyPage() {
             total={12}
           />
         </div>
-        <p className="mt-4 text-sm text-grey1">
+        <p className="mt-4 text-sm text-(--ab-dim)">
           If no skin has battle data, the page names no leader.
         </p>
       </Section>
@@ -527,29 +532,29 @@ function MethodologyPage() {
           and can be wrong or go stale. Ratings cannot be "corrected" — they are
           whatever the votes say — but if a skin's facts are wrong, or a page
           states something this methodology does not support, say so on the{' '}
-          <Link to="/roadmap" className="text-gold2 underline">
+          <Link to="/roadmap" className="text-(--ab-gold) underline underline-offset-2 hover:text-gold1">
             roadmap
           </Link>{' '}
           and it gets fixed.
         </p>
-        <p className="text-sm text-grey1">
+        <p className="text-sm text-(--ab-dim)">
           SkinBattle is an independent fan project. It is not endorsed by Riot
           Games and does not sell skins.
         </p>
       </Section>
 
-      <div className="animate-fade-up mt-14 flex flex-wrap items-center gap-3 border-t border-icon/20 pt-8">
-        <p className="w-full text-grey1 sm:w-auto sm:flex-1">
+      <div className="animate-fade-up mt-14 flex flex-wrap items-center gap-3 border-t border-(--ab-line) pt-8">
+        <p className="w-full text-(--ab-dim) sm:w-auto sm:flex-1">
           The model is hungry. Feed it.
         </p>
-        <Link to="/battle" className={btnPrimarySm}>
+        <Link to="/battle" className={`${btnPrimarySm} min-h-11 w-full sm:w-auto`}>
           <FontAwesomeIcon icon={faShuffle} className="h-4" />
           Battle now
         </Link>
         <Link
           to="/rankings/$slice"
           params={{ slice: 'all' }}
-          className={btnSecondarySm}
+          className={`${btnSecondarySm} min-h-11 w-full sm:w-auto`}
         >
           <FontAwesomeIcon icon={faFlaskVial} className="h-4" />
           See the rankings

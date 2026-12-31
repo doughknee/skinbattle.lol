@@ -14,10 +14,9 @@ import {
   faTrophy,
   faWandMagicSparkles,
 } from '@fortawesome/free-solid-svg-icons'
-import PageHeader from '~/components/PageHeader'
 import ErrorState from '~/components/ErrorState'
 import { fetchRoadmap } from '~/lib/games/serverFns'
-import { btnPrimarySm, btnSecondarySm } from '~/lib/ui'
+import { btnChip, btnPrimarySm, btnSecondarySm } from '~/lib/ui'
 
 export const Route = createFileRoute('/roadmap')({
   loader: () => fetchRoadmap(),
@@ -49,11 +48,11 @@ export const Route = createFileRoute('/roadmap')({
 
 function StatChip({ label, value }: { label: string; value: string }) {
   return (
-    <div className="bg-hextech-black/30 p-4 text-center outline outline-icon/20 -outline-offset-2">
-      <p className="font-serif text-2xl font-bold text-gold1 md:text-3xl">
+    <div className="ab-cut-sm border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] flex flex-col justify-center px-2 py-4 text-center sm:p-5">
+      <p className="text-xl font-extrabold tabular-nums text-(--ab-gold) [text-shadow:0_0_14px_#ffbd4a55] sm:text-2xl md:text-3xl">
         {value}
       </p>
-      <p className="mt-1 text-xs uppercase tracking-widest text-grey1">
+      <p className="mt-1 text-xs font-bold uppercase tracking-wider text-(--ab-dim)">
         {label}
       </p>
     </div>
@@ -75,10 +74,10 @@ function Meter({
 }) {
   const pct = Math.max(0, Math.min(100, (value / goal) * 100))
   return (
-    <div className="bg-hextech-black/30 p-5 outline outline-icon/20 -outline-offset-2">
+    <div className="ab-cut-sm border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h3 className="font-serif text-lg font-bold text-gold1">{title}</h3>
-        <p className="text-sm text-grey1">{detail}</p>
+        <p className="text-sm font-semibold tabular-nums text-(--ab-live)">{detail}</p>
       </div>
       <div
         role="progressbar"
@@ -86,14 +85,14 @@ function Meter({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-label={title}
-        className="mt-3 h-3 bg-hextech-black/60 outline outline-icon/30 -outline-offset-1"
+        className="mt-4 h-2.5 bg-[#263449]"
       >
         <div
-          className="h-full bg-gradient-to-r from-gold5 to-gold2"
+          className="h-full bg-linear-to-r from-gold5 via-(--ab-gold) to-[#fff1be] shadow-[0_0_10px_#ffbd4a66]"
           style={{ width: `${pct}%` }}
         />
       </div>
-      <p className="mt-2 text-xs text-gold2/90">{gate}</p>
+      <p className="mt-3 text-sm text-(--ab-dim)">{gate}</p>
     </div>
   )
 }
@@ -108,13 +107,13 @@ function Teaser({
   blurb: string
 }) {
   return (
-    <div className="flex gap-4 bg-hextech-black/30 p-5 outline outline-icon/20 -outline-offset-2">
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-hextech-black/60 outline outline-gold5/60 -outline-offset-2">
-        <FontAwesomeIcon icon={icon} className="h-4.5 text-gold2" />
+    <div className="flex gap-4 ab-cut-sm border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] p-5">
+      <div className="ab-cut-sm cta-sheen flex size-11 shrink-0 items-center justify-center bg-linear-to-b from-[#fff1be] via-(--ab-gold) to-[#d4a13f]">
+        <FontAwesomeIcon icon={icon} className="h-5 text-(--ab-base)" />
       </div>
-      <div>
+      <div className="min-w-0 wrap-anywhere">
         <h3 className="font-serif text-lg font-bold text-gold1">{name}</h3>
-        <p className="mt-1 text-sm text-grey1">{blurb}</p>
+        <p className="mt-1 text-sm leading-relaxed text-(--ab-dim)">{blurb}</p>
       </div>
     </div>
   )
@@ -132,12 +131,12 @@ function Era({
   teasers: { icon: IconDefinition; name: string; blurb: string }[]
 }) {
   return (
-    <section className="animate-fade-up mt-14">
-      <p className="text-xs font-semibold uppercase tracking-[0.3em] text-gold2">
+    <section className="animate-fade-up mt-10 sm:mt-14">
+      <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-(--ab-gold) sm:text-sm sm:tracking-[0.28em]">
         {kicker}
       </p>
-      <h2 className="mt-1 font-serif text-3xl font-bold text-gold1">{title}</h2>
-      <p className="mt-2 max-w-2xl text-grey1">{gate}</p>
+      <h2 className="mt-1 font-serif text-2xl font-bold text-gold1 sm:text-3xl">{title}</h2>
+      <p className="mt-2 max-w-2xl text-(--ab-dim)">{gate}</p>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         {teasers.map((t) => (
           <Teaser key={t.name} {...t} />
@@ -225,13 +224,17 @@ function RoadmapPage() {
   const n = (v: number) => v.toLocaleString('en-US')
 
   return (
-    <div className="container mx-auto max-w-4xl px-6 pt-28 pb-16">
-      <PageHeader
-        eyebrow="Built in the open"
-        title="The Roadmap"
-        subtitle="Every battle you fight unlocks what comes next. Here is what is live, what is loading, and exactly how close we are."
-        className="mb-10"
-      />
+    <div className="container mx-auto max-w-4xl px-4 pt-24 pb-16 sm:px-6 md:pt-28">
+      <header className="animate-fade-up mb-8 max-w-3xl">
+        <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-(--ab-gold) sm:text-sm sm:tracking-[0.28em]">
+          Built in the open
+        </p>
+        <h1 className="ab-page-title">The Roadmap</h1>
+        <p className="mt-3 text-(--ab-dim) sm:text-lg">
+          Every battle you fight unlocks what comes next. Here is what is live,
+          what is loading, and exactly how close we are.
+        </p>
+      </header>
 
       <section
         aria-label="Live community totals"
@@ -244,11 +247,11 @@ function RoadmapPage() {
         />
       </section>
 
-      <section className="animate-fade-up mt-14">
-        <h2 className="font-serif text-3xl font-bold text-gold1">
+      <section className="animate-fade-up mt-10 sm:mt-14">
+        <h2 className="font-serif text-2xl font-bold text-gold1 sm:text-3xl">
           Community milestones
         </h2>
-        <p className="mt-2 max-w-2xl text-grey1">
+        <p className="mt-2 max-w-2xl text-(--ab-dim)">
           New features unlock on data, not dates. These meters move every time
           anyone, anywhere, picks a skin. Yes, including you, right now.
         </p>
@@ -277,11 +280,11 @@ function RoadmapPage() {
         </div>
       </section>
 
-      <section className="animate-fade-up mt-14">
-        <h2 className="font-serif text-3xl font-bold text-gold1">
+      <section className="animate-fade-up mt-10 sm:mt-14">
+        <h2 className="font-serif text-2xl font-bold text-gold1 sm:text-3xl">
           Already live
         </h2>
-        <p className="mt-2 text-grey1">
+        <p className="mt-2 text-(--ab-dim)">
           Shipped, playable, and feeding the meters above.
         </p>
         <ul className="mt-5 flex flex-wrap gap-2">
@@ -290,9 +293,9 @@ function RoadmapPage() {
               <Link
                 to={item.to}
                 params={item.params as never}
-                className="flex h-10 items-center gap-2 bg-hextech-black/40 px-4 text-sm font-bold text-gold1 outline outline-icon/30 -outline-offset-2 transition duration-150 hover:bg-gold5/30 hover:outline-gold2"
+                className={`${btnChip} ab-cut-sm min-h-11 py-2`}
               >
-                <FontAwesomeIcon icon={faCheck} className="h-3 text-blue2" />
+                <FontAwesomeIcon icon={faCheck} className="h-3 shrink-0 text-(--ab-live)" />
                 {item.label}
               </Link>
             </li>
@@ -314,15 +317,15 @@ function RoadmapPage() {
         teasers={RANKED_ERA}
       />
 
-      <div className="animate-fade-up mt-16 flex flex-wrap items-center gap-3 border-t border-icon/20 pt-8">
-        <p className="w-full text-grey1 sm:w-auto sm:flex-1">
+      <div className="animate-fade-up mt-16 flex flex-wrap items-center gap-3 border-t border-(--ab-line) pt-8">
+        <p className="w-full text-(--ab-dim) sm:w-auto sm:flex-1">
           Every meter on this page moves one battle at a time.
         </p>
-        <Link to="/battle" className={btnPrimarySm}>
+        <Link to="/battle" className={`${btnPrimarySm} min-h-11 w-full sm:w-auto`}>
           <FontAwesomeIcon icon={faShuffle} className="h-4" />
           Fight one now
         </Link>
-        <Link to="/releases" className={btnSecondarySm}>
+        <Link to="/releases" className={`${btnSecondarySm} min-h-11 w-full sm:w-auto`}>
           What just shipped
         </Link>
       </div>

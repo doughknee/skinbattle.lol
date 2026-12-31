@@ -224,7 +224,7 @@ export function GuessHeader({
           <span className="text-grey1">Guess {state.guesses.length + 1} of {state.maxGuesses}</span>
         )}
         {state.streak.current > 0 && (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-gold2/35 bg-gold5/20 px-3 py-1 font-bold text-(--ab-gold)">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-(--ab-gold)/40 bg-(--ab-gold)/10 px-3 py-1 font-bold text-(--ab-gold)">
             <FontAwesomeIcon icon={faFire} className="h-3.5" />
             {state.streak.current}-day streak
           </span>
@@ -403,12 +403,12 @@ export function GuessInput({
           onFocus={() => setOpen(true)}
           onBlur={() => setOpen(false)}
           onKeyDown={onKeyDown}
-          className="h-12 w-full bg-transparent pl-11 pr-4 text-gold1 placeholder-grey1 focus-visible:outline-none! disabled:cursor-not-allowed disabled:opacity-40"
+          className="h-12 min-h-11 w-full bg-transparent pl-11 pr-4 text-gold1 placeholder-grey1 focus-visible:outline-none! disabled:cursor-not-allowed disabled:opacity-40"
         />
         {open && matches.length > 0 && (
           <ul
             role="listbox"
-            className="animate-pop absolute z-20 mt-1 max-h-96 w-full overflow-y-auto bg-[#080f1c] md:bg-hextech-black/95 outline outline-icon/30 -outline-offset-1 md:backdrop-blur-xl"
+            className="ab-cut-sm animate-pop absolute z-20 mt-1 max-h-96 w-full overflow-y-auto border border-white/10 bg-[#0a1322]"
           >
             {matches.map((o, i) => {
               const used = guessed.has(o.skinId)
@@ -422,15 +422,15 @@ export function GuessInput({
                     if (!used) pick(o)
                   }}
                   onMouseEnter={() => setHighlight(i)}
-                  className={`flex cursor-pointer items-center gap-3 px-3 py-2 transition-colors duration-75 ${
-                    i === highlight ? 'bg-gold5/20' : ''
+                  className={`flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 transition-colors duration-75 ${
+                    i === highlight ? 'bg-(--ab-gold)/15' : ''
                   } ${used ? 'cursor-not-allowed opacity-40' : ''}`}
                 >
                   <img
                     src={o.tileUrl}
                     loading="lazy"
                     alt=""
-                    className="h-10 w-10 shrink-0 object-cover object-center outline outline-icon/20 -outline-offset-1"
+                    className="ab-cut-sm h-10 w-10 shrink-0 border border-white/10 object-cover object-center"
                   />
                   <span className="min-w-0 truncate font-bold text-gold1">
                     <HighlightedName name={o.name} query={query} />
@@ -450,12 +450,12 @@ export function GuessInput({
           </ul>
         )}
         {typed && listLoading && (
-          <div className="animate-pop absolute z-20 mt-1 w-full bg-[#080f1c] md:bg-hextech-black/95 px-4 py-3 text-sm text-grey1 outline outline-icon/30 -outline-offset-1 md:backdrop-blur-xl">
+          <div className="ab-cut-sm animate-pop absolute z-20 mt-1 w-full border border-white/10 bg-[#0a1322] px-4 py-3 text-sm text-(--ab-dim) [overflow-wrap:anywhere]">
             Loading the skin list…
           </div>
         )}
         {noMatch && (
-          <div className="animate-pop absolute z-20 mt-1 w-full bg-[#080f1c] md:bg-hextech-black/95 px-4 py-3 text-sm text-grey1 outline outline-icon/30 -outline-offset-1 md:backdrop-blur-xl">
+          <div className="ab-cut-sm animate-pop absolute z-20 mt-1 w-full border border-white/10 bg-[#0a1322] px-4 py-3 text-sm text-(--ab-dim) [overflow-wrap:anywhere]">
             No skins match "{query.trim()}". Try the champion's name.
           </div>
         )}
@@ -504,7 +504,7 @@ export function ConsensusStat({
   return (
     <span
       title={title}
-      className="inline-flex shrink-0 items-center gap-1 bg-hextech-black/50 px-1.5 py-0.5 text-xs font-semibold text-grey1 outline outline-icon/20 -outline-offset-1"
+      className="ab-cut-sm inline-flex shrink-0 items-center gap-1 border border-white/10 bg-[#0a1322] px-2 py-1 text-xs font-semibold text-(--ab-dim)"
     >
       <FontAwesomeIcon icon={faUsers} className="h-2.5 text-grey1/70" />
       {others <= 0 ? 'just you' : others.toLocaleString('en-US')}
@@ -540,7 +540,7 @@ export function GuessBoard({
         return (
           <li
             key={i}
-            className={`flex h-14 items-center gap-3 border bg-linear-to-r from-blue6/70 to-hextech-black/80 px-3 shadow-inner transition-colors duration-300 ${
+            className={`ab-cut-sm flex h-14 items-center gap-3 border bg-linear-to-r from-blue6/70 to-hextech-black/80 px-3 shadow-inner transition-colors duration-300 ${
               g || isPending
                 ? 'border-gold2/30'
                 : i === guesses.length && !solved
@@ -596,7 +596,7 @@ export function GuessBoard({
               </div>
             ) : (
               <>
-                <span className="size-2.5 shrink-0 rotate-45 bg-hextech-black/40 outline outline-gold2/50 -outline-offset-1" />
+                <span className="size-2.5 shrink-0 rotate-45 border border-(--ab-gold)/50 bg-[#0a1322]" />
                 <span className="text-sm font-bold text-grey1">
                   Guess {i + 1}
                 </span>
@@ -679,7 +679,7 @@ export function ResultPanel({
   const won = status === 'won'
 
   return (
-    <div className={`flex flex-col gap-4 border border-gold2/35 bg-hextech-black/70 p-4 sm:p-6 ${animate ? 'stagger' : ''}`}>
+    <div className={`ab-cut flex flex-col gap-4 border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] p-4 sm:p-6 ${animate ? 'stagger' : ''}`}>
       <div>
         <p className="mb-1 text-sm font-semibold uppercase tracking-[0.3em] text-gold2">
           {won ? `Solved in ${guesses.length}/${maxGuesses}` : 'Out of guesses'}
@@ -688,7 +688,7 @@ export function ResultPanel({
           <Link
             to="/skins/$slug"
             params={{ slug: skinSlug(answer.name, answer.skinId) }}
-            className="inline-flex min-h-11 min-w-11 items-center transition duration-150 hover:text-gold2"
+            className="inline-flex min-h-11 min-w-11 max-w-full items-center [overflow-wrap:anywhere] transition duration-150 hover:text-gold2"
             title="View this skin's page"
           >
             {answer.name}
@@ -702,7 +702,7 @@ export function ResultPanel({
       )}
       <DailySweepBanner sweep={sweep} variant="full" currentId={currentId} />
       <div className="flex flex-wrap items-center gap-3">
-        <button onClick={share} className={`group ${btnPrimarySm}`}>
+        <button onClick={share} className={btnPrimarySm}>
           <FontAwesomeIcon icon={faShareNodes} className="h-4" />
           Share result
         </button>

@@ -37,26 +37,26 @@ function Section({
   children: React.ReactNode
 }) {
   return (
-    <section className="mb-10">
-      <h2 className="mb-3 font-serif text-2xl font-bold text-gold1">
+    <section className="py-7 first:pt-0 last:pb-0">
+      <h2 className="mb-3 font-serif text-xl font-bold text-(--ab-gold) sm:text-2xl">
         {title}
       </h2>
-      <div className="space-y-3 text-grey1 leading-relaxed">{children}</div>
+      <div className="space-y-4 leading-7 text-slate-300">{children}</div>
     </section>
   )
 }
 
 function TermsPage() {
   return (
-    <div className="container mx-auto max-w-3xl px-6 pt-28 pb-16">
+    <div className="container mx-auto max-w-3xl px-4 pt-24 pb-16 sm:px-6 md:pt-28">
       <PageHeader
         eyebrow="The ground rules"
         title="Terms of Use"
         subtitle={`Effective ${EFFECTIVE}`}
-        className="mb-12"
+        className="mb-8 [&>p:first-child]:text-xs [&>p:first-child]:font-bold [&>p:first-child]:tracking-[0.18em] [&>p:first-child]:text-(--ab-gold) sm:[&>p:first-child]:text-sm sm:[&>p:first-child]:tracking-[0.28em]"
       />
 
-      <div className="animate-fade-up">
+      <div className="animate-fade-up ab-cut divide-y divide-(--ab-line) border border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] p-6 wrap-anywhere sm:p-8">
         <Section title="What this is">
           <p>
             skinbattle.lol is a free, non-commercial fan project for ranking
@@ -105,7 +105,7 @@ function TermsPage() {
             <Link
               to="/profile"
               search={{ tab: 'account' }}
-              className="text-gold2 underline-offset-2 hover:underline"
+              className="text-(--ab-gold) underline underline-offset-4 hover:text-gold1"
             >
               Profile → Account
             </Link>
@@ -129,7 +129,7 @@ function TermsPage() {
             tracks the latest revision). Material changes will be noted on the{' '}
             <Link
               to="/releases"
-              className="text-gold2 underline-offset-2 hover:underline"
+              className="text-(--ab-gold) underline underline-offset-4 hover:text-gold1"
             >
               Releases
             </Link>{' '}
@@ -138,7 +138,7 @@ function TermsPage() {
               href="https://github.com/doughknee/skinbattle.lol/issues"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-gold2 underline-offset-2 hover:underline"
+              className="text-(--ab-gold) underline underline-offset-4 hover:text-gold1"
             >
               open an issue on GitHub
             </a>

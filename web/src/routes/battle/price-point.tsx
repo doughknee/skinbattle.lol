@@ -92,7 +92,7 @@ function ResultsBoard({
           return (
             <li
               key={i}
-              className="flex h-14 items-center bg-hextech-black/30 px-3 text-sm text-grey1 outline outline-icon/10 -outline-offset-1"
+              className="ab-cut-sm flex min-h-14 items-center border border-white/10 bg-[#0a1322] px-3 text-sm text-(--ab-dim)"
             >
               Round {i + 1}
             </li>
@@ -101,7 +101,7 @@ function ResultsBoard({
         return (
           <li
             key={i}
-            className={`flex h-14 items-center gap-3 border border-(--ab-line) bg-hextech-black/60 px-3 text-sm ${
+            className={`ab-cut-sm flex min-h-14 items-center gap-3 border border-white/10 bg-[#0a1322] px-3 py-1 text-sm ${
               i === results.length - 1 ? 'animate-history-in' : ''
             }`}
           >
@@ -335,7 +335,7 @@ function PriceCheckPage() {
             disabled={!active}
             aria-keyshortcuts={String(i + 1)}
             aria-label={rp(t)}
-            className={`flex h-16 cursor-pointer flex-col items-center justify-center gap-1 border bg-linear-to-b font-bold tabular-nums shadow-[inset_0_1px_0_var(--ab-line)] transition duration-150 disabled:cursor-default ${chipStyle(t, result)}`}
+            className={`ab-cut-sm flex h-16 min-h-11 cursor-pointer flex-col items-center justify-center gap-1 border bg-linear-to-b font-bold tabular-nums shadow-[inset_0_1px_0_var(--ab-line)] transition duration-150 focus-visible:outline-offset-[-3px]! disabled:cursor-default ${chipStyle(t, result)}`}
           >
             <span className="flex items-center gap-2">
               <span aria-hidden className={`size-2 rotate-45 border ${t === result?.actual ? 'border-gold5 bg-gold4' : 'border-(--ab-gold) bg-gold2/50'}`} />

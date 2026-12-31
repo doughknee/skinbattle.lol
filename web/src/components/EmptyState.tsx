@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
@@ -22,28 +23,18 @@ export default function EmptyState({
   compact?: boolean
 }) {
   return (
-    <div
-      className={`animate-fade-in flex flex-col items-center bg-hextech-black/30 px-6 text-center outline outline-icon/20 -outline-offset-2 ${compact ? 'py-8' : 'py-14'}`}
-    >
-      <div
-        className={`flex items-center justify-center rounded-full bg-hextech-black/60 outline outline-gold5/60 -outline-offset-2 ${compact ? 'mb-4 h-12 w-12' : 'mb-5 h-16 w-16'}`}
-      >
-        <FontAwesomeIcon
-          icon={icon}
-          className={`text-gold2 ${compact ? 'h-5' : 'h-6'}`}
-        />
-      </div>
+    <StatePanel icon={icon} compact={compact}>
       <h3
         className={`mb-2 font-serif font-bold text-gold1 ${compact ? 'text-lg' : 'text-2xl'}`}
       >
         {title}
       </h3>
-      <p className={`max-w-md text-grey1 ${compact ? 'text-sm' : ''}`}>
+      <p className={`max-w-md leading-relaxed text-(--ab-dim) ${compact ? 'text-sm' : ''}`}>
         {message}
       </p>
       {(cta || action) && (
         <div
-          className={`flex flex-wrap items-center justify-center gap-3 ${compact ? 'mt-5' : 'mt-8'}`}
+          className={`flex w-full flex-col justify-center gap-3 sm:flex-row sm:flex-wrap ${compact ? 'mt-5' : 'mt-8'}`}
         >
           {cta && (
             <Link to={cta.to} className={btnPrimarySm}>
@@ -57,6 +48,41 @@ export default function EmptyState({
           )}
         </div>
       )}
+    </StatePanel>
+  )
+}
+
+// Shared frame for empty sections, route errors, missing pages and sign-in gates.
+export function StatePanel({
+  icon,
+  compact = false,
+  danger = false,
+  children,
+}: {
+  icon: IconDefinition
+  compact?: boolean
+  danger?: boolean
+  children: ReactNode
+}) {
+  return (
+    <div
+      className={`ab-cut animate-fade-in relative flex w-full min-w-0 flex-col items-center border border-(--ab-line) bg-linear-to-br from-[#121e33] to-[#070d18] px-5 text-center wrap-anywhere sm:px-8 ${compact ? 'py-7' : 'py-10 sm:py-14'}`}
+    >
+      <span
+        aria-hidden
+        className={`absolute inset-x-0 top-0 h-0.5 bg-linear-to-r from-transparent to-transparent ${danger ? 'via-danger-border' : 'via-(--ab-gold)'}`}
+      />
+      <div
+        aria-hidden
+        className={`flex shrink-0 items-center justify-center rounded-full border ${compact ? 'mb-4 size-12' : 'mb-5 size-16'} ${
+          danger
+            ? 'border-danger-border/60 bg-danger-surface/50 text-danger shadow-[0_0_24px_#f8717133,inset_0_0_16px_#f8717122]'
+            : 'border-(--ab-gold)/60 bg-(--ab-gold)/10 text-(--ab-gold) shadow-[0_0_24px_#ffbd4a33,inset_0_0_16px_#ffbd4a22]'
+        }`}
+      >
+        <FontAwesomeIcon icon={icon} className={compact ? 'h-5' : 'h-6'} />
+      </div>
+      {children}
     </div>
   )
 }

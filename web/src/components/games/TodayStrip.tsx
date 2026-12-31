@@ -73,8 +73,21 @@ const GAME_CARDS: Record<
 // ── Shared card shell ─────────────────────────────────────────────────────
 // One banner for every mode, so an endless card and a daily card line up
 // structurally even though their right-hand content differs. `tone` drives
-// the loudness; 'current' makes it a flat, non-link "you're here" marker.
+// the loudness; 'current' makes it a muted, non-link "you're here" marker.
 type Tone = 'flagship' | 'fresh' | 'active' | 'done' | 'current'
+
+const openCard = 'card-sheen-host border-(--ab-line) bg-linear-to-br from-[#0e192b] to-[#070d18] hover:-translate-y-0.5'
+const cardTone: Record<Tone, string> = {
+  flagship: `${openCard} battle-idle border-l-4 border-l-(--ab-gold) hover:border-(--ab-gold)/80`,
+  fresh: `${openCard} battle-idle border-l-2 border-l-(--ab-gold)/70 hover:border-(--ab-gold)`,
+  active: `${openCard} border-l-2 border-l-(--ab-live) hover:border-(--ab-live)`,
+  current: 'border-white/10 bg-[#080f1c]/70',
+  done: 'border-white/10 border-l-2 border-l-emerald-400/50 bg-[#070d18]/70 hover:border-emerald-400/50',
+}
+
+const pill = 'inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold'
+const goldPill = `${pill} border-(--ab-gold)/40 bg-(--ab-gold)/10 text-(--ab-gold)`
+const playPill = `${goldPill} min-h-11 transition-colors group-hover:bg-(--ab-gold)/20`
 
 function ModeCard({
   to,
@@ -99,16 +112,7 @@ function ModeCard({
   // Ember bed only on the always-open, untouched cards - the "come play me"
   // energy, kept off in-progress/done/current so the eye lands on what's open.
   const embers = tone === 'flagship' || tone === 'fresh'
-  const shell =
-    tone === 'flagship'
-      ? 'card-sheen-host battle-idle border-l-4 border-l-gold5 bg-hextech-black/50 outline-gold2/50 hover:-translate-y-0.5 hover:bg-hextech-black/60 hover:outline-gold2 hover:shadow-glow'
-      : tone === 'fresh'
-        ? 'card-sheen-host battle-idle border-l-2 border-l-gold5 bg-hextech-black/40 outline-gold2/40 hover:-translate-y-0.5 hover:bg-hextech-black/55 hover:outline-gold2 hover:shadow-glow'
-        : tone === 'active'
-          ? 'card-sheen-host border-l-2 border-l-blue3 bg-hextech-black/40 outline-blue3/40 hover:-translate-y-0.5 hover:outline-blue3 hover:shadow-glow'
-          : tone === 'current'
-            ? 'border-l-2 border-l-icon/30 bg-hextech-black/30 outline-icon/15'
-            : 'bg-hextech-black/20 outline-icon/15'
+  const shell = cardTone[tone]
 
   const body = (
     <>
@@ -132,13 +136,13 @@ function ModeCard({
       )}
       {lit && <span className="card-sheen" aria-hidden />}
       <div
-        className={`relative z-10 flex h-12 w-12 min-w-0 shrink-0 sm:h-14 sm:w-14 items-center justify-center rounded-full bg-hextech-black/60 outline -outline-offset-2 ${
-          lit ? 'outline-gold5/60' : 'outline-icon/25'
+        className={`relative z-10 flex h-12 w-12 min-w-0 shrink-0 sm:h-14 sm:w-14 items-center justify-center rounded-full border bg-(--ab-base)/70 ${
+          lit ? 'border-(--ab-gold)/40' : 'border-white/15'
         }`}
       >
         <FontAwesomeIcon
           icon={icon}
-          className={`h-6 ${lit ? 'text-gold2' : 'text-grey1'}`}
+          className={`h-6 ${lit ? 'text-(--ab-gold)' : 'text-(--ab-dim)'}`}
         />
         {badge}
       </div>
@@ -159,7 +163,7 @@ function ModeCard({
   )
 
   const base =
-    'group relative flex min-w-0 flex-wrap items-center gap-3 overflow-hidden p-4 sm:flex-nowrap sm:gap-4 sm:p-5 outline -outline-offset-2 transition duration-200'
+    'ab-cut-sm group relative flex min-h-11 min-w-0 flex-wrap items-center gap-3 overflow-hidden border p-4 transition duration-200 focus-visible:outline-offset-[-3px]! sm:flex-nowrap sm:gap-4 sm:p-5'
 
   // "You're here": no link to the page we're already on, just a dim marker.
   if (tone === 'current') {
@@ -181,7 +185,7 @@ function ModeCard({
 // The marker shown on whichever card is the page you're currently on.
 function HereChip() {
   return (
-    <span className="inline-flex items-center gap-1.5 bg-hextech-black/60 px-2.5 py-1 text-xs font-bold text-grey1 outline outline-icon/30 -outline-offset-1">
+    <span className={`${pill} border-white/15 bg-white/5 text-(--ab-dim)`}>
       <span className="h-1.5 w-1.5 rounded-full bg-gold2" aria-hidden />
       You're here
     </span>
@@ -219,7 +223,7 @@ function HeadToHeadCard({
                 ? `${quickBattle.communityBattles.toLocaleString('en-US')} battles & counting`
                 : 'Quick, endless, no signup'}
             </p>
-            <span className="inline-flex items-center gap-2 bg-gold5/30 px-3 py-1.5 text-sm font-bold text-gold1 outline outline-gold2 -outline-offset-1 transition duration-150 group-hover:bg-gold5/45">
+            <span className={playPill}>
               Play
               <FontAwesomeIcon
                 icon={faArrowRight}
@@ -246,7 +250,7 @@ function TierListCard({ index, current, done }: { index: number; current: boolea
         current ? (
           <HereChip />
         ) : done ? (
-          <span className="inline-flex items-center gap-2 text-sm font-bold text-(--ab-live)">
+          <span className={`${pill} border-emerald-400/30 bg-emerald-400/10 text-emerald-300`}>
             <FontAwesomeIcon icon={faCheck} /> Ranked
           </span>
         ) : (
@@ -255,7 +259,7 @@ function TierListCard({ index, current, done }: { index: number; current: boolea
               <FontAwesomeIcon icon={faLayerGroup} className="h-3.5 text-gold2" />
               Champions, lines, years & more
             </p>
-            <span className="inline-flex items-center gap-2 bg-gold5/30 px-3 py-1.5 text-sm font-bold text-gold1 outline outline-gold2 -outline-offset-1 transition duration-150 group-hover:bg-gold5/45">
+            <span className={playPill}>
               Play
               <FontAwesomeIcon
                 icon={faArrowRight}
@@ -307,9 +311,7 @@ function StreakHook({ game }: { game: HubGame }) {
   if (!hook) return null
   return (
     <p
-      className={`flex items-center gap-1.5 text-sm font-bold ${
-        hook.lit ? 'text-gold1' : 'text-grey1'
-      }`}
+      className={hook.lit ? goldPill : `${pill} border-white/10 bg-white/5 text-(--ab-dim)`}
     >
       <FontAwesomeIcon
         icon={faFire}
@@ -334,20 +336,20 @@ function ActionChip({
   switch (game.status) {
     case 'won':
       return (
-        <span className="inline-flex items-center gap-1.5 bg-gold5/20 px-2.5 py-1 text-xs font-bold text-gold1 outline outline-gold2/40 -outline-offset-1">
+        <span className={goldPill}>
           <FontAwesomeIcon icon={faCheck} className="h-3" />
           {card.wonLabel(game)}
         </span>
       )
     case 'lost':
       return (
-        <span className="bg-danger-surface/30 px-2.5 py-1 text-xs font-bold text-danger/90 outline outline-danger-border/30 -outline-offset-1">
+        <span className={`${pill} border-danger-border/30 bg-danger-surface/30 text-danger`}>
           {card.lostLabel} · back tomorrow
         </span>
       )
     case 'in_progress':
       return (
-        <span className="inline-flex items-center gap-2 bg-blue5/60 px-3 py-1.5 text-sm font-bold text-blue1 outline outline-blue3 -outline-offset-1">
+        <span className={`${pill} min-h-11 border-(--ab-live)/40 bg-(--ab-live)/10 text-(--ab-live) transition-colors group-hover:bg-(--ab-live)/20`}>
           Resume ·{' '}
           {game.id === 'price-check'
             ? `${game.score ?? 0} right`
@@ -358,7 +360,7 @@ function ActionChip({
     default:
       // not_started - the loud CTA, the brightest thing on the card.
       return (
-        <span className="inline-flex items-center gap-2 bg-gold5/30 px-3 py-1.5 text-sm font-bold text-gold1 outline outline-gold2 -outline-offset-1 transition duration-150 group-hover:bg-gold5/45">
+        <span className={playPill}>
           Play today's
           <FontAwesomeIcon
             icon={faArrowRight}
@@ -395,8 +397,8 @@ function DailyCard({
   const badge =
     done && !current ? (
       <span
-        className={`absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-hextech-black outline outline-2 -outline-offset-1 ${
-          won ? 'text-gold1 outline-gold2' : 'text-grey1 outline-icon/40'
+        className={`absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border bg-(--ab-base) ${
+          won ? 'border-(--ab-gold) text-(--ab-gold)' : 'border-white/25 text-(--ab-dim)'
         }`}
       >
         <FontAwesomeIcon icon={faCheck} className="h-3" />
@@ -415,7 +417,7 @@ function DailyCard({
         current ? (
           <HereChip />
         ) : sweepOverride ? (
-          <span className="text-sm font-bold text-gold1">
+          <span className={done ? goldPill : playPill}>
             {done ? sweepOverride.summary : "Play today's"}
           </span>
         ) : (
