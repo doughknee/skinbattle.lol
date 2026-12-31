@@ -273,4 +273,28 @@ describe('#17 legacy /games/quick-battle redirect', () => {
     })
     expect(validate({ refit: 'secret' })).toEqual({})
   })
+
+  it('redirects with a hand-built href so inherited raw keys never reach Location', async () => {
+    const { Route } = await import('~/routes/games/quick-battle')
+    const beforeLoad = Route.options.beforeLoad as unknown as (ctx: { search: Record<string, unknown> }) => void
+    const thrown = (search: Record<string, unknown>) => {
+      try {
+        beforeLoad({ search })
+      } catch (error) {
+        return error as Response & { options: { href?: string; statusCode?: number } }
+      }
+      throw new Error('beforeLoad did not redirect')
+    }
+
+    const leaked = thrown({ champion: 'akali', refit: 'leaked', extra: '1' })
+    expect(leaked.options.href).toBe('/battle?champion=akali')
+    expect(leaked.options.statusCode).toBe(301)
+    expect(leaked.options.href).not.toMatch(/refit|extra/)
+    expect(leaked.options).not.toHaveProperty('search')
+
+    expect(thrown({ champion: 'Ahri', skin: 103001, refit: 'x' }).options.href).toBe(
+      '/battle?champion=ahri&skin=103001',
+    )
+    expect(thrown({ refit: 'leaked' }).options.href).toBe('/battle')
+  })
 })
