@@ -367,13 +367,22 @@ function FocusedBoard({ group: g }: { group: Group }) {
       </div>
       <TierBoard title={g.name} skins={g.skins} />
       {champion && (
-        <Link
-          to="/battle"
-          search={{ champion: g.id.toLowerCase() }}
-          className={`${btnSecondarySm} mt-5 w-full py-2 text-center sm:w-auto`}
-        >
-          Battle more {g.name}
-        </Link>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Link
+            to="/battle"
+            search={{ champion: g.id.toLowerCase() }}
+            className={`${btnSecondarySm} w-full py-2 text-center sm:w-auto`}
+          >
+            Battle more {g.name}
+          </Link>
+          <Link
+            to="/champions/$id"
+            params={{ id: g.id.toLowerCase() }}
+            className={`${btnSecondarySm} w-full py-2 text-center sm:w-auto`}
+          >
+            Community {g.name} rankings
+          </Link>
+        </div>
       )}
     </>
   )

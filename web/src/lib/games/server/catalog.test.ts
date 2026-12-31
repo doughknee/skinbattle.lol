@@ -13,7 +13,7 @@
 // ratings.ts. This pins the relationships, not the production numbers.
 
 import { DatabaseSync } from 'node:sqlite'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import snapshot from '../../search/__fixtures__/catalog.json'
 import {
   allCatalogSkins,
@@ -22,8 +22,14 @@ import {
   championCount,
   championRoster,
   championSkins,
+  championWardrobe,
+  setMeta,
 } from './catalog'
+import { droughtIndex } from './insights'
 import { ratedCount } from './ratings'
+
+let wardrobeDb: DatabaseSync
+vi.mock('./db', () => ({ getDb: () => wardrobeDb }))
 
 function db(): DatabaseSync {
   const d = new DatabaseSync(':memory:')
@@ -116,6 +122,62 @@ describe('the champion directory and the champion page agree', () => {
     const d = fixture()
     const ahri = championRoster(d).find((r) => r.championId === 'Ahri')!
     expect(ahri.splashUrl).toBe('http://x/Ahri-0.jpg')
+  })
+})
+
+describe('championWardrobe', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    // Still August 1 in Chicago. UTC instants alone would give an extra day.
+    vi.setSystemTime(new Date('2025-08-02T03:00:00Z'))
+    wardrobeDb = fixture()
+    wardrobeDb.exec('CREATE TABLE catalog_meta (k TEXT PRIMARY KEY, v TEXT)')
+    setMeta(wardrobeDb, 'dd_version', 'test')
+    setMeta(wardrobeDb, 'catalog_rev', 'cdragon-1')
+    setMeta(wardrobeDb, 'synced_at', new Date().toISOString())
+  })
+
+  afterEach(() => {
+    wardrobeDb.close()
+    vi.useRealTimers()
+  })
+
+  it('adds verified facts, keeping Legacy out of skin lines', async () => {
+    wardrobeDb.exec(`
+      UPDATE catalog_skins SET id = '103007', name = 'Arcade Ahri' WHERE id = 'Ahri-1';
+      UPDATE catalog_skins SET id = '103002' WHERE id = 'Ahri-2';
+    `)
+    const wardrobe = await championWardrobe('ahri')
+    expect(wardrobe?.skins).toHaveLength(3)
+    expect(wardrobe?.skins[0]).toMatchObject({
+      name: 'Arcade Ahri', cost: 1350, rarity: 'Epic', release: '2016-08-24',
+      availability: 'Available', sets: ['Arcade: Heroes'],
+    })
+    expect(wardrobe?.skins[1].sets).toEqual([])
+    expect(wardrobe?.skins[2]).toMatchObject({
+      cost: null, rarity: null, release: null, availability: null, sets: [],
+    })
+  })
+
+  it('matches the Drought Index across tied dates, undated skins and the day boundary', async () => {
+    wardrobeDb.exec(`
+      UPDATE catalog_skins SET id = '103088', name = 'First' WHERE id = 'Ahri-1';
+      UPDATE catalog_skins SET id = '103089' WHERE id = 'Ahri-2';
+      UPDATE catalog_skins SET id = '103007' WHERE id = 'Ahri-3';
+    `)
+    const wardrobe = await championWardrobe('Ahri')
+    expect(wardrobe?.drought).toEqual({
+      days: 2, lastSkinName: 'First', lastSkinSlug: 'first-103088', lastSkinDate: '2025-07-30',
+    })
+    expect((await droughtIndex()).rows[0]).toMatchObject(wardrobe!.drought!)
+    vi.setSystemTime(new Date('2025-07-29T12:00:00Z'))
+    expect((await championWardrobe('Ahri'))?.drought?.days).toBe(0)
+  })
+
+  it('has no drought for undated skins or a base look alone', async () => {
+    expect((await championWardrobe('Lux'))?.drought).toBeNull()
+    expect((await championWardrobe('Newcomer'))?.drought).toBeNull()
+    expect(await championWardrobe('Missing')).toBeNull()
   })
 })
 

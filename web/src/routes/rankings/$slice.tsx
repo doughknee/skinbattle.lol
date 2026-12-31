@@ -638,6 +638,15 @@ function RankingSlicePage() {
             Rank in Tier Drop
           </Link>
         )}
+        {champion && championName && (
+          <Link
+            to="/champions/$id"
+            params={{ id: champion.toLowerCase() }}
+            className={`${btnSecondarySm} py-2`}
+          >
+            {championName} wardrobe &amp; facts
+          </Link>
+        )}
         <ShareRanking
           title={shareTitle}
           champion={!!championName}

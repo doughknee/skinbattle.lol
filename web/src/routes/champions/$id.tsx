@@ -1,8 +1,8 @@
 import { createFileRoute, Link, notFound, redirect } from '@tanstack/react-router'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { usePostHog } from '~/lib/posthog'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faLayerGroup } from '@fortawesome/free-solid-svg-icons'
+import { faChevronDown, faLayerGroup, faMagnifyingGlass } from '@fortawesome/free-solid-svg-icons'
 import { api, type ApiError } from '~/lib/api'
 import { fetchChampionWardrobe, fetchRankings } from '~/lib/games/serverFns'
 import {
@@ -10,6 +10,8 @@ import {
   VisualLeaderboardRows,
   VisualPodium,
 } from '~/components/PodiumCard'
+import EmptyState from '~/components/EmptyState'
+import PersonalTakeCard from '~/components/games/PersonalTakeCard'
 import ErrorState from '~/components/ErrorState'
 import JsonLd from '~/components/JsonLd'
 import TabDock, { tabDockPill } from '~/components/TabDock'
@@ -18,16 +20,35 @@ import { RankingSummary } from '~/components/Verdict'
 import { ChampionDetailSkeleton } from '~/components/Skeletons'
 import { fallbackToRaw, skinThumb } from '~/lib/img'
 import { championDisplayName } from '~/lib/skinName'
+import { guestRestoreToken } from '~/lib/games/client'
+import { fetchPersonalTake, type PersonalTakeState } from '~/lib/games/takeCardFn'
+import {
+  filterWardrobe,
+  skinFactLine,
+  sortWardrobe,
+  wardrobeSorts,
+  wardrobeTraits,
+  type WardrobeSort,
+  type WardrobeTrait,
+} from '~/lib/games/championPageHelpers'
 import { canonicalLink, ogMeta } from '~/lib/games/ogMeta'
 import { breadcrumbJsonLd, itemListJsonLd } from '~/lib/games/jsonLd'
 import { answerBlock, type AnswerVoters } from '~/lib/games/answer'
 import {
   rankingStateOf,
   readSessionBattles,
+  settleCta,
   unfurlAsk,
 } from '~/lib/games/settle'
-import { btnChip, btnPrimarySm, pageContainerWide, panelCard } from '~/lib/ui'
-import type { RankingRow } from '~/lib/games/types'
+import {
+  btnChip,
+  btnSecondarySm,
+  pageContainerWide,
+  panelCard,
+  panelCardGold,
+  sectionTitleClass,
+} from '~/lib/ui'
+import type { ChampionWardrobeSkin, RankingRow } from '~/lib/games/types'
 
 // The champion page is the site's widest answer surface: 173 of them, one per
 // champion, each covering a question people actually ask ("which Ahri skin is
@@ -132,6 +153,7 @@ export const Route = createFileRoute('/champions/$id')({
       // Hero art: the base look from the catalog, else the Go API's first skin.
       splash: catalog.splashUrl ?? champion.skins[0]?.splash_url ?? null,
       wardrobe,
+      drought: catalog.drought,
       rows,
       voterCount: leaderVoters.members + leaderVoters.guests,
       answer,
@@ -197,12 +219,9 @@ export const Route = createFileRoute('/champions/$id')({
 // ─── page ───────────────────────────────────────────────────────────────────
 
 function ChampionPage() {
-  const { champion, wardrobe, rows, voterCount, answer, name, splash } =
+  const { champion, wardrobe, drought, rows, voterCount, answer, name, splash } =
     Route.useLoaderData()
   const posthog = usePostHog()
-  const [view, setView] = useState('Leaderboard')
-  const [sortBy, setSortBy] = useState('release')
-
   const slug = champion.id.toLowerCase()
   const rankingState = rankingStateOf(answer.confidence)
 
@@ -229,41 +248,12 @@ function ChampionPage() {
       cta: which,
     })
 
-  const skinSortOptions = [
-    { value: 'release', label: 'Release Order' },
-    { value: 'rating', label: 'Battle Rating' },
-  ]
-
-  // The rank badge is the battle-Elo rank within this wardrobe. Skins nobody
-  // has battled yet get no badge - ranking zeroes reads as broken.
-  const ranked = useMemo(
-    () => new Map(rows.map((r) => [r.skinId, r])),
-    [rows],
-  )
-
-  const sortedSkins = useMemo(() => {
-    const skins = [...wardrobe]
-    switch (sortBy) {
-      case 'rating':
-        skins.sort(
-          (a, b) =>
-            (ranked.get(b.id)?.rating ?? -Infinity) -
-              (ranked.get(a.id)?.rating ?? -Infinity) || a.num - b.num,
-        )
-        break
-      default:
-        skins.sort((a, b) => a.num - b.num)
-    }
-    return skins
-  }, [wardrobe, sortBy, ranked])
-
   const battles = rows[0]?.battles
   const summaryStats = battles
     ? `${battles.toLocaleString('en-US')} ${battles === 1 ? 'battle' : 'battles'} for #1` +
       (voterCount ? ` · ${voterCount.toLocaleString('en-US')} ${voterCount === 1 ? 'voter' : 'voters'}` : '')
     : undefined
   const championPath = `/champions/${champion.id.toLowerCase()}`
-  const unrated = wardrobe.length - rows.length
 
   return (
     <div className={pageContainerWide}>
@@ -307,36 +297,28 @@ function ChampionPage() {
           </ol>
         </nav>
         <RankingHeading eyebrow="Champion Rankings">
-          Best {name} Skins{' '}
-          {rows.length >= 3 && (
-            <span className="whitespace-nowrap">
-              <span className="text-white/50">·</span> Top 3
-            </span>
-          )}
+          Best {name} Skins
         </RankingHeading>
-      </header>
-
-      <div className="mt-4 mb-6 flex justify-center">
-        <TabDock ariaLabel="Champion view">
-          {['Leaderboard', 'All Skins', 'Tier Drop'].map((label) => (
-            <button
-              key={label}
-              type="button"
-              aria-pressed={view === label}
-              onClick={() => setView(label)}
-              className={tabDockPill(view === label)}
+        <p className="mt-1 mb-4 flex min-h-11 flex-wrap items-center justify-center gap-x-2 text-center text-sm text-(--ab-dim)">
+          {champion.title && <span>{champion.title} ·</span>}
+          <span>{wardrobe.length} {wardrobe.length === 1 ? 'skin' : 'skins'}</span>
+          {drought && (
+            <Link
+              to="/rankings/drought"
+              className="inline-flex min-h-11 items-center gap-2 font-semibold text-(--ab-gold) transition-colors hover:text-white"
             >
-              {label}
-            </button>
-          ))}
-        </TabDock>
-      </div>
+              <span aria-hidden className="text-(--ab-dim)">·</span>
+              Last skin {drought.days.toLocaleString('en-US')}d ago
+            </Link>
+          )}
+        </p>
+      </header>
 
       <VisualPodium
         rows={rows}
         confidence={answer.confidence}
         champion={slug}
-        ctaLabel={`Vote ${name} skins`}
+        ctaLabel={settleCta(rankingState, name).label}
         onVote={() => ctaClick('battle')}
         emptySplash={splash}
       />
@@ -347,6 +329,17 @@ function ChampionPage() {
         summaryStats={summaryStats}
         label="How ratings work"
       >
+        {wardrobe.length >= MIN_TIER_BOARD && (
+          <Link
+            to="/battle/tier-drop"
+            search={{ set: `champion:${champion.id}` }}
+            onClick={() => ctaClick('tier-drop')}
+            className={btnSecondarySm}
+          >
+            <FontAwesomeIcon icon={faLayerGroup} className="h-4" />
+            Rank in Tier Drop
+          </Link>
+        )}
         <ShareRanking
           title={name}
           champion
@@ -359,129 +352,285 @@ function ChampionPage() {
         />
       </RankingSummary>
 
-      {view === 'Leaderboard' && (
-        <section aria-label={`${name} skin rankings`}>
-          <VisualLeaderboardRows rows={rows} />
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-(--ab-dim)">
-            {unrated > 0 && (
-              <p>
-                {unrated} {unrated === 1 ? 'skin is' : 'skins are'} waiting for a first vote.{' '}
-                <button
-                  type="button"
-                  onClick={() => setView('All Skins')}
-                  className="min-h-11 cursor-pointer font-bold text-(--ab-gold) hover:text-white"
-                >
-                  See all skins
-                </button>
-              </p>
-            )}
-            <Link
-              to="/rankings/$slice"
-              params={{ slice: `champion-${slug}` }}
-              className="ml-auto py-3 font-bold text-(--ab-gold) transition-colors hover:text-white"
-            >
-              Full ranking →
-            </Link>
-          </div>
-        </section>
-      )}
-
-      {view === 'All Skins' && (
-        <section aria-label={`All ${name} skins`}>
-          <div role="group" aria-label="Sort skins" className="mb-4 flex justify-center gap-2">
-            {skinSortOptions.map(({ value, label }) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={sortBy === value}
-                onClick={() => setSortBy(value)}
-                className={`${btnChip} aria-pressed:border-(--ab-gold)/55 aria-pressed:bg-(--ab-gold)/15 aria-pressed:text-(--ab-gold)`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="grid grid-cols-2 gap-2.5 min-[761px]:grid-cols-3 min-[761px]:gap-4 min-[1011px]:grid-cols-4 min-[1011px]:gap-5">
-            {sortedSkins.map((skin) => {
-              const row = ranked.get(skin.id)
-              return (
-                <Link
-                  key={skin.id}
-                  to="/skins/$slug"
-                  params={{ slug: skin.slug }}
-                  className={`${panelCard} group relative flex min-w-0 flex-col overflow-hidden transition-colors hover:border-(--ab-gold)/55 focus-visible:inset-ring-2 focus-visible:inset-ring-white`}
-                >
-                  <div className="aspect-video overflow-hidden">
-                    <img
-                      src={skinThumb(skin.splashUrl, 640)}
-                      data-raw={skin.splashUrl}
-                      onError={fallbackToRaw}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                      className="size-full object-cover object-[50%_24%] motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105"
-                    />
-                  </div>
-                  {row && (
-                    <span className="absolute top-2 left-2 rounded-full bg-[#050a12]/90 px-2 py-1 font-sans text-sm font-bold text-(--ab-gold)">
-                      #{row.rank}
-                    </span>
-                  )}
-                  <strong className="p-2 font-sans text-sm leading-tight font-bold tracking-tight text-white [overflow-wrap:anywhere] sm:text-[15px] md:p-4">
-                    {skin.name}
-                  </strong>
-                  <span className="mt-auto px-2 pb-3 text-sm font-bold text-(--ab-gold) tabular-nums md:px-4 md:pb-4">
-                    {row ? `${row.rating.toLocaleString('en-US')} Elo` : 'Unrated'}
-                  </span>
-                </Link>
-              )
-            })}
-          </div>
-        </section>
-      )}
-
-      {view === 'Tier Drop' && (
-        <section aria-label="Tier Drop" className={`${panelCard} p-4 text-center md:p-6`}>
-          {wardrobe.length >= MIN_TIER_BOARD ? (
-            <>
-              <div className="mb-6 flex gap-1">
-                {wardrobe.slice(0, 8).map((skin) => (
-                  <img
-                    key={skin.id}
-                    src={skinThumb(skin.splashUrl, 320)}
-                    data-raw={skin.splashUrl}
-                    onError={fallbackToRaw}
-                    alt=""
-                    className="h-32 min-w-0 flex-1 rounded-lg object-cover object-[50%_28%] md:h-52"
-                  />
-                ))}
-              </div>
-              <Link
-                to="/battle/tier-drop"
-                search={{ set: `champion:${champion.id}` }}
-                onClick={() => ctaClick('tier-drop')}
-                className={`${btnPrimarySm} max-w-full py-3`}
-              >
-                <FontAwesomeIcon icon={faLayerGroup} className="shrink-0" />
-                Rank all {wardrobe.length} {name} skins in Tier Drop
-              </Link>
-            </>
-          ) : (
-            <p className="text-(--ab-dim)">
-              Tier Drop needs at least four skins. {name} has {wardrobe.length} so far.
-            </p>
-          )}
-        </section>
-      )}
+      <ChampionTake key={`take-${slug}`} slug={slug} name={name} />
+      <Standings key={slug} wardrobe={wardrobe} rows={rows} name={name} slug={slug} />
 
       {champion.lore && (
-        <details className={`${panelCard} mt-10 px-4 text-(--ab-dim) transition-colors hover:border-(--ab-gold)/45`}>
+        <details className={`${panelCard} mt-6 px-4 text-(--ab-dim) transition-colors hover:border-(--ab-gold)/45`}>
           <summary className="min-h-11 cursor-pointer py-4 font-sans text-lg font-bold text-white hover:text-(--ab-gold)">
-            About {name} · {champion.title}
+            About {name}
           </summary>
           <p className="max-w-3xl pb-4 leading-relaxed">{champion.lore}</p>
         </details>
       )}
     </div>
+  )
+}
+
+// The cached page stays anonymous. A new champion unmounts this comparison
+// along with its pending request and expanded state.
+function ChampionTake({ slug, name }: { slug: string; name: string }) {
+  const [take, setTake] = useState<PersonalTakeState | null>(null)
+  const [expanded, setExpanded] = useState(false)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchPersonalTake({
+      data: { restoreToken: guestRestoreToken(), champion: slug },
+      signal: controller.signal,
+    }).then((result) => {
+      // A single-skin pool falls back to global battles.
+      if (!controller.signal.aborted && result.championSlug === slug) setTake(result)
+    }).catch(() => {})
+    return () => controller.abort()
+  }, [slug])
+
+  if (!take || take.picksInScope <= 0 || !take.yourTop3.length) return null
+  const size = take.yourTop3.length
+  return (
+    <div className="space-y-2">
+      <div className={`${panelCardGold} flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3`}>
+        <p className="min-w-0 flex-auto font-bold text-white wrap-anywhere">
+          <span className="text-(--ab-gold)">Your {name} #1:</span> {take.yourTop3[0].skinName}
+        </p>
+        <span className="rounded-full bg-(--ab-gold)/10 px-2.5 py-1 text-xs font-bold text-(--ab-gold)">
+          {take.communityTop3.length
+            ? `${take.top3Overlap}/${size} with community`
+            : `Your Top ${size} ready`}
+        </span>
+        <button
+          type="button"
+          className={`${btnSecondarySm} max-sm:w-full`}
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          Compare Top {size}
+          <FontAwesomeIcon icon={faChevronDown} className={`size-3 transition-transform ${expanded ? 'rotate-180' : ''}`} />
+        </button>
+      </div>
+      {expanded && <PersonalTakeCard compact state={take} />}
+    </div>
+  )
+}
+
+const views = ['Ranked', 'Wardrobe'] as const
+const chipClass = `${btnChip} px-2.5! text-xs! aria-pressed:border-(--ab-gold)/50 aria-pressed:bg-(--ab-gold)/10 aria-pressed:text-(--ab-gold) sm:px-4! sm:text-sm!`
+
+function Standings({
+  wardrobe, rows, name, slug,
+}: {
+  wardrobe: ChampionWardrobeSkin[]
+  rows: RankingRow[]
+  name: string
+  slug: string
+}) {
+  const [view, setView] = useState<(typeof views)[number]>('Ranked')
+  const [query, setQuery] = useState('')
+  const [trait, setTrait] = useState<WardrobeTrait>('All')
+  const [sort, setSort] = useState<WardrobeSort>('Battle Rating')
+
+  const traits = wardrobeTraits(wardrobe)
+  const matching = filterWardrobe(wardrobe, query, trait)
+  const ranked = new Map(rows.map((row) => [row.skinId, row]))
+  const metaBySkinId = new Map(matching.map((skin) => [skin.id, skin]))
+  const unrated = matching.filter((skin) => !ranked.has(skin.id))
+
+  return (
+    <section aria-labelledby="standings-title" className="mt-6">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="standings-title" className={sectionTitleClass}>Standings &amp; Wardrobe</h2>
+        <TabDock ariaLabel="Champion view">
+          {views.map((label) => (
+            <button
+              key={label}
+              type="button"
+              className={tabDockPill(view === label)}
+              aria-pressed={view === label}
+              onClick={() => setView(label)}
+            >
+              {label}
+            </button>
+          ))}
+        </TabDock>
+      </div>
+
+      {wardrobe.length > 6 && (
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <label className="relative min-w-0 flex-[1_1_16rem] lg:max-w-sm">
+            <FontAwesomeIcon
+              icon={faMagnifyingGlass}
+              className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-(--ab-dim)"
+            />
+            <input
+              type="search"
+              aria-label={`Filter ${name} skins`}
+              placeholder={`Filter ${name} skins…`}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              className="min-h-11 w-full rounded-full border border-white/10 bg-[#0a1220] pr-4 pl-10 text-base text-white placeholder:text-(--ab-dim) focus:border-(--ab-gold) sm:text-sm"
+            />
+          </label>
+          {traits.length > 1 && (
+            <div role="group" aria-label="Filter by skin type" className="flex flex-wrap gap-1.5">
+              {traits.map((label) => (
+                <button
+                  key={label}
+                  type="button"
+                  aria-pressed={trait === label}
+                  className={chipClass}
+                  onClick={() => setTrait(label)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      {view === 'Wardrobe' && wardrobe.length > 1 && (
+        <div role="group" aria-label="Sort skins" className="mb-4 grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap">
+          {wardrobeSorts.map((label) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={sort === label}
+              className={chipClass}
+              onClick={() => setSort(label)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {wardrobe.length === 0 ? (
+        <EmptyState compact icon={faLayerGroup} title="No skins yet" message={`${name} only has a base look so far.`} />
+      ) : matching.length === 0 ? (
+        <EmptyState
+          compact
+          icon={faMagnifyingGlass}
+          title="No matching skins"
+          message={`Try a different name or show all ${name} skins.`}
+          action={{
+            label: 'Clear filters',
+            onClick: () => {
+              setQuery('')
+              setTrait('All')
+            },
+          }}
+        />
+      ) : view === 'Ranked' ? (
+        <>
+          <VisualLeaderboardRows
+            rows={rows.filter((row) => metaBySkinId.has(row.skinId))}
+            metaBySkinId={metaBySkinId}
+          />
+          {unrated.length > 0 && (
+            <div className="mt-6">
+              <h3 className="mb-2 font-bold text-(--ab-dim)">Waiting for first vote</h3>
+              <ul className="divide-y divide-white/10">
+                {unrated.map((skin) => (
+                  <li key={skin.id} className="relative flex items-center gap-3 py-3">
+                    <SkinArt skin={skin} thumbnail />
+                    <SkinTitle skin={skin} />
+                    <Link
+                      to="/battle"
+                      search={{ champion: slug, skin: Number(skin.id) }}
+                      aria-label={`Vote first for ${skin.name}`}
+                      className={`${btnSecondarySm} relative z-10 shrink-0 max-sm:px-3! max-sm:text-xs!`}
+                    >
+                      Vote first
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </>
+      ) : (
+        <ul className="grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {sortWardrobe(matching, sort, ranked).map((skin) => (
+            <WardrobeCard key={skin.id} skin={skin} row={ranked.get(skin.id)} slug={slug} />
+          ))}
+        </ul>
+      )}
+
+      <div className="mt-4 text-right">
+        <Link
+          to="/rankings/$slice"
+          params={{ slice: 'all' }}
+          className="inline-flex min-h-11 items-center text-sm font-bold text-(--ab-gold) transition-colors hover:text-white"
+        >
+          See full League rankings →
+        </Link>
+      </div>
+    </section>
+  )
+}
+
+function SkinArt({ skin, thumbnail }: { skin: ChampionWardrobeSkin; thumbnail?: boolean }) {
+  return (
+    <img
+      src={skinThumb(skin.splashUrl, thumbnail ? 160 : 480)}
+      data-raw={skin.splashUrl}
+      onError={fallbackToRaw}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      className={`aspect-video object-cover object-[50%_28%] ${thumbnail
+        ? 'w-16 shrink-0 rounded-md sm:w-24'
+        : 'w-full transition-transform duration-300 motion-safe:group-hover:scale-105'}`}
+    />
+  )
+}
+
+function SkinTitle({ skin }: { skin: ChampionWardrobeSkin }) {
+  const facts = skinFactLine(skin)
+  return (
+    <Link
+      to="/skins/$slug"
+      params={{ slug: skin.slug }}
+      className="min-h-11 min-w-0 flex-1 text-white transition-colors wrap-anywhere after:absolute after:inset-0 after:rounded-lg hover:text-(--ab-gold) focus-visible:after:inset-ring-2 focus-visible:after:inset-ring-white"
+    >
+      <span className="block font-serif font-bold leading-tight">{skin.name}</span>
+      {facts && <span className="mt-1 block text-xs font-semibold text-(--ab-dim)">{facts}</span>}
+    </Link>
+  )
+}
+
+function WardrobeCard({ skin, row, slug }: { skin: ChampionWardrobeSkin; row?: RankingRow; slug: string }) {
+  const badge = skin.availability === 'Legacy' ? 'Legacy' : skin.rarity
+  return (
+    <li className={`${panelCard} group relative flex min-w-0 flex-col transition-colors hover:border-(--ab-gold)/50`}>
+      <div className="relative overflow-hidden rounded-t-lg">
+        <SkinArt skin={skin} />
+        {row && (
+          <span className="absolute top-3 left-3 rounded-full bg-[#050a12]/90 px-3 py-1 text-sm font-extrabold text-(--ab-gold)">
+            #{row.rank}
+          </span>
+        )}
+        {badge && (
+          <span className="absolute top-3 right-3 rounded-full bg-[#050a12]/90 px-3 py-1 text-xs font-bold text-white">
+            {badge}
+          </span>
+        )}
+      </div>
+      <div className="flex flex-1 flex-col gap-3 p-4">
+        <SkinTitle skin={skin} />
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
+          <span className="text-sm font-bold text-(--ab-gold) tabular-nums">
+            {row ? `${row.rating.toLocaleString('en-US')} Elo` : 'Unrated'}
+          </span>
+          <Link
+            to="/battle"
+            search={{ champion: slug, skin: Number(skin.id) }}
+            aria-label={`Challenge ${skin.name}`}
+            className={`${btnSecondarySm} relative z-10 px-3!`}
+          >
+            Challenge
+          </Link>
+        </div>
+      </div>
+    </li>
   )
 }

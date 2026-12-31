@@ -186,7 +186,7 @@ export default function Verdict({
 
 export function LeaderBadge({ confidence }: { confidence: AnswerConfidence }) {
   return (
-    <span className="rounded-full border border-(--ab-gold)/35 bg-[#050a12]/90 px-3 py-2 text-center text-[11px] leading-tight font-extrabold text-(--ab-gold) uppercase lg:tracking-[0.07em]">
+    <span className="whitespace-nowrap rounded-full border border-(--ab-gold)/35 bg-[#050a12]/90 px-2.5 py-1.5 text-center text-[10px] leading-tight font-extrabold text-(--ab-gold) uppercase xl:text-[11px] xl:tracking-wide">
       {TONE[confidence].label}
     </span>
   )

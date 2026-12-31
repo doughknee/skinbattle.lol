@@ -310,8 +310,8 @@ function SkinPage() {
             Help rank {state.name}
           </Link>
           <Link
-            to="/rankings/$slice"
-            params={{ slice: `champion-${state.championId.toLowerCase()}` }}
+            to="/champions/$id"
+            params={{ id: state.championId.toLowerCase() }}
             className={`${secondaryButton} w-full`}
           >
             <FontAwesomeIcon icon={faRankingStar} className="h-4" />

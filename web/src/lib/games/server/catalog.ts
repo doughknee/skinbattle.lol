@@ -16,6 +16,8 @@ import type {
 } from '../types'
 import { skinSlug } from '../slug'
 import { getDb } from './db'
+import { puzzleDay } from './daily'
+import { factsFor, skinSets } from './facts'
 import { bumpCatalogVersion, cachedSync, getCatalogVersion } from './snapshotCache'
 
 const CATALOG_TTL_MS = 5 * 60_000
@@ -382,13 +384,38 @@ export async function championWardrobe(
     )
     .get(championId) as { championId: string } | undefined
   if (!row) return null
-  const skins = championSkins(db, row.championId).map(toEntry)
+  const skins = championSkins(db, row.championId).map((skin) => {
+    const facts = factsFor(skin.id)
+    return {
+      ...toEntry(skin),
+      cost: facts?.cost ?? null,
+      release: facts?.release ?? null,
+      rarity: facts?.rarity ?? null,
+      availability: facts?.availability ?? null,
+      sets: skinSets(skin.id),
+    }
+  })
+  // Match droughtIndex: the puzzle date at UTC midnight, and the first
+  // skin in catalog order when several share the latest release date.
+  const todayMs = Date.parse(`${puzzleDay()}T00:00:00Z`)
+  let drought: ChampionWardrobeState['drought'] = null
+  for (const skin of skins) {
+    if (!skin.release || (drought && skin.release <= drought.lastSkinDate)) continue
+    const releasedMs = Date.parse(`${skin.release}T00:00:00Z`)
+    drought = {
+      days: Math.max(0, Math.floor((todayMs - releasedMs) / 86_400_000)),
+      lastSkinName: skin.name,
+      lastSkinSlug: skin.slug,
+      lastSkinDate: skin.release,
+    }
+  }
   const base = championBaseSkin(db, row.championId)
   return {
     championId: row.championId,
     championName: base?.championName ?? skins[0]?.championName ?? row.championId,
     splashUrl: base?.splashUrl ?? skins[0]?.splashUrl ?? null,
     skins,
+    drought,
   }
 }
 

@@ -659,6 +659,14 @@ export interface CatalogState {
   skins: CatalogSkinEntry[] // num != 0, release order within a champion
 }
 
+export interface ChampionWardrobeSkin extends CatalogSkinEntry {
+  cost: number | null
+  release: string | null
+  rarity: string | null
+  availability: string | null
+  sets: string[]
+}
+
 // One champion's wardrobe for /champions/$id, from the same catalog the
 // champion's ranking slice is built over - so the page's "All N of them" and
 // its verdict's "M of N" are counting one set.
@@ -666,7 +674,8 @@ export interface ChampionWardrobeState {
   championId: string
   championName: string
   splashUrl: string | null // base look for the hero, if the catalog has it
-  skins: CatalogSkinEntry[]
+  skins: ChampionWardrobeSkin[]
+  drought: Pick<DroughtRow, 'days' | 'lastSkinName' | 'lastSkinSlug' | 'lastSkinDate'> | null
 }
 
 // ─── Insights: the Skin Drought Index ───────────────────────────────────────
