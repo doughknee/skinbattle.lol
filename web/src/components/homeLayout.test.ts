@@ -57,4 +57,36 @@ describe('home arena layout', () => {
       '<span key={skin.skinId} className="ab-fighter-label">',
     )
   })
+
+  it('renders the sweep ribbon full width outside the Daily Arcade rail', () => {
+    const rail = home.slice(home.indexOf('function DailyArcade'), home.indexOf('function TasteStrip'))
+    expect(rail).not.toContain('<DailySweepBanner')
+    expect(home).toContain('<DailyArcade art={home?.arcadeArt} sweep={sweep} />')
+    expect(home).toMatch(
+      /<div className="col-span-full min-w-0 lg:order-4">\s*<DailySweepBanner sweep=\{sweep\} variant="ribbon" \/>/,
+    )
+    expect(home).toContain('col-span-full -mt-1 min-h-11 min-w-0 lg:order-3')
+  })
+
+  it('fades the spotlight splash in from the left instead of hard-cutting it', () => {
+    const spotlight = home.slice(home.indexOf('function Spotlight'))
+    expect(spotlight).toContain(
+      '[mask-image:linear-gradient(90deg,transparent_0%,black_28%,black_100%)]',
+    )
+    expect(spotlight).toContain(
+      '[-webkit-mask-image:linear-gradient(90deg,transparent_0%,black_28%,black_100%)]',
+    )
+    expect(spotlight).not.toContain('h-full w-4/5')
+  })
+})
+
+describe('daily sweep ribbon', () => {
+  const banner = read('./games/DailySweepBanner.tsx')
+
+  it('lays scores out in one row from sm and keeps actions unstretched', () => {
+    expect(banner).toContain("variant?: 'full' | 'compact' | 'ribbon'")
+    expect(banner).toContain('grid-cols-2 gap-2 sm:grid-cols-4')
+    expect(banner).toContain('lg:flex-row')
+    expect(banner).toContain('flex shrink-0 items-center justify-center gap-3')
+  })
 })

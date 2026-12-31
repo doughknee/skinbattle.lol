@@ -173,12 +173,12 @@ export function DailySweepBanner({
   currentId,
 }: {
   sweep: DailySweepState | null | undefined
-  variant?: 'full' | 'compact'
+  variant?: 'full' | 'compact' | 'ribbon'
   currentId?: DailySweepGameId
 }) {
   if (!sweep || !sweep.completed) return null
-  if (sweep.allDone) return <ClearedSweep sweep={sweep} compact={variant === 'compact'} />
-  if (variant === 'compact') return null
+  if (sweep.allDone) return <ClearedSweep sweep={sweep} variant={variant} />
+  if (variant !== 'full') return null
   // Wait for the completion read before offering a stale count or destination.
   if (currentId && !sweep.items.some((item) => item.id === currentId && item.done)) return null
   const next = nextUnplayedDaily(sweep, currentId)
@@ -196,7 +196,14 @@ export function DailySweepBanner({
   )
 }
 
-function ClearedSweep({ sweep, compact }: { sweep: DailySweepState; compact: boolean }) {
+function ClearedSweep({
+  sweep,
+  variant,
+}: {
+  sweep: DailySweepState
+  variant: 'full' | 'compact' | 'ribbon'
+}) {
+  const compact = variant === 'compact'
   const posthog = usePostHog()
   const [copied, setCopied] = useState(false)
   useEffect(() => {
@@ -217,8 +224,60 @@ function ClearedSweep({ sweep, compact }: { sweep: DailySweepState; compact: boo
     posthog?.capture('daily_sweep_copied', {
       puzzle_date: sweep.date,
       completed: sweep.completed,
-      variant: compact ? 'compact' : 'full',
+      variant,
     })
+  }
+
+  const copyLabel = (
+    <>
+      <FontAwesomeIcon icon={copied ? faCheck : faCopy} />
+      {copied ? 'Copied!' : 'Copy Daily Sweep'}
+    </>
+  )
+
+  if (variant === 'ribbon') {
+    // Stacks below lg; one horizontal bar (header | scores | actions) from lg.
+    return (
+      <section aria-label="Daily Sweep" className={`${panelCardGold} min-w-0`}>
+        <div className="flex flex-col gap-3 p-3 text-center sm:p-4 lg:flex-row lg:items-center lg:gap-5 lg:px-5 lg:text-left">
+          <div className="shrink-0">
+            <h3 className="font-serif text-lg font-extrabold whitespace-nowrap text-white lg:text-xl">
+              <FontAwesomeIcon icon={faTrophy} className="mr-2 text-base text-(--ab-gold)" />
+              All 4 Dailies Cleared
+            </h3>
+            <p className="mt-1 text-xs font-semibold text-(--ab-dim)">
+              Next set in <DailyResetTime />
+            </p>
+          </div>
+          <dl className="grid min-w-0 grow grid-cols-2 gap-2 sm:grid-cols-4">
+            {sweep.items.map((item) => (
+              <div
+                key={item.id}
+                className="min-w-0 rounded-lg border border-white/10 bg-(--ab-base) px-2 py-1.5 text-center"
+              >
+                <dt className="truncate text-xs font-semibold text-[#d2d8e4]">{item.label}</dt>
+                <dd className="truncate font-bold text-(--ab-gold) tabular-nums">{item.summary}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="flex shrink-0 items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={copy}
+              className={`${btnPrimarySm} min-w-11 grow px-4! whitespace-nowrap normal-case! tracking-normal! lg:grow-0`}
+            >
+              {copyLabel}
+            </button>
+            <Link
+              to="/battle/leaderboards"
+              className={`${btnSecondarySm} grow whitespace-nowrap lg:grow-0`}
+            >
+              Leaderboards <FontAwesomeIcon icon={faArrowRight} />
+            </Link>
+          </div>
+        </div>
+      </section>
+    )
   }
 
   return (
@@ -248,8 +307,7 @@ function ClearedSweep({ sweep, compact }: { sweep: DailySweepState; compact: boo
             onClick={copy}
             className={`${btnPrimarySm} min-w-11 grow basis-48 px-2! normal-case! tracking-normal!`}
           >
-            <FontAwesomeIcon icon={copied ? faCheck : faCopy} />
-            {copied ? 'Copied!' : 'Copy Daily Sweep'}
+            {copyLabel}
           </button>
           <Link
             to="/battle/leaderboards"

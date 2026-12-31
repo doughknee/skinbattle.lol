@@ -33,7 +33,7 @@ import {
 import { canonicalLink, ogMeta } from '~/lib/games/ogMeta'
 import { fetchDailyHub, fetchQuickBattle } from '~/lib/games/serverFns'
 import { fetchPersonalTake, type PersonalTakeState } from '~/lib/games/takeCardFn'
-import type { DailyHubState, RecentCommunityPick } from '~/lib/games/types'
+import type { DailySweepState, RecentCommunityPick } from '~/lib/games/types'
 import { fallbackToRaw, skinThumb } from '~/lib/img'
 import { DAILY_ARCADE } from '~/lib/siteMap'
 import { btnPrimarySm, panelCard } from '~/lib/ui'
@@ -94,6 +94,7 @@ function Swords() {
 
 function HomePage() {
   const { home, qb, hub } = Route.useLoaderData()
+  const sweep = useDailySweep(hub?.dailySweep)
   const arena = useRef<HTMLElement>(null)
   const [activePair, setActivePair] = useState(qb?.pair)
   const [selectedPool, setSelectedPool] = useState<string | null>(null)
@@ -189,7 +190,7 @@ function HomePage() {
           {qb && (
             // Keep the confirmed pool's strip in place while a new pool loads,
             // so swapping pools fades instead of resizing the rows below it.
-            <div className="relative col-span-full -mt-1 min-h-11 min-w-0 lg:order-last">
+            <div className="relative col-span-full -mt-1 min-h-11 min-w-0 lg:order-3">
               <div
                 inert={poolLoading}
                 aria-hidden={poolLoading || undefined}
@@ -205,7 +206,13 @@ function HomePage() {
               </p>
             </div>
           )}
-          <DailyArcade art={home?.arcadeArt} hub={hub} />
+          <DailyArcade art={home?.arcadeArt} sweep={sweep} />
+          {sweep?.allDone && (
+            // Full-width below the row so the arcade rail stays flush with the duel.
+            <div className="col-span-full min-w-0 lg:order-4">
+              <DailySweepBanner sweep={sweep} variant="ribbon" />
+            </div>
+          )}
         </div>
         {home && <CommunityPicks initial={home.recentPicks} />}
         {qb && upsets.length > 0 && (
@@ -413,12 +420,11 @@ const arcade = DAILY_ARCADE
 
 function DailyArcade({
   art,
-  hub,
+  sweep,
 }: {
   art?: HomeArenaState['arcadeArt']
-  hub: DailyHubState | null
+  sweep: DailySweepState | null
 }) {
-  const sweep = useDailySweep(hub?.dailySweep)
   return (
     <section className="min-w-0">
       <div className={`${sectionHead} flex-wrap justify-between gap-1`}>
@@ -489,11 +495,6 @@ function DailyArcade({
           )
         })}
       </div>
-      {sweep?.allDone && (
-        <div className="mt-3">
-          <DailySweepBanner sweep={sweep} variant="compact" />
-        </div>
-      )}
     </section>
   )
 }
@@ -708,15 +709,21 @@ function Spotlight({ skin }: { skin: NonNullable<HomeArenaState['spotlight']> })
         search={{ champion: skin.championSlug, skin: Number(skin.skinId) }}
         className={`${artCard} group min-h-[210px] flex-col items-start justify-center gap-1.5 p-5 text-shadow-hero min-[761px]:min-h-[230px] min-[761px]:px-[5%] min-[761px]:py-[3%]`}
       >
-        <img
-          alt=""
-          loading="lazy"
-          src={skinThumb(skin.splashUrl, 640)}
-          data-raw={skin.splashUrl}
-          onError={fallbackToRaw}
-          className={`${zoom} absolute inset-y-0 right-0 -z-20 h-full w-4/5`}
-        />
-        <span className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,#040712fa,#040712b0_40%,transparent_85%)]" />
+        {/* The mask fades the splash's left edge so it never shows a hard seam. */}
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 right-0 -z-20 w-4/5 overflow-hidden [mask-image:linear-gradient(90deg,transparent_0%,black_28%,black_100%)] [-webkit-mask-image:linear-gradient(90deg,transparent_0%,black_28%,black_100%)]"
+        >
+          <img
+            alt=""
+            loading="lazy"
+            src={skinThumb(skin.splashUrl, 960)}
+            data-raw={skin.splashUrl}
+            onError={fallbackToRaw}
+            className="ab-card-art size-full object-cover object-[center_22%]"
+          />
+        </span>
+        <span className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,#040712_0%,#040712e8_28%,#04071270_52%,transparent_80%)]" />
         <span className="flex items-center gap-2 text-sm text-(--ab-gold)">
           <FontAwesomeIcon icon={faCrown} />{' '}
           {skin.rating === null ? 'Skin Spotlight' : 'Top-Rated Spotlight'}
