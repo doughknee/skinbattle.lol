@@ -1103,7 +1103,10 @@ function rankingCard(
           alignItems: 'center',
           gap: 16,
         },
-        text(meta.hook, { fontSize: skin && meta.mode !== 'empty' ? 32 : 28, color: '#f0f4fa' }),
+        text(meta.hook, {
+          fontSize: meta.mode === 'live' ? 30 : skin && meta.mode !== 'empty' ? 32 : 28,
+          color: '#f0f4fa',
+        }),
         text(meta.cta, {
           borderRadius: 999,
           backgroundColor: '#d6b66f',
@@ -1235,8 +1238,8 @@ export function buildDroughtOgMeta({ date, rows, stats }: DroughtState) {
     .digest('hex').slice(0, 16)
   const key = [date, podium, over1000, overTwoYears, champions, catalog].join('-')
   return {
-    top, filename: `og-drought-v7-${key}.png`,
-    mode: 'live', label: 'LIVE DROUGHT INDEX', proof,
+    top, filename: `og-drought-v7-${key}-r2.png`,
+    mode: 'live', label: 'DROUGHT INDEX', proof,
     headline: leader
       ? `${n(leader.days)} ${leader.days === 1 ? 'Day' : 'Days'} Without a Skin`
       : 'Longest Skin Waits',
@@ -1245,11 +1248,14 @@ export function buildDroughtOgMeta({ date, rows, stats }: DroughtState) {
 }
 
 function droughtRow(name: string, days: number, rank: number, nameWidth: number): Node {
-  // Inter's digits are proportional in satori even with tabular-nums. Give
-  // each digit a fixed advance so the units line up across all three rows.
-  const chars = [...`${n(days)}d`]
-  const cells = chars.map((char) => char === ',' ? 10 : 24)
-  const dayWidth = cells.reduce<number>((sum, width) => sum + width, 0)
+  // Keep "1," together for Inter's natural spacing. Only the trailing digits
+  // need fixed advances to line up across rows in satori.
+  const formatted = n(days)
+  const split = formatted.lastIndexOf(',') + 1
+  const prefix = formatted.slice(0, split)
+  const tail = [...formatted.slice(split), 'd']
+  const cellWidth = 24
+  const dayWidth = (prefix.length + tail.length) * cellWidth // upper bound, including the comma
   // 676px column less padding, medal, both gaps, rim and glyph overhang.
   const available = 676 - 40 - 66 - 32 - 8 - dayWidth
   const fontSize = Math.min(rank === 1 ? 40 : 34, Math.floor(100 * available / nameWidth))
@@ -1259,7 +1265,8 @@ function droughtRow(name: string, days: number, rank: number, nameWidth: number)
       marginLeft: 'auto', flexShrink: 0, fontSize: 36,
       color: rank === 1 ? '#f0d27a' : '#eef3fa',
     },
-    ...chars.map((char, i) => text(char, { width: cells[i], textAlign: 'center' })),
+    ...(prefix ? [text(prefix, {})] : []),
+    ...tail.map((char) => text(char, { width: cellWidth, textAlign: 'center' })),
   )
   return rankingRow(name, rank, fontSize, count)
 }
@@ -1277,7 +1284,7 @@ async function droughtOgResponse(): Promise<Response> {
     const heading = el(
       'div',
       { flexDirection: 'column', gap: 12 },
-      rankingStatus(meta, 24),
+      rankingStatus(meta, 30),
       text(headline, {
         fontFamily: 'Cinzel', fontWeight: 700, fontSize: Math.min(64, Math.floor(65600 / titleWidth)),
         maxWidth: 660, whiteSpace: 'nowrap', lineHeight: 1.08, color: '#ffffff',

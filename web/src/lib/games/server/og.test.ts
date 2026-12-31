@@ -198,7 +198,8 @@ describe("ogCardResponse('drought')", () => {
     return {
       date: '2026-12-31', snapshotAt: '2026-12-30', patch: '16.24', undated: [],
       rows: waits.map((days, i) => ({
-        rank: i + 1, championId: names[i].replaceAll(' ', ''), championName: names[i], days,
+        rank: i + 1, championId: names[i]?.replaceAll(' ', '') ?? String(i),
+        championName: names[i] ?? `Champion ${i}`, days,
         lastSkinId: String(i + 1), lastSkinSlug: 'last', lastSkinName: 'Last',
         lastSkinSplashUrl: `/last-${i + 1}.jpg`, lastSkinDate: '2023-01-01', skinCount: 1,
       })),
@@ -226,7 +227,7 @@ describe("ogCardResponse('drought')", () => {
     const state = drought(1406, 1200, 1100, 1000, 999)
     const meta = buildDroughtOgMeta(state)
     expect(meta).toMatchObject({
-      headline: '1,406 Days Without a Skin', proof: '4 in 1,000-Day Club',
+      label: 'DROUGHT INDEX', headline: '1,406 Days Without a Skin', proof: '4 in 1,000-Day Club',
       hook: 'Where is your main?', cta: 'Check the wait →',
     })
     expect(meta.top).toEqual(state.rows.slice(0, 3))
@@ -251,6 +252,16 @@ describe("ogCardResponse('drought')", () => {
     image.scan(70, 245, 80, 240, (x, y) => { medals.add(image.getPixelColor(x, y)) })
     for (const color of [0xd6b66fff, 0xeef3faff, 0xc98a55ff]) expect(medals.has(color)).toBe(true)
 
+    // In "1,406d" the comma should sit next to the 1, without a blank half-cell.
+    const ink = new Set<number>()
+    image.scan(540, 265, 180, 52, (x, y) => {
+      if (image.getPixelColor(x, y) === 0xf0d27aff) ink.add(x)
+    })
+    const columns = [...ink].sort((a, b) => a - b)
+    const firstEnd = columns.find((x) => !ink.has(x + 1))!
+    const commaStart = columns.find((x) => x > firstEnd)!
+    expect(commaStart - firstEnd).toBeLessThanOrEqual(10)
+
     // The three trailing "d" glyphs must end at the same edge, inside the panel.
     const edges = [265, 350, 415].map((top, i) => {
       let right = 0
@@ -262,6 +273,22 @@ describe("ogCardResponse('drought')", () => {
     expect(Math.min(...edges)).toBeGreaterThan(700)
     expect(Math.max(...edges)).toBeLessThan(713)
     expect(Math.max(...edges) - Math.min(...edges)).toBeLessThanOrEqual(2)
+  })
+
+  it('keeps the enlarged two-digit club proof on one line inside the column', async () => {
+    const state = drought(1406, 1365, 1338, ...Array(9).fill(1000))
+    expect(buildDroughtOgMeta(state).proof).toBe('12 in 1,000-Day Club')
+    const image = await Jimp.fromBuffer(await render(state))
+    const rows = new Set<number>()
+    let right = 0
+    image.scan(360, 95, 480, 85, (x, y) => {
+      if (image.getPixelColor(x, y) !== 0xd6deecff) return
+      rows.add(y)
+      right = Math.max(right, x)
+    })
+    expect(rows.size).toBeGreaterThanOrEqual(24)
+    expect(Math.max(...rows) - Math.min(...rows)).toBeLessThan(34)
+    expect(right).toBeLessThan(56 + 676)
   })
 
   it.each([
@@ -288,8 +315,11 @@ describe("ogCardResponse('drought')", () => {
     writeFileSync(join(dir, other), 'other')
     writeFileSync(join(dir, 'og-drought-v4-2026-12-31.png'), 'legacy')
     const state = drought(1406, 1200, 1100, 1000)
+    const { filename } = buildDroughtOgMeta(state)
+    expect(filename).toMatch(/-r2\.png$/)
+    writeFileSync(join(dir, filename.replace('-r2.png', '.png')), 'old layout')
     const png = await render(state)
-    expect(cards()).toHaveLength(1)
+    expect(cards()).toEqual([filename])
     let [previous] = cards()
     expect(readFileSync(join(dir, previous)).equals(png)).toBe(true)
     expect((await render(state)).equals(png)).toBe(true)
