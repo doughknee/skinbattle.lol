@@ -19,6 +19,7 @@ import { puzzleDay } from './daily'
 import { communityBattleCount } from './quickbattle'
 import { splashdleOgInfo } from './splashdle'
 import { PALETTE, OG_RED } from '~/lib/brand'
+import type { AnswerConfidence, AnswerVoters } from '../answer'
 import type { RankingsState } from '../types'
 
 export const OG_CARDS = [
@@ -676,12 +677,8 @@ async function renderCard(card: OgCard): Promise<Buffer> {
 
 // ─── the share cards ────────────────────────────────────────────────────────
 //
-// Discord, Reddit and X show an OG card at roughly a third of its size - a
-// 1200-wide card renders about 400 wide in a chat - so a card that reads like
-// a page reads like nothing. The rule for the two cards below: at most five
-// lines of text, the two that matter at 60px or more, nothing under 28px,
-// and the ask in the footer rather than a sixth line. Long strings step down
-// a size so the fixed 1200×630 keeps its shape.
+// Discord, Reddit and X show the 1200px cards at roughly a third of their
+// size. Keep the headline, standing and call to action legible in the feed.
 
 const stepDown = (
   s: string,
@@ -689,42 +686,157 @@ const stepDown = (
   floor: number,
 ): number => steps.find(([max]) => s.length <= max)?.[1] ?? floor
 
-const ratingStatus = (confidence: 'confident' | 'provisional' | 'empty'): Node =>
-  text(
-    confidence === 'confident'
-      ? 'COMMUNITY RATING · SETTLED'
-      : confidence === 'provisional'
-        ? 'LIVE RATING · NEEDS VOTES'
-        : 'NO BATTLES YET',
-    {
-      fontFamily: 'Inter',
-      fontWeight: 600,
-      fontSize: 34,
-      letterSpacing: 6,
-      color: confidence === 'provisional' ? C.blue2 : C.gold2,
-    },
-  )
-
 const VOTE_CTA = 'Vote now · free · no account needed'
 
 const n = (v: number): string => v.toLocaleString('en-US')
 
-// Per-skin OG card: the dossier as a share - the splash kept vivid, the
-// skin's name, where it stands (its champion's #N, #N of all rated skins),
-// the verdict's state in the dossier's own words, and the ask. Refresh the
-// daily card when the verdict or the skin's place in its wardrobe changes.
+function battleProof(battles: number, voters: number): string {
+  if (battles <= 0) return ''
+  return `${n(battles)} ${battles === 1 ? 'battle' : 'battles'}` +
+    (voters > 0 ? ` · ${n(voters)} ${voters === 1 ? 'voter' : 'voters'}` : '')
+}
+
+interface SkinOgState {
+  championName: string
+  championRank: number
+  championTotal: number
+  globalRank: number
+  ratedTotal: number
+  battles: number
+  voters: AnswerVoters
+  confidence: AnswerConfidence
+}
+
+export function buildSkinOgMeta(state: SkinOgState) {
+  const { championName, championRank, championTotal, globalRank, ratedTotal, battles, confidence } = state
+  const voters = state.voters.members + state.voters.guests
+  if (battles <= 0 || confidence === 'empty') {
+    const article = /^[aeiou]/i.test(championName) ? 'An' : 'A'
+    return {
+      mode: 'empty',
+      label: 'NO BATTLES YET',
+      standing: `${championTotal === 1 ? 'Only' : article} ${championName} Skin`,
+      battles, voters, proof: '',
+      hook: 'No votes yet · rate it first',
+      cta: 'Cast first vote →',
+    } as const
+  }
+
+  const badge = `#${n(globalRank)}`
+  const headline = `of ${n(ratedTotal)} overall`
+  const globalLine = `${badge} ${headline}`
+  const sample = { battles, voters, proof: battleProof(battles, voters), cta: 'Vote now →' }
+  if (championTotal === 1) {
+    return {
+      ...sample,
+      mode: 'single',
+      label: 'CHAMPION SKIN',
+      standing: globalLine,
+      badge, headline,
+      hook: 'Rank it against the roster',
+    } as const
+  }
+
+  const settled = confidence === 'confident'
+  const leader = championRank === 1
+  return {
+    ...sample,
+    mode: settled ? 'settled' : 'provisional',
+    label: settled ? 'COMMUNITY SETTLED'
+      : leader ? 'EARLY LEADER · NEEDS VOTES' : 'LIVE RATING · NEEDS VOTES',
+    standing: `${championName}'s #${championRank} of ${championTotal} skins`,
+    championRank, championTotal, globalLine,
+    hook: leader ? 'Think another skin wins?' : 'Deserves higher or lower?',
+  } as const
+}
+
+type SkinOgMeta = ReturnType<typeof buildSkinOgMeta>
+
+// Keep a short name on one line. For a longer name, measure every word
+// boundary and balance the two lines by their rendered Cinzel widths.
+async function skinHeading(name: string, meta: SkinOgMeta) {
+  const words = name.split(/\s+/)
+  const splits = words.slice(1).map((_, i) => [
+    words.slice(0, i + 1).join(' '), words.slice(i + 1).join(' '),
+  ])
+  const headings = [name, ...splits.flat()]
+  const widths = await measureOgText(headings, [meta.label, meta.proof].filter(Boolean))
+  let lines = [name]
+  let widest = widths[0]
+  const available = 656 // 4px inside the column for glyph overhang
+  if (widest * 44 / 100 > available) {
+    splits.forEach((pair, i) => {
+      const width = Math.max(widths[1 + 2 * i], widths[2 + 2 * i])
+      if (width < widest) {
+        lines = pair
+        widest = width
+      }
+    })
+  }
+  const fontSize = Math.min(62, Math.floor((100 * available) / widest))
+  // Reserve the status pill's padding, border, live dot and gap to the proof.
+  const statusWidth = widths[headings.length] + (widths[headings.length + 1] ?? 0)
+  const statusSize = Math.min(22, Math.floor((100 * (available - 72)) / statusWidth))
+  return el(
+    'div',
+    { flexDirection: 'column', gap: 12 },
+    rankingStatus(meta, statusSize),
+    el(
+      'div',
+      { flexDirection: 'column', fontFamily: 'Cinzel', fontWeight: 700, fontSize, color: '#ffffff' },
+      ...lines.map((line) => text(line, { lineHeight: 1.08, whiteSpace: 'nowrap' })),
+    ),
+  )
+}
+
+function skinStanding(meta: SkinOgMeta, championName: string, elo: string): Node {
+  const empty = meta.mode === 'empty'
+  const single = meta.mode === 'single'
+  const rank = empty || single ? 0 : meta.championRank
+  const medal = single || rank === 1 ? '#d6b66f' : rank === 2 ? '#eef3fa' : rank === 3 ? '#c98a55' : null
+  const [badge, headline, detail] = empty
+    ? ['', meta.standing, 'Not battled yet · Put this skin in the ring']
+    : single
+      ? [meta.badge, meta.headline, `Only ${championName} skin`]
+      : [`#${rank}`, `${championName} Skin (of ${meta.championTotal})`, `${meta.globalLine} · ${elo}`]
+  return el(
+    'div',
+    {
+      flexDirection: 'column', gap: 12, padding: '22px 24px', borderRadius: 12,
+      backgroundColor: 'rgba(10,18,32,0.92)',
+      border: rank === 1 ? '1.5px solid rgba(214,182,111,0.55)' : '1px solid rgba(255,255,255,0.12)',
+    },
+    el(
+      'div',
+      { alignItems: 'center', gap: 18 },
+      ...(badge ? [el(
+        'div',
+        {
+          minWidth: 92, height: 64, padding: '0 18px', borderRadius: 999,
+          justifyContent: 'center', alignItems: 'center',
+          ...(medal ? { backgroundColor: medal } : { border: '2px solid #d6b66f' }),
+        },
+        text(badge, {
+          fontFamily: 'Cinzel', fontWeight: 700, fontSize: 40,
+          color: medal ? '#050a12' : '#f0d27a', whiteSpace: 'nowrap',
+        }),
+      )] : []),
+      text(headline, { fontSize: 36, color: '#ffffff' }),
+    ),
+    text(detail, { fontSize: 28, color: '#d6deec' }),
+  )
+}
+
 export async function skinOgResponse(skinId: string): Promise<Response> {
   const db = getDb()
   await ensureCatalog(db)
-  const { getCatalogSkin } = await import('./catalog')
+  const { getCatalogSkin, catalogSkinTotal } = await import('./catalog')
   const skin = getCatalogSkin(db, skinId)
   if (!skin || !/^\d+$/.test(skinId)) {
     return new Response('Not found', { status: 404 })
   }
 
   try {
-    const dir = join(DATA_DIR, 'cache')
-    mkdirSync(dir, { recursive: true })
     const rating = db
       .prepare(
         'SELECT rating, uncertainty, battles FROM skin_ratings WHERE skin_id = ? AND battles > 0',
@@ -732,96 +844,42 @@ export async function skinOgResponse(skinId: string): Promise<Response> {
       .get(skinId) as
       | { rating: number; uncertainty: number; battles: number }
       | undefined
-    // Use the same rank, rounding and voter rules as the dossier.
+    // Count the whole wardrobe, including unrated skins. Only rated skins
+    // strictly ahead of this one affect its rank, just as in globalRank.
+    const { championTotal, ahead } = db.prepare(
+      `SELECT COUNT(*) AS championTotal, COUNT(r.skin_id) AS ahead
+         FROM catalog_skins c
+         LEFT JOIN skin_ratings r ON r.skin_id = c.id AND r.battles > 0 AND r.rating > ?
+        WHERE c.champion_id = ? AND c.num != 0`,
+    ).get(rating?.rating ?? null, skin.championId) as { championTotal: number; ahead: number }
+    const championRank = rating ? ahead + 1 : 0
     const { globalRank, ratedCount, skinVoters } = await import('./ratings')
-    const { catalogSkinTotal } = await import('./catalog')
     const { skinAnswerBlock } = await import('../answer')
     const ratedTotal = ratedCount(db)
     const rank = rating ? globalRank(db, rating.rating) : 0
-    const confidence = skinAnswerBlock({
-      name: skin.name,
-      community: rating
-        ? {
-            rating: Math.round(rating.rating),
-            uncertainty: Math.round(rating.uncertainty),
-            battles: rating.battles,
-            rank,
-            voters: skinVoters(db, skinId),
-          }
-        : null,
-      rated: ratedTotal,
-      total: catalogSkinTotal(db),
-    }).confidence
-    // Its place in its own wardrobe - the number a fan actually argues
-    // about. Same catalog join and battles > 0 rule as globalRank.
-    const championRank = rating
-      ? (
-          db
-            .prepare(
-              `SELECT COUNT(*) AS c FROM skin_ratings r
-                 JOIN catalog_skins c ON c.id = r.skin_id
-                WHERE c.champion_id = ? AND c.num != 0 AND r.battles > 0 AND r.rating > ?`,
-            )
-            .get(skin.championId, rating.rating) as { c: number }
-        ).c + 1
-      : 0
-    const path = join(
-      dir,
-      `og-skin-v6-${skinId}-${confidence}-${championRank}-${puzzleDay()}.png`,
-    )
-    let png: Buffer
-    if (existsSync(path)) {
-      png = readFileSync(path)
-    } else {
-      const standing = rating
-        ? `${skin.championName}'s #${championRank} skin · #${n(rank)} of ${n(ratedTotal)} overall`
-        : `${/^[aeiou]/i.test(skin.championName) ? 'An' : 'A'} ${skin.championName} skin · no battles yet`
-      const detail = rating
-        ? `${n(rating.battles)} ${rating.battles === 1 ? 'battle' : 'battles'} · rated ${n(Math.round(rating.rating))} ± ${Math.round(rating.uncertainty)}`
-        : 'Be the first to vote on it'
-
-      const bg = await shareBackground(skin.splashUrl)
-      const node = frame(
-        bg ? shareBg(bg) : null,
-        [
-          el(
-            'div',
-            { flexDirection: 'column', gap: 14, width: 1000 },
-            ratingStatus(confidence),
-            title(skin.name, stepDown(skin.name, [[16, 84], [24, 70], [34, 56]], 46)),
-            text(standing, {
-              fontFamily: 'Cinzel',
-              fontWeight: 700,
-              fontSize: 40,
-              color: C.gold1,
-              lineHeight: 1.2,
-              marginTop: 6,
-            }),
-            text(detail, {
-              fontFamily: 'Inter',
-              fontWeight: 500,
-              fontSize: 34,
-              color: confidence === 'provisional' ? C.blue2 : C.gold2,
-            }),
-          ),
-        ],
-        VOTE_CTA,
-      )
-      const svg = await satori(node as never, {
-        width: W,
-        height: H,
-        fonts: fonts() as never,
-      })
-      png = Buffer.from(
-        new Resvg(svg, { fitTo: { mode: 'width', value: W } }).render().asPng(),
-      )
-      writeFileSync(path, png)
-    }
-    return new Response(new Uint8Array(png), {
-      headers: {
-        'content-type': 'image/png',
-        'cache-control': 'public, max-age=3600',
-      },
+    const community = rating ? {
+      rating: Math.round(rating.rating),
+      uncertainty: Math.round(rating.uncertainty),
+      battles: rating.battles,
+      rank,
+      voters: skinVoters(db, skinId),
+    } : null
+    const { confidence } = skinAnswerBlock({
+      name: skin.name, community, rated: ratedTotal, total: catalogSkinTotal(db),
+    })
+    const meta = buildSkinOgMeta({
+      championName: skin.championName, championRank, championTotal, globalRank: rank, ratedTotal,
+      battles: community?.battles ?? 0, voters: community?.voters ?? { members: 0, guests: 0 }, confidence,
+    })
+    const { battles, voters } = meta
+    const prefix = `og-skin-v7-${skinId}-`
+    const filename = `${prefix}${meta.mode}-${championRank}-${rank}-${battles}-${voters}-${championTotal}-${puzzleDay()}.png`
+    return await cachedRankingCard(prefix, filename, async () => {
+      const [bg, heading] = await Promise.all([
+        fetchAsDataUri(skin.splashUrl), skinHeading(skin.name, meta),
+      ])
+      const elo = community ? `${n(community.rating)} ± ${community.uncertainty} Elo` : ''
+      return rankingCard(bg, heading, skinStanding(meta, skin.championName, elo), meta, 'skin')
     })
   } catch (err) {
     console.error(`og skin card render failed (${skinId}):`, err)
@@ -839,10 +897,7 @@ export function buildRankingOgMeta(state: RankingOgState) {
     /^champion-/.test(state.slice) && state.totalCount === 1 && state.rows.length > 0
   const battles = state.rows[0]?.battles ?? 0
   const voters = state.leaderVoters.members + state.leaderVoters.guests
-  const proof = battles > 0
-    ? `${n(battles)} ${battles === 1 ? 'battle' : 'battles'}` +
-      (voters > 0 ? ` · ${n(voters)} ${voters === 1 ? 'voter' : 'voters'}` : '')
-    : ''
+  const proof = battleProof(battles, voters)
 
   const { confidence } = state.answer
   const mode = isSingleSkin ? 'single' : confidence === 'confident' ? 'settled' : confidence
@@ -895,11 +950,13 @@ function rankingBrand(): Node {
   )
 }
 
-function rankingStatus({ mode, label, proof }: ReturnType<typeof buildRankingOgMeta>): Node {
+type RankingCardMeta = SkinOgMeta | ReturnType<typeof buildRankingOgMeta>
+
+function rankingStatus({ mode, label, proof }: RankingCardMeta, fontSize = 22): Node {
   const live = mode === 'provisional'
   return el(
     'div',
-    { alignItems: 'center', gap: 12, fontSize: 22 },
+    { alignItems: 'center', gap: 12, fontSize },
     el(
       'div',
       {
@@ -964,15 +1021,15 @@ function rankingRow(name: string, rank: number, fontSize: number): Node {
 
 // Measure the actual glyphs together in one text-only pass. Character counts
 // cannot predict the width of a mixed-case team prefix or a long skin line.
-async function rankingSizes(heading: string, names: string[]): Promise<number[]> {
+async function measureOgText(headings: string[], names: string[]): Promise<number[]> {
   const widths: number[] = []
   const sample = el(
     'div',
     { flexDirection: 'column', alignItems: 'flex-start' },
-    ...[heading, ...names].map((line, i) =>
+    ...[...headings, ...names].map((line, i) =>
       text(line, {
-        fontFamily: i === 0 ? 'Cinzel' : 'Inter',
-        fontWeight: i === 0 ? 700 : 600,
+        fontFamily: i < headings.length ? 'Cinzel' : 'Inter',
+        fontWeight: i < headings.length ? 700 : 600,
         fontSize: 100,
         whiteSpace: 'nowrap',
       }),
@@ -986,6 +1043,11 @@ async function rankingSizes(heading: string, names: string[]): Promise<number[]>
       if (typeof textContent === 'string') widths.push(width)
     },
   })
+  return widths
+}
+
+async function rankingSizes(heading: string, names: string[]): Promise<number[]> {
+  const widths = await measureOgText([heading], names)
   const titleSize = Math.max(44, Math.min(64, Math.floor((100 * 660) / widths[0])))
   const nameSizes = widths.slice(1).map((width, i) => {
     // Leave room for 40px padding, 66px rank, 16px gap and the rim.
@@ -995,6 +1057,103 @@ async function rankingSizes(heading: string, names: string[]): Promise<number[]>
       : Math.max(24, Math.min(32, fit))
   })
   return [titleSize, ...nameSizes]
+}
+
+function rankingCard(
+  bg: string | null,
+  heading: Node,
+  panel: Node,
+  meta: RankingCardMeta,
+  layout: 'skin' | 'podium' | 'sparse',
+): Node {
+  const sparse = layout === 'sparse'
+  const skin = layout === 'skin'
+  return el(
+    'div',
+    { width: W, height: H, position: 'relative', backgroundColor: '#050a12' },
+    ...(bg ? [rankingArt(bg)] : []),
+    el('div', {
+      position: 'absolute', top: 0, left: 0, right: 0, height: 4,
+      backgroundImage:
+        'linear-gradient(to right, #d6b66f 0%, rgba(214,182,111,0.4) 55%, rgba(214,182,111,0) 88%)',
+    }),
+    el(
+      'div',
+      {
+        position: 'absolute',
+        top: 42,
+        bottom: 42,
+        left: 56,
+        width: skin ? 660 : 676,
+        flexDirection: 'column',
+        justifyContent: sparse ? 'flex-start' : 'space-between',
+        gap: sparse ? 24 : 0,
+        fontFamily: 'Inter',
+        fontWeight: 600,
+      },
+      rankingBrand(),
+      heading,
+      panel,
+      el(
+        'div',
+        {
+          marginTop: sparse ? 'auto' : 0,
+          borderTop: '1px solid rgba(255,255,255,0.12)',
+          paddingTop: 18,
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 16,
+        },
+        text(meta.hook, { fontSize: skin && meta.mode !== 'empty' ? 32 : 28, color: '#f0f4fa' }),
+        text(meta.cta, {
+          borderRadius: 999,
+          backgroundColor: '#d6b66f',
+          color: '#050a12',
+          padding: skin ? '14px 20px' : '14px 30px',
+          fontSize: skin ? 34 : 28,
+          fontWeight: 600,
+          whiteSpace: 'nowrap',
+        }),
+      ),
+    ),
+  )
+}
+
+async function cachedRankingCard(
+  prefix: string,
+  filename: string,
+  build: () => Promise<Node>,
+): Promise<Response> {
+  const dir = join(DATA_DIR, 'cache')
+  mkdirSync(dir, { recursive: true })
+  const path = join(dir, filename)
+  let png: Buffer
+  if (existsSync(path)) {
+    png = readFileSync(path)
+  } else {
+    const node = await build()
+    const svg = await satori(node as never, { width: W, height: H, fonts: fonts() as never })
+    png = Buffer.from(
+      new Resvg(svg, { fitTo: { mode: 'width', value: W } }).render().asPng(),
+    )
+    writeFileSync(path, png)
+    for (const name of readdirSync(dir)) {
+      if (!name.startsWith(prefix) || !name.endsWith('.png') || name === filename) continue
+      // A longer skin-line slug can share this prefix. The mode must follow immediately.
+      if (!/^(single|provisional|settled|empty)-/.test(name.slice(prefix.length))) continue
+      try {
+        unlinkSync(join(dir, name))
+      } catch {
+        // Another request may already have removed the old card.
+      }
+    }
+  }
+  return new Response(new Uint8Array(png), {
+    headers: {
+      'content-type': 'image/png',
+      'cache-control': 'public, max-age=3600',
+    },
+  })
 }
 
 // Ranking-slice OG card - the share that has to make a stranger click: the
@@ -1008,8 +1167,6 @@ export async function rankingsOgResponse(slice: string): Promise<Response> {
   if (!state) return new Response('Not found', { status: 404 })
 
   try {
-    const dir = join(DATA_DIR, 'cache')
-    mkdirSync(dir, { recursive: true })
     const meta = buildRankingOgMeta(state)
     const { battles, voters } = meta
     const top = state.rows.slice(0, 3)
@@ -1017,11 +1174,7 @@ export async function rankingsOgResponse(slice: string): Promise<Response> {
     const prefix = `og-rankings-v7-${slice}-`
     // Keep the v7 prefix for pruning, but refresh cards cached before the layout change.
     const filename = `${prefix}${meta.mode}-${podiumKey}-${battles}-${voters}-${state.totalCount}-r2-${puzzleDay()}.png`
-    const path = join(dir, filename)
-    let png: Buffer
-    if (existsSync(path)) {
-      png = readFileSync(path)
-    } else {
+    return await cachedRankingCard(prefix, filename, async () => {
       const title = state.title.replace(/\bskins\b/g, 'Skins')
       const heading = meta.mode === 'single' ? title.replace(/\bSkins$/, 'Skin') : title
       const [bg, [titleSize, ...sizes]] = await Promise.all([
@@ -1033,90 +1186,23 @@ export async function rankingsOgResponse(slice: string): Promise<Response> {
       const emptyPrompt = state.totalCount === 1
         ? 'No votes yet. Pit this skin against the roster.'
         : 'Which skin takes #1? Cast the first vote.'
-      const node = el(
-        'div',
-        { width: W, height: H, position: 'relative', backgroundColor: '#050a12' },
-        ...(bg ? [rankingArt(bg)] : []),
-        el('div', {
-          position: 'absolute', top: 0, left: 0, right: 0, height: 4,
-          backgroundImage:
-            'linear-gradient(to right, #d6b66f 0%, rgba(214,182,111,0.4) 55%, rgba(214,182,111,0) 88%)',
-        }),
+      return rankingCard(
+        bg,
         el(
           'div',
-          {
-            position: 'absolute',
-            top: 42,
-            bottom: 42,
-            left: 56,
-            width: 676,
-            flexDirection: 'column',
-            justifyContent: sparse ? 'flex-start' : 'space-between',
-            gap: sparse ? 24 : 0,
-            fontFamily: 'Inter',
-            fontWeight: 600,
-          },
-          rankingBrand(),
-          el(
-            'div',
-            { flexDirection: 'column', gap: 12 },
-            rankingStatus(meta),
-            text(heading, {
-              fontFamily: 'Cinzel', fontWeight: 700, fontSize: titleSize,
-              maxWidth: 660, lineHeight: 1.08, color: '#ffffff',
-            }),
-          ),
-          podium.length
-            ? el('div', { flexDirection: 'column', gap: 8 }, ...podium)
-            : text(emptyPrompt, { fontSize: 32, color: '#e2e8f2' }),
-          el(
-            'div',
-            {
-              marginTop: sparse ? 'auto' : 0,
-              borderTop: '1px solid rgba(255,255,255,0.12)',
-              paddingTop: 18,
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: 16,
-            },
-            text(meta.hook, { fontSize: 28, color: '#f0f4fa' }),
-            text(meta.cta, {
-              borderRadius: 999,
-              backgroundColor: '#d6b66f',
-              color: '#050a12',
-              padding: '14px 30px',
-              fontSize: 28,
-              fontWeight: 600,
-              whiteSpace: 'nowrap',
-            }),
-          ),
+          { flexDirection: 'column', gap: 12 },
+          rankingStatus(meta),
+          text(heading, {
+            fontFamily: 'Cinzel', fontWeight: 700, fontSize: titleSize,
+            maxWidth: 660, lineHeight: 1.08, color: '#ffffff',
+          }),
         ),
+        podium.length
+          ? el('div', { flexDirection: 'column', gap: 8 }, ...podium)
+          : text(emptyPrompt, { fontSize: 32, color: '#e2e8f2' }),
+        meta,
+        sparse ? 'sparse' : 'podium',
       )
-      const svg = await satori(node as never, {
-        width: W,
-        height: H,
-        fonts: fonts() as never,
-      })
-      png = Buffer.from(
-        new Resvg(svg, { fitTo: { mode: 'width', value: W } }).render().asPng(),
-      )
-      for (const name of readdirSync(dir)) {
-        if (!name.startsWith(prefix) || !name.endsWith('.png') || name === filename) continue
-        // A longer skin-line slug can share this prefix. The mode must follow immediately.
-        if (!/^(single|provisional|settled|empty)-/.test(name.slice(prefix.length))) continue
-        try {
-          unlinkSync(join(dir, name))
-        } catch {
-          // Another request may already have removed the old card.
-        }
-      }
-      writeFileSync(path, png)
-    }
-    return new Response(new Uint8Array(png), {
-      headers: {
-        'content-type': 'image/png',
-        'cache-control': 'public, max-age=3600',
-      },
     })
   } catch (err) {
     console.error(`og rankings card render failed (${slice}):`, err)
