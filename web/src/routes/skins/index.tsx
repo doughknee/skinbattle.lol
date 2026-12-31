@@ -438,7 +438,11 @@ function AllSkinsPage() {
         subtitle={`Every ownable League of Legends skin: ${skins.length.toLocaleString('en-US')} across ${championCount} champions, with live battle ratings, RP prices, and skin lines.`}
       />
 
-      <CatalogTabs current="/skins" />
+      <CatalogTabs
+        current="/skins"
+        skinCount={skins.length}
+        championCount={championCount}
+      />
 
       {/* Row 1: search / sort / density / count - the same controls as the
           By Champion lens, so switching views doesn't switch idioms. */}
