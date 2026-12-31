@@ -68,7 +68,7 @@ export default function AccountButton() {
     return (
       <div
         aria-hidden
-        className="h-11 w-11 animate-pulse bg-hextech-black/40 outline outline-icon/30 -outline-offset-1 xl:w-28"
+        className="ab-cut-sm h-11 w-11 animate-pulse border border-[#c8aa6e]/25 bg-[#0b1524] xl:w-28"
       />
     )
   }
@@ -91,18 +91,22 @@ export default function AccountButton() {
       type="button"
       aria-label={isAuthenticated ? `Profile: ${label}` : 'Sign in'}
       title={isAuthenticated ? 'Your profile' : 'Sign in'}
-      className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center gap-2 bg-hextech-black/40 xl:px-3 text-sm font-bold text-grey1 outline outline-icon/30 -outline-offset-1 hover:text-gold1 hover:outline-icon transition duration-150"
+      className={`ab-cut-sm flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 text-sm transition duration-150 focus-visible:outline-offset-[-3px]! ${
+        isAuthenticated
+          ? 'border border-(--ab-gold)/40 bg-[#0b1524] font-bold text-gold1 hover:border-(--ab-gold) hover:bg-[#101f36] xl:px-3'
+          : 'cta-sheen bg-linear-to-b from-gold1 via-(--ab-gold) to-(--ab-accent) font-extrabold text-(--ab-base) hover:brightness-110 focus-visible:outline-black! xl:px-4'
+      }`}
     >
       {avatarUrl ? (
         <img
           src={avatarUrl}
           alt=""
-          className="h-6 w-6 outline outline-gold5/60 -outline-offset-1"
+          className="size-7 shrink-0 border border-(--ab-gold)/60 object-cover"
         />
       ) : (
         <FontAwesomeIcon
           icon={isAuthenticated ? faUserGear : faRightToBracket}
-          className="h-4 text-gold2"
+          className={isAuthenticated ? 'h-4 text-(--ab-gold)' : 'h-4'}
         />
       )}
       <span className="hidden max-w-[9rem] truncate xl:inline">{label}</span>

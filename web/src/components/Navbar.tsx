@@ -56,7 +56,7 @@ export function NavMenu({
           to={page.to}
           onClick={dismiss}
           activeOptions={{ exact: true, includeSearch: false }}
-          className={`flex min-h-12 items-center gap-3 px-3 text-sm font-bold text-[#d2d8e4] transition-colors hover:bg-white/5 hover:text-(--ab-gold) aria-[current=page]:bg-[#d4af37]/10 aria-[current=page]:text-(--ab-gold) ${
+          className={`ab-cut-sm flex min-h-12 min-w-11 items-center gap-3 px-3 text-sm font-bold text-[#e2e7f0] transition-colors hover:bg-[#c8aa6e]/12 hover:text-(--ab-gold) focus-visible:outline-offset-[-3px]! aria-[current=page]:bg-(--ab-gold)/16 aria-[current=page]:text-(--ab-gold) aria-[current=page]:inset-ring aria-[current=page]:inset-ring-(--ab-gold)/35 ${
             door.id === 'daily' && index === door.items.length - 1
               ? 'mt-1 border-t border-(--ab-line)'
               : ''
@@ -64,7 +64,7 @@ export function NavMenu({
         >
           <FontAwesomeIcon
             icon={page.icon}
-            className="h-4! w-5 text-(--ab-gold)"
+            className="h-4! w-5 shrink-0 text-(--ab-gold)"
           />
           <span>
             {page.label}
@@ -138,11 +138,11 @@ function DesktopNav() {
           <div
             key={door.id}
             ref={open ? openItem : undefined}
-            className={`relative flex h-full items-center transition-colors hover:text-(--ab-gold) ${
+            className={`relative flex h-full items-center transition-colors hover:bg-white/[0.04] hover:text-(--ab-gold) ${
               current
-                ? 'text-(--ab-gold) shadow-[inset_0_-2px_var(--ab-gold)]'
+                ? 'bg-linear-to-t from-(--ab-gold)/16 via-(--ab-gold)/5 to-transparent text-(--ab-gold) shadow-[inset_0_-2px_0_var(--ab-gold)]'
                 : open
-                  ? 'text-(--ab-gold)'
+                  ? 'bg-white/[0.04] text-(--ab-gold)'
                   : 'text-[#d2d8e4]'
             }`}
             onPointerEnter={(event) => {
@@ -171,7 +171,7 @@ function DesktopNav() {
                 activeOptions={{ exact: true, includeSearch: false }}
                 aria-current={current ? 'location' : undefined}
                 onClick={dismiss}
-                className={`flex h-full items-center gap-2 pl-2 lg:pl-3 ${door.items.length ? '' : 'pr-2 lg:pr-3'}`}
+                className={`flex h-full min-h-11 min-w-11 items-center gap-2 pl-2 focus-visible:outline-offset-[-3px]! lg:pl-3 ${door.items.length ? '' : 'pr-2 lg:pr-3'}`}
               >
                 {label}
               </Link>
@@ -183,7 +183,7 @@ function DesktopNav() {
                 aria-expanded={open}
                 aria-controls={open ? panelId : undefined}
                 aria-current={!door.to && current ? 'location' : undefined}
-                className={`flex h-full min-w-11 cursor-pointer items-center justify-center gap-2 hover:bg-white/5 ${door.to ? '' : 'px-2 lg:px-3'}`}
+                className={`flex h-full min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 focus-visible:outline-offset-[-3px]! lg:gap-2 ${door.to ? 'hover:bg-white/5' : 'px-2 lg:px-3'}`}
                 onClick={() => {
                   // A mouse click pins the hover preview. Touch and keyboard
                   // open directly, and another activation closes the menu.
@@ -202,11 +202,13 @@ function DesktopNav() {
             {open && (
               <div
                 id={panelId}
-                className={`absolute top-full max-h-[calc(100dvh-var(--ab-nav-height)-8px)] w-64 overflow-y-auto border border-(--ab-line) border-t-2 border-t-(--ab-accent) bg-[#050a12]/98 p-2 shadow-2xl motion-safe:animate-tooltip-in ${
+                className={`absolute top-full w-64 whitespace-normal shadow-[0_18px_40px_#000000b3] motion-safe:animate-tooltip-in ${
                   door.id === 'champions' ? 'right-0' : 'left-0'
                 }`}
               >
-                <NavMenu door={door} dismiss={dismiss} />
+                <div className="ab-cut-sm max-h-[calc(100dvh-var(--ab-nav-height)-8px)] overflow-y-auto overscroll-contain border border-(--ab-gold)/35 border-t-2 border-t-(--ab-gold) bg-linear-to-br from-[#101d33] to-[#060c16] p-2">
+                  <NavMenu door={door} dismiss={dismiss} />
+                </div>
               </div>
             )}
           </div>
@@ -220,7 +222,7 @@ export default function NavBar() {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 top-0 z-50 h-[var(--ab-nav-height)] border-b border-(--ab-line) bg-[#050a12] font-sans md:bg-[#050a12]/95 md:backdrop-blur-md"
+      className="fixed inset-x-0 top-0 z-50 h-[var(--ab-nav-height)] border-b border-(--ab-gold)/30 bg-linear-to-b from-[#0d182b] to-[#060c17] font-sans shadow-[inset_0_1px_0_rgba(240,210,122,0.14),0_8px_28px_#00000080] md:from-[#0d182b]/95 md:to-[#060c17]/95 md:backdrop-blur-md"
     >
       <div className="flex h-full items-center gap-1 px-2 sm:px-3 lg:gap-2 lg:px-5 xl:px-6">
         <Link
@@ -239,14 +241,14 @@ export default function NavBar() {
             type="button"
             aria-label="Search pages, champions, and skins (Ctrl+K)"
             title="Search (Ctrl+K)"
-            className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 text-sm font-bold text-[#d2d8e4] outline outline-icon/30 -outline-offset-1 transition-colors hover:text-(--ab-gold) hover:outline-icon min-[860px]:px-3"
+            className="ab-cut-sm flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 border border-[#c8aa6e]/30 bg-[#0b1524] text-sm font-bold text-gold1 transition-colors hover:border-(--ab-gold) hover:bg-[#101f36] focus-visible:outline-offset-[-3px]! min-[860px]:px-3"
           >
             <FontAwesomeIcon
               icon={faMagnifyingGlass}
               className="text-(--ab-gold)"
             />
             <span className="hidden min-[860px]:inline">Search</span>
-            <kbd className="hidden px-1.5 py-0.5 font-sans text-xs font-semibold text-(--ab-dim) outline outline-icon/30 lg:inline">
+            <kbd className="hidden border border-white/15 bg-[#050a12] px-1.5 py-0.5 font-sans text-[11px] font-bold text-(--ab-dim) lg:inline">
               Ctrl K
             </kbd>
           </button>
