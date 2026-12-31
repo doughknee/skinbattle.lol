@@ -716,6 +716,13 @@ export interface CatalogSkinEntry {
   championId: string
   championName: string
   splashUrl: string
+  cost: number | null
+  release: string | null
+  rarity: string | null
+  availability: string | null
+  sets: string[]
+  rating: number | null
+  rank: number | null // sitewide, among rated ownable skins
 }
 
 export interface CatalogChampionEntry {
@@ -723,6 +730,34 @@ export interface CatalogChampionEntry {
   championName: string
   splashUrl: string // the base look, the roster card art
   skinCount: number // ownable skins - what the champion page counts
+  ratedCount: number
+  topSkin: {
+    id: string
+    name: string
+    slug: string
+    rating: number
+    rank: number
+  } | null
+  droughtDays: number | null
+  lastSkinDate: string | null
+}
+
+export interface CatalogSkinLineOption {
+  slug: string
+  name: string
+  count: number
+}
+
+export interface ChampionsCatalogState {
+  champions: CatalogChampionEntry[]
+  totalSkins: number
+}
+
+export interface SkinsCatalogState {
+  skins: CatalogSkinEntry[]
+  championCount: number
+  skinLines: CatalogSkinLineOption[]
+  years: string[]
 }
 
 export interface CatalogState {
@@ -730,13 +765,11 @@ export interface CatalogState {
   skins: CatalogSkinEntry[] // num != 0, release order within a champion
 }
 
-export interface ChampionWardrobeSkin extends CatalogSkinEntry {
-  cost: number | null
-  release: string | null
-  rarity: string | null
-  availability: string | null
-  sets: string[]
-}
+// Wardrobe helpers also accept older rows without standings. The server
+// response below always includes both fields, even for unrated skins.
+type Standing = 'rating' | 'rank'
+export interface ChampionWardrobeSkin
+  extends Omit<CatalogSkinEntry, Standing>, Partial<Pick<CatalogSkinEntry, Standing>> {}
 
 // One champion's wardrobe for /champions/$id, from the same catalog the
 // champion's ranking slice is built over - so the page's "All N of them" and
@@ -745,7 +778,7 @@ export interface ChampionWardrobeState {
   championId: string
   championName: string
   splashUrl: string | null // base look for the hero, if the catalog has it
-  skins: ChampionWardrobeSkin[]
+  skins: CatalogSkinEntry[]
   drought: Pick<DroughtRow, 'days' | 'lastSkinName' | 'lastSkinSlug' | 'lastSkinDate'> | null
 }
 

@@ -10,15 +10,19 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { createHash } from 'node:crypto'
 import type {
+  CatalogChampionEntry,
   CatalogSkinEntry,
   CatalogState,
+  ChampionsCatalogState,
   ChampionWardrobeState,
+  SkinsCatalogState,
 } from '../types'
-import { skinSlug } from '../slug'
+import { kebab, skinSlug } from '../slug'
 import { getDb } from './db'
 import { puzzleDay } from './daily'
 import { factsFor, skinSets } from './facts'
-import { bumpCatalogVersion, cachedSync, getCatalogVersion } from './snapshotCache'
+import { catalogEloIndex } from './rankings'
+import { bumpCatalogVersion, cachedSync, getCatalogVersion, getRatingVersion } from './snapshotCache'
 
 const CATALOG_TTL_MS = 5 * 60_000
 
@@ -347,27 +351,101 @@ export function championSkins(
 
 // ─── the catalog door ───────────────────────────────────────────────────────
 
-const toEntry = (s: CatalogSkin): CatalogSkinEntry => ({
-  id: s.id,
-  num: s.num,
-  name: s.name,
-  slug: skinSlug(s.name, s.id),
-  championId: s.championId,
-  championName: s.championName,
-  splashUrl: s.splashUrl,
-})
+function toEntry(
+  skin: CatalogSkin,
+  standing: { rating: number; rank: number } | undefined,
+): CatalogSkinEntry {
+  const facts = factsFor(skin.id)
+  return {
+    id: skin.id,
+    num: skin.num,
+    name: skin.name,
+    slug: skinSlug(skin.name, skin.id),
+    championId: skin.championId,
+    championName: skin.championName,
+    splashUrl: skin.splashUrl,
+    cost: facts?.cost ?? null,
+    release: facts?.release ?? null,
+    rarity: facts?.rarity ?? null,
+    availability: facts?.availability ?? null,
+    sets: skinSets(skin.id),
+    rating: standing ? Math.round(standing.rating) : null,
+    rank: standing?.rank ?? null,
+  }
+}
 
-// /skins and /champions: the flat list and the roster, from this catalog and
-// nothing else. Both lenses used to read the Go API's Postgres catalog, which
-// carries base looks and syncs on its own clock - so /skins said 1,943 while
-// every ranking said 1,941, and /champions gave Ahri 21 skins to the champion
-// page's 20.
-export async function catalogState(): Promise<CatalogState> {
+// All three views share the same ownable skins, global ranks and puzzle day.
+// Keep the per-champion lookup server-side, out of both directory responses.
+async function enrichedCatalog() {
   const db = getDb()
   await ensureCatalog(db)
+  const day = puzzleDay()
+  const version = `${getCatalogVersion(db)}:${getRatingVersion(db)}:${day}`
+  return cachedSync(db, 'enrichedCatalog', version, 30_000, () => {
+    const todayMs = Date.parse(`${day}T00:00:00Z`)
+    const standings = new Map(catalogEloIndex().map((row) => [row.skinId, row]))
+    const lineCounts = new Map<string, number>()
+    const years = new Set<string>()
+    const wardrobes = new Map<string, Pick<ChampionWardrobeState, 'skins' | 'drought'>>()
+    const champions = championRoster(db).map<CatalogChampionEntry>((row) => {
+      wardrobes.set(row.championId, { skins: [], drought: null })
+      return { ...row, ratedCount: 0, topSkin: null, droughtDays: null, lastSkinDate: null }
+    })
+    const byId = new Map(champions.map((champion) => [champion.championId, champion]))
+
+    const skins = allCatalogSkins(db).map((row) => {
+      const skin = toEntry(row, standings.get(row.id))
+      const champion = byId.get(skin.championId)!
+      const wardrobe = wardrobes.get(skin.championId)!
+      wardrobe.skins.push(skin)
+
+      const { id, name, slug, rating, rank, release } = skin
+      if (rating !== null && rank !== null) {
+        champion.ratedCount++
+        if (!champion.topSkin || rank < champion.topSkin.rank) {
+          champion.topSkin = { id, name, slug, rating, rank }
+        }
+      }
+
+      // Like droughtIndex, keep the first skin in catalog order on a tie.
+      if (release) {
+        years.add(release.slice(0, 4))
+        if (!champion.lastSkinDate || release > champion.lastSkinDate) {
+          const releasedMs = Date.parse(`${release}T00:00:00Z`)
+          const days = Math.max(0, Math.floor((todayMs - releasedMs) / 86_400_000))
+          champion.lastSkinDate = release
+          champion.droughtDays = days
+          wardrobe.drought = { days, lastSkinName: name, lastSkinSlug: slug, lastSkinDate: release }
+        }
+      }
+      for (const set of skin.sets) lineCounts.set(set, (lineCounts.get(set) ?? 0) + 1)
+      return skin
+    })
+
+    const skinLines = [...lineCounts]
+      .map(([name, count]) => ({ slug: kebab(name), name, count }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'en'))
+    return { champions, skins, skinLines, years: [...years].sort().reverse(), wardrobes }
+  })
+}
+
+export async function catalogState(): Promise<CatalogState> {
+  const { champions, skins } = await enrichedCatalog()
+  return { champions: champions.slice(), skins: skins.slice() }
+}
+
+export async function championsCatalogState(): Promise<ChampionsCatalogState> {
+  const { champions, skins } = await enrichedCatalog()
+  return { champions: champions.slice(), totalSkins: skins.length }
+}
+
+export async function skinsCatalogState(): Promise<SkinsCatalogState> {
+  const { champions, skins, skinLines, years } = await enrichedCatalog()
   return {
-    champions: championRoster(db),
-    skins: allCatalogSkins(db).map(toEntry),
+    skins: skins.slice(),
+    championCount: champions.length,
+    skinLines: skinLines.slice(),
+    years: years.slice(),
   }
 }
 
@@ -377,45 +455,22 @@ export async function championWardrobe(
   championId: string,
 ): Promise<ChampionWardrobeState | null> {
   const db = getDb()
-  await ensureCatalog(db)
+  const { wardrobes } = await enrichedCatalog()
   const row = db
     .prepare(
       'SELECT champion_id AS championId FROM catalog_skins WHERE LOWER(champion_id) = LOWER(?) LIMIT 1',
     )
     .get(championId) as { championId: string } | undefined
   if (!row) return null
-  const skins = championSkins(db, row.championId).map((skin) => {
-    const facts = factsFor(skin.id)
-    return {
-      ...toEntry(skin),
-      cost: facts?.cost ?? null,
-      release: facts?.release ?? null,
-      rarity: facts?.rarity ?? null,
-      availability: facts?.availability ?? null,
-      sets: skinSets(skin.id),
-    }
-  })
-  // Match droughtIndex: the puzzle date at UTC midnight, and the first
-  // skin in catalog order when several share the latest release date.
-  const todayMs = Date.parse(`${puzzleDay()}T00:00:00Z`)
-  let drought: ChampionWardrobeState['drought'] = null
-  for (const skin of skins) {
-    if (!skin.release || (drought && skin.release <= drought.lastSkinDate)) continue
-    const releasedMs = Date.parse(`${skin.release}T00:00:00Z`)
-    drought = {
-      days: Math.max(0, Math.floor((todayMs - releasedMs) / 86_400_000)),
-      lastSkinName: skin.name,
-      lastSkinSlug: skin.slug,
-      lastSkinDate: skin.release,
-    }
-  }
+  const wardrobe = wardrobes.get(row.championId)
+  const skins = wardrobe?.skins.slice() ?? []
   const base = championBaseSkin(db, row.championId)
   return {
     championId: row.championId,
     championName: base?.championName ?? skins[0]?.championName ?? row.championId,
     splashUrl: base?.splashUrl ?? skins[0]?.splashUrl ?? null,
     skins,
-    drought,
+    drought: wardrobe?.drought ?? null,
   }
 }
 

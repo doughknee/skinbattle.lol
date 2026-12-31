@@ -19,14 +19,18 @@ import {
   allCatalogSkins,
   catalogFingerprint,
   catalogSkinTotal,
+  catalogState,
   championCount,
   championRoster,
   championSkins,
+  championsCatalogState,
   championWardrobe,
   setMeta,
+  skinsCatalogState,
 } from './catalog'
 import { droughtIndex } from './insights'
 import { ratedCount } from './ratings'
+import { bumpCatalogVersion } from './snapshotCache'
 
 let wardrobeDb: DatabaseSync
 vi.mock('./db', () => ({ getDb: () => wardrobeDb }))
@@ -125,13 +129,16 @@ describe('the champion directory and the champion page agree', () => {
   })
 })
 
-describe('championWardrobe', () => {
+describe('catalog views and championWardrobe', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     // Still August 1 in Chicago. UTC instants alone would give an extra day.
     vi.setSystemTime(new Date('2025-08-02T03:00:00Z'))
     wardrobeDb = fixture()
-    wardrobeDb.exec('CREATE TABLE catalog_meta (k TEXT PRIMARY KEY, v TEXT)')
+    wardrobeDb.exec(`
+      CREATE TABLE catalog_meta (k TEXT PRIMARY KEY, v TEXT);
+      CREATE TABLE game_events (id INTEGER PRIMARY KEY);
+    `)
     setMeta(wardrobeDb, 'dd_version', 'test')
     setMeta(wardrobeDb, 'catalog_rev', 'cdragon-1')
     setMeta(wardrobeDb, 'synced_at', new Date().toISOString())
@@ -140,6 +147,73 @@ describe('championWardrobe', () => {
   afterEach(() => {
     wardrobeDb.close()
     vi.useRealTimers()
+  })
+
+  it('shares one enriched snapshot but sends only the requested lens', async () => {
+    wardrobeDb.exec(`
+      UPDATE catalog_skins SET id = '103088', name = 'First' WHERE id = 'Ahri-1';
+      UPDATE catalog_skins SET id = '103089', name = 'Second' WHERE id = 'Ahri-2';
+      UPDATE catalog_skins SET id = '103007' WHERE id = 'Ahri-3';
+      UPDATE skin_ratings SET skin_id = '103088', rating = 1500.51 WHERE skin_id = 'Ahri-1';
+      UPDATE skin_ratings SET skin_id = '103089', rating = 1500.99 WHERE skin_id = 'Ahri-2';
+      UPDATE skin_ratings SET battles = 0 WHERE skin_id = 'Lux-1';
+      UPDATE skin_ratings SET rating = 2000 WHERE skin_id IN ('gone-7', 'Ahri-0');
+    `)
+    const { champions, skins } = await catalogState()
+    expect(champions).toHaveLength(2)
+    expect(champions[0]).toMatchObject({
+      championId: 'Ahri', skinCount: 3, ratedCount: 2, droughtDays: 2, lastSkinDate: '2025-07-30',
+      topSkin: { id: '103089', name: 'Second', slug: 'second-103089', rating: 1501, rank: 1 },
+    })
+    expect(champions[1]).toMatchObject({
+      championId: 'Lux', skinCount: 1, ratedCount: 0, droughtDays: null, lastSkinDate: null, topSkin: null,
+    })
+    expect(skins[0]).toMatchObject({
+      id: '103088', rating: 1501, rank: 2, release: '2025-07-30', cost: 1820,
+      rarity: 'Legendary', availability: 'Available', sets: ['Spirit Blossom Springs'],
+    })
+    expect(skins[2]).toMatchObject({ rating: null, rank: null })
+    expect((await championWardrobe('ahri'))?.skins).toEqual(skins.slice(0, 3))
+    const roster = await championsCatalogState()
+    const directory = await skinsCatalogState()
+    expect(roster).toEqual({ champions, totalSkins: 4 })
+    expect(directory).toEqual({
+      skins, championCount: 2, years: ['2025', '2016'],
+      skinLines: [
+        { slug: 'arcade-heroes', name: 'Arcade: Heroes', count: 1 },
+        { slug: 'spirit-blossom-springs', name: 'Spirit Blossom Springs', count: 2 },
+      ],
+    })
+    expect(roster.champions[0]).toBe(champions[0])
+    expect(directory.skins[0]).toBe(skins[0])
+    directory.skins.pop()
+    expect((await skinsCatalogState()).skins).toHaveLength(4)
+  })
+
+  it('refreshes both lenses after a rating event even when totals stay the same', async () => {
+    wardrobeDb.exec("UPDATE skin_ratings SET rating = 1600 WHERE skin_id = 'Ahri-1'")
+    expect((await championsCatalogState()).champions[0].topSkin?.id).toBe('Ahri-1')
+    wardrobeDb.exec(`
+      UPDATE skin_ratings SET rating = 1500 WHERE skin_id = 'Ahri-1';
+      UPDATE skin_ratings SET rating = 1600 WHERE skin_id = 'Ahri-2';
+      INSERT INTO game_events VALUES (1);
+    `)
+    expect((await skinsCatalogState()).skins[1]).toMatchObject({ rating: 1600, rank: 1 })
+    expect((await championsCatalogState()).champions[0].topSkin?.id).toBe('Ahri-2')
+    expect((await championWardrobe('Ahri'))?.skins[0].rating).toBe(1500)
+  })
+
+  it('invalidates on an equal-size import and at the puzzle day boundary inside the TTL', async () => {
+    vi.setSystemTime(new Date('2025-08-02T04:59:59Z'))
+    expect((await skinsCatalogState()).years).toEqual([])
+    wardrobeDb.exec("UPDATE catalog_skins SET id = '103088' WHERE id = 'Ahri-1'")
+    bumpCatalogVersion(wardrobeDb)
+    expect((await championsCatalogState()).champions[0].droughtDays).toBe(2)
+    vi.advanceTimersByTime(1_000)
+    expect((await championsCatalogState()).champions[0].droughtDays).toBe(3)
+    const before = await catalogState()
+    vi.advanceTimersByTime(30_000)
+    expect((await catalogState()).skins[0]).not.toBe(before.skins[0])
   })
 
   it('adds verified facts, keeping Legacy out of skin lines', async () => {
@@ -154,6 +228,7 @@ describe('championWardrobe', () => {
       availability: 'Available', sets: ['Arcade: Heroes'],
     })
     expect(wardrobe?.skins[1].sets).toEqual([])
+    expect((await skinsCatalogState()).skinLines.map((line) => line.name)).toEqual(['Arcade: Heroes'])
     expect(wardrobe?.skins[2]).toMatchObject({
       cost: null, rarity: null, release: null, availability: null, sets: [],
     })
@@ -172,6 +247,7 @@ describe('championWardrobe', () => {
     expect((await droughtIndex()).rows[0]).toMatchObject(wardrobe!.drought!)
     vi.setSystemTime(new Date('2025-07-29T12:00:00Z'))
     expect((await championWardrobe('Ahri'))?.drought?.days).toBe(0)
+    expect((await championsCatalogState()).champions[0].droughtDays).toBe(0)
   })
 
   it('has no drought for undated skins or a base look alone', async () => {

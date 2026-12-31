@@ -11,6 +11,7 @@ import type {
   BattleUndoResult,
   BattleVoteResult,
   CatalogState,
+  ChampionsCatalogState,
   ChampionWardrobeState,
   ChromaVisionState,
   DailyHubState,
@@ -28,6 +29,7 @@ import type {
   SettleHubState,
   SkinPageState,
   SkinPersonalTake,
+  SkinsCatalogState,
   SplashdleState,
   SharedTierListState,
   TierFeedState,
@@ -337,6 +339,20 @@ export const fetchCatalog = createServerFn({ method: 'GET' }).handler(
   async (): Promise<CatalogState> => {
     const { catalogState } = await import('./server/catalog')
     return catalogState()
+  },
+)
+
+export const fetchChampionsCatalog = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<ChampionsCatalogState> => {
+    const { championsCatalogState } = await import('./server/catalog')
+    return championsCatalogState()
+  },
+)
+
+export const fetchSkinsCatalog = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<SkinsCatalogState> => {
+    const { skinsCatalogState } = await import('./server/catalog')
+    return skinsCatalogState()
   },
 )
 
