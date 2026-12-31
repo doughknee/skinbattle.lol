@@ -19,6 +19,7 @@ import { puzzleDay } from './daily'
 import { communityBattleCount } from './quickbattle'
 import { splashdleOgInfo } from './splashdle'
 import { PALETTE, OG_RED } from '~/lib/brand'
+import type { RankingsState } from '../types'
 
 export const OG_CARDS = [
   'games',
@@ -213,9 +214,9 @@ function rankingArt(dataUri: string): Node {
       type: 'img',
       props: {
         src: dataUri,
-        width: 560,
+        width: 680,
         height: H,
-        style: { objectFit: 'cover', width: 560, height: H },
+        style: { objectFit: 'cover', objectPosition: '50% 22%', width: 680, height: H },
       },
     },
     el('div', {
@@ -225,7 +226,16 @@ function rankingArt(dataUri: string): Node {
       width: W,
       height: H,
       backgroundImage:
-        'linear-gradient(to right, #010a13 0%, #010a13 54%, rgba(1,10,19,0.88) 62%, rgba(1,10,19,0) 78%)',
+        'linear-gradient(to right, #050a12 0%, #050a12 46%, rgba(5,10,18,0.88) 56%, rgba(5,10,18,0.34) 69%, rgba(5,10,18,0.06) 85%, rgba(5,10,18,0.18) 100%)',
+    }),
+    el('div', {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      width: W,
+      height: H,
+      backgroundImage:
+        'linear-gradient(to top, rgba(5,10,18,0.68) 0%, rgba(5,10,18,0) 28%)',
     }),
   )
 }
@@ -819,6 +829,139 @@ export async function skinOgResponse(skinId: string): Promise<Response> {
   }
 }
 
+type RankingOgState = Pick<RankingsState, 'slice' | 'totalCount' | 'leaderVoters'> & {
+  answer: Pick<RankingsState['answer'], 'confidence'>
+  rows: Pick<RankingsState['rows'][number], 'battles'>[]
+}
+
+export function buildRankingOgMeta(state: RankingOgState) {
+  const isSingleSkin = /^champion-/.test(state.slice) && state.totalCount === 1
+  const battles = state.rows[0]?.battles ?? 0
+  const voters = state.leaderVoters.members + state.leaderVoters.guests
+  const proof = battles > 0
+    ? `${n(battles)} ${battles === 1 ? 'battle' : 'battles'}` +
+      (voters > 0 ? ` · ${n(voters)} ${voters === 1 ? 'voter' : 'voters'}` : '')
+    : ''
+
+  const { confidence } = state.answer
+  const mode = isSingleSkin ? 'single' : confidence === 'confident' ? 'settled' : confidence
+  const label = {
+    single: 'CHAMPION SKIN',
+    provisional: 'EARLY LEADER · NEEDS VOTES',
+    settled: 'COMMUNITY SETTLED',
+    empty: 'NO BATTLES YET',
+  }[mode]
+  const hook = isSingleSkin
+    ? 'Rank it against the roster'
+    : mode === 'empty' ? 'No votes yet · claim #1' : 'Think they got it wrong?'
+
+  return {
+    mode, label, battles, voters, proof, hook,
+    cta: mode === 'empty' ? 'Cast first vote →' : 'Vote now →',
+  } as const
+}
+
+function rankingBrand(): Node {
+  // CrownMark from components/Brand.tsx, as plain SVG nodes for satori.
+  const crown = {
+    type: 'svg',
+    props: {
+      xmlns: 'http://www.w3.org/2000/svg',
+      viewBox: '0 0 48 44',
+      width: 30,
+      height: 28,
+      fill: '#f0d27a',
+      children: [
+        {
+          type: 'path',
+          props: { d: 'M0 4l16 5 6 12L7 14zm8 14 12 6 4 8 4-8 12-6-16 25zM48 4L32 9l-6 12 15-7zM24 0l5 7-5 10-5-10z' },
+        },
+        { type: 'path', props: { d: 'M0 15l7 3 9 15L4 22zm48 0-7 3-9 15 12-11z' } },
+      ],
+    },
+  }
+  return el(
+    'div',
+    { alignItems: 'center', gap: 10 },
+    crown,
+    el(
+      'div',
+      { fontFamily: 'Cinzel', fontWeight: 700, fontSize: 26 },
+      text('Skin', { color: '#ffffff' }),
+      text('Battle', { color: '#f0d27a' }),
+      text('.LOL', { color: '#b5bfd1' }),
+    ),
+  )
+}
+
+function rankingStatus({ mode, label, proof }: ReturnType<typeof buildRankingOgMeta>): Node {
+  const live = mode === 'provisional'
+  return el(
+    'div',
+    { alignItems: 'center', gap: 16, fontSize: 19 },
+    el(
+      'div',
+      {
+        alignItems: 'center',
+        gap: 10,
+        padding: '8px 16px',
+        borderRadius: 999,
+        border: live ? '1.5px solid rgba(10,200,185,0.5)' : '1.5px solid rgba(214,182,111,0.5)',
+        backgroundColor: live ? 'rgba(10,200,185,0.12)' : 'rgba(214,182,111,0.12)',
+        color: live ? PALETTE.blue1 : '#f0d27a',
+        whiteSpace: 'nowrap',
+        flexShrink: 0,
+      },
+      ...(live ? [el('div', { width: 10, height: 10, borderRadius: 999, backgroundColor: C.blue2 })] : []),
+      text(label, {}),
+    ),
+    ...(proof ? [text(proof, { color: '#c8d1e0', flexShrink: 1 })] : []),
+  )
+}
+
+function rankingRow(name: string, rank: number, fontSize: number): Node {
+  const first = rank === 1
+  return el(
+    'div',
+    {
+      alignItems: 'center',
+      gap: 16,
+      padding: first ? '14px 20px' : '8px 20px',
+      borderRadius: first ? 12 : 10,
+      border: first ? '1.5px solid rgba(214,182,111,0.55)' : '1px solid rgba(255,255,255,0.08)',
+      backgroundColor: first ? 'rgba(10,18,32,0.92)' : 'rgba(10,18,32,0.68)',
+    },
+    el(
+      'div',
+      {
+        minWidth: 64,
+        justifyContent: 'center',
+        alignItems: 'center',
+        ...(first && {
+          height: 46,
+          borderRadius: 999,
+          backgroundColor: 'rgba(214,182,111,0.16)',
+          border: '1px solid rgba(214,182,111,0.5)',
+        }),
+      },
+      text(`#${rank}`, {
+        fontFamily: 'Cinzel',
+        fontWeight: 700,
+        fontSize: 28,
+        color: first ? '#f0d27a' : rank === 2 ? '#eef3fa' : '#d6b66f',
+      }),
+    ),
+    text(name, {
+      fontSize,
+      color: first ? '#ffffff' : '#e2e8f2',
+      whiteSpace: 'nowrap',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      flexShrink: 1,
+    }),
+  )
+}
+
 // Measure the actual glyphs together in one text-only pass. Character counts
 // cannot predict the width of a mixed-case team prefix or a long skin line.
 async function rankingSizes(heading: string, names: string[]): Promise<number[]> {
@@ -840,12 +983,15 @@ async function rankingSizes(heading: string, names: string[]): Promise<number[]>
     fonts: fonts() as never,
     embedFont: false,
     onNodeDetected: ({ textContent, width }) => {
-      if (textContent) widths.push(width)
+      if (typeof textContent === 'string') widths.push(width)
     },
   })
-  return widths.map((width, i) =>
-    Math.min(i === 0 ? 76 : i === 1 ? 62 : 44, Math.floor((100 * (i === 0 ? 680 : 596)) / width)),
-  )
+  return widths.map((width, i) => {
+    if (i === 0) return Math.min(64, Math.floor((100 * 660) / width))
+    // Leave room for 40px padding, 64px rank, 16px gap and the rim.
+    const fit = Math.floor((100 * 550) / width)
+    return i === 1 ? Math.max(26, Math.min(40, fit)) : Math.max(24, Math.min(32, fit))
+  })
 }
 
 // Ranking-slice OG card - the share that has to make a stranger click: the
@@ -861,12 +1007,13 @@ export async function rankingsOgResponse(slice: string): Promise<Response> {
   try {
     const dir = join(DATA_DIR, 'cache')
     mkdirSync(dir, { recursive: true })
-    const confidence = state.answer.confidence
+    const meta = buildRankingOgMeta(state)
+    const { battles, voters } = meta
     const top = state.rows.slice(0, 3)
     const podiumKey = top.map((row) => row.skinId.replace(/[^a-z0-9]/gi, '')).join('-') || 'empty'
     const path = join(
       dir,
-      `og-rankings-v6-${slice}-${confidence}-${podiumKey}-${puzzleDay()}.png`,
+      `og-rankings-v7-${slice}-${meta.mode}-${podiumKey}-${battles}-${voters}-${state.totalCount}-${puzzleDay()}.png`,
     )
     let png: Buffer
     if (existsSync(path)) {
@@ -877,67 +1024,61 @@ export async function rankingsOgResponse(slice: string): Promise<Response> {
         top[0] ? fetchAsDataUri(top[0].splashUrl) : null,
         rankingSizes(heading, top.map((row) => row.name)),
       ])
-      const status =
-        confidence === 'confident'
-          ? 'SETTLED'
-          : confidence === 'provisional'
-            ? 'EARLY LEADER · NEEDS VOTES'
-            : 'NO BATTLES YET'
-      const podium = top.map((row, i) =>
-        el(
-          'div',
-          { alignItems: 'center', gap: 12, height: i === 0 ? 76 : 56 },
-          text(`#${i + 1}`, {
-            width: 70,
-            fontSize: i === 0 ? 48 : 38,
-            color: i === 0 ? C.gold2 : C.icon,
-          }),
-          text(row.name, {
-            fontSize: sizes[i],
-            color: i === 0 ? C.gold1 : '#d8cfb8',
-            whiteSpace: 'nowrap',
-          }),
-        ),
-      )
+      const podium = top.map((row, i) => rankingRow(row.name, i + 1, sizes[i]))
       const node = el(
         'div',
-        { width: W, height: H, position: 'relative', backgroundColor: C.black },
+        { width: W, height: H, position: 'relative', backgroundColor: '#050a12' },
         ...(bg ? [rankingArt(bg)] : []),
         el('div', {
-          position: 'absolute', top: 24, left: 24, right: 24, bottom: 24,
-          border: `2px solid ${C.gold5}`,
+          position: 'absolute', top: 0, left: 0, right: 0, height: 4,
+          backgroundImage:
+            'linear-gradient(to right, #d6b66f 0%, rgba(214,182,111,0.4) 55%, rgba(214,182,111,0) 88%)',
         }),
         el(
           'div',
           {
             position: 'absolute',
-            top: 56,
-            bottom: 56,
-            left: 60,
-            width: 688,
+            top: 42,
+            bottom: 42,
+            left: 56,
+            width: 676,
             flexDirection: 'column',
             justifyContent: 'space-between',
             fontFamily: 'Inter',
             fontWeight: 600,
           },
-          text('SKINBATTLE.LOL', {
-            fontFamily: 'Cinzel', fontWeight: 700, fontSize: 28, letterSpacing: 5, color: C.gold2,
-          }),
+          rankingBrand(),
           el(
             'div',
-            { flexDirection: 'column', gap: 8 },
-            text(status, { fontSize: 32, letterSpacing: 3, color: C.gold2 }),
-            title(heading, titleSize),
+            { flexDirection: 'column', gap: 12 },
+            rankingStatus(meta),
+            text(heading, {
+              fontFamily: 'Cinzel', fontWeight: 700, fontSize: titleSize,
+              whiteSpace: 'nowrap', lineHeight: 1.1, color: '#ffffff',
+            }),
           ),
           podium.length
             ? el('div', { flexDirection: 'column', gap: 8 }, ...podium)
-            : body('Which skin should take the top spot?', 36),
-          text(confidence === 'empty' ? 'Cast the first vote →' : 'Think they got it wrong? Vote →', {
-            fontSize: 40,
-            color: C.gold1,
-            paddingTop: 16,
-            borderTop: `2px solid ${C.gold5}`,
-          }),
+            : text('Which skin takes #1? Cast the first vote.', { fontSize: 32, color: '#e2e8f2' }),
+          el(
+            'div',
+            {
+              borderTop: '1px solid rgba(255,255,255,0.12)',
+              paddingTop: 18,
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 16,
+            },
+            text(meta.hook, { fontSize: 26, color: '#d6deec' }),
+            text(meta.cta, {
+              borderRadius: 999,
+              backgroundColor: '#d6b66f',
+              color: '#050a12',
+              padding: '12px 26px',
+              fontSize: 24,
+              fontWeight: 600,
+            }),
+          ),
         ),
       )
       const svg = await satori(node as never, {
