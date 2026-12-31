@@ -182,23 +182,31 @@ input {
   font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif !important;
 }
 input::placeholder { color: #7a8499 !important; }
-/* Text fields only: checkboxes and radios keep Logto's own styling. */
-[class*=inputField], [class*=container]:has(> input:not([type=checkbox]):not([type=radio])) {
+/* Text fields only: checkboxes and radios keep Logto's own styling. Only
+   the wrapper directly around the input draws the pill - Logto nests two
+   inputField wrappers, so the outer one is cleared below. */
+[class*=inputField]:has(> input:not([type=checkbox]):not([type=radio])), [class*=container]:has(> input:not([type=checkbox]):not([type=radio])) {
   background: #050a12 !important;
   border: 1px solid rgba(255, 255, 255, 0.12) !important;
   border-radius: 9999px !important;
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
-[class*=inputField]:hover, [class*=container]:has(> input:not([type=checkbox]):not([type=radio])):hover {
+[class*=inputField]:has(> input:not([type=checkbox]):not([type=radio])):hover, [class*=container]:has(> input:not([type=checkbox]):not([type=radio])):hover {
   border-color: rgba(var(--sb-glow), 0.45) !important;
 }
-[class*=inputField]:focus-within, [class*=container]:has(> input:not([type=checkbox]):not([type=radio])):focus-within {
+[class*=inputField]:has(> input:not([type=checkbox]):not([type=radio])):focus-within, [class*=container]:has(> input:not([type=checkbox]):not([type=radio])):focus-within {
   border-color: #d6b66f !important;
   box-shadow: 0 0 0 3px rgba(var(--sb-glow), 0.18) !important;
 }
+[class*=inputField]:has([class*=inputField]) {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
 
-/* Social connectors (Discord / Google): obsidian pills with gold hover */
-.logto_social-link-button, button[class*=socialLinkButton], [class*=socialLinkList] button {
+/* Social connectors (Discord / Google) and secondary buttons (Continue with
+   passkey): obsidian pills with gold hover */
+.logto_social-link-button, button[class*=socialLinkButton], [class*=socialLinkList] button, button[class*=_secondary] {
   background: #0a1220 !important;
   border: 1px solid rgba(255, 255, 255, 0.12) !important;
   border-radius: 9999px !important;
@@ -208,11 +216,11 @@ input::placeholder { color: #7a8499 !important; }
   min-height: 48px;
   transition: border-color 150ms ease, background-color 150ms ease;
 }
-.logto_social-link-button:hover, button[class*=socialLinkButton]:hover, [class*=socialLinkList] button:hover {
+.logto_social-link-button:hover, button[class*=socialLinkButton]:hover, [class*=socialLinkList] button:hover, button[class*=_secondary]:hover {
   background: #0e1729 !important;
   border-color: rgba(var(--sb-glow), 0.5) !important;
 }
-.logto_social-link-button:focus-visible, button[class*=socialLinkButton]:focus-visible, [class*=socialLinkList] button:focus-visible {
+.logto_social-link-button:focus-visible, button[class*=socialLinkButton]:focus-visible, [class*=socialLinkList] button:focus-visible, button[class*=_secondary]:focus-visible {
   outline: 2px solid #d6b66f !important;
   outline-offset: 2px !important;
 }

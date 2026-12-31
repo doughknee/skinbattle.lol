@@ -117,11 +117,26 @@ describe('logto-signin-custom.css matches ARENA_HUB', () => {
 
   it('styles text-field containers only, never checkboxes or radios', () => {
     const field = '[class*=container]:has(> input:not([type=checkbox]):not([type=radio]))'
-    expect(logtoCss).toContain(`[class*=inputField], ${field} {`)
-    expect(logtoCss).toContain(`${field}:hover {`)
-    expect(logtoCss).toContain(`${field}:focus-within {`)
+    const inner = '[class*=inputField]:has(> input:not([type=checkbox]):not([type=radio]))'
+    expect(logtoCss).toContain(`${inner}, ${field} {`)
+    expect(logtoCss).toContain(`${inner}:hover, ${field}:hover {`)
+    expect(logtoCss).toContain(`${inner}:focus-within, ${field}:focus-within {`)
+    expect(logtoCss).not.toMatch(/\[class\*=inputField\][,:] /)
     expect(logtoCss).not.toContain('[class*=_input] > div')
     expect(logtoCss).not.toContain(':has(> input)')
+  })
+
+  it('draws one border per field by clearing the nested outer inputField', () => {
+    const outer = logtoCss.match(/\[class\*=inputField\]:has\(\[class\*=inputField\]\) \{([^}]+)\}/)?.[1] ?? ''
+    expect(outer).toContain('background: transparent !important')
+    expect(outer).toContain('border: 0 !important')
+    expect(outer).toContain('box-shadow: none !important')
+  })
+
+  it('styles secondary buttons (passkey) like the social pills', () => {
+    for (const state of ['', ':hover', ':focus-visible']) {
+      expect(logtoCss).toContain(`[class*=socialLinkList] button${state}, button[class*=_secondary]${state} {`)
+    }
   })
 
   it('caps the desktop card at 460px', () => {
