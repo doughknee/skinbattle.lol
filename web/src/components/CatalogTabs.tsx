@@ -12,6 +12,10 @@ const LENSES = [
   { to: '/champions', label: 'By Champion', icon: faUsers },
 ] as const
 
+// Scope the shared Dropdown's trigger and menu to the two catalog views.
+export const catalogSort =
+  'min-w-0 [&_button]:min-h-11 [&_button[aria-haspopup]]:bg-white/[0.04]! [&_button[aria-haspopup]+div]:rounded-md [&_button[aria-haspopup]+div]:bg-[#0b1322] [&_button[aria-haspopup]+div]:outline-white/12 [&_button[aria-haspopup]+div]:backdrop-filter-none'
+
 export default function CatalogTabs({
   current,
 }: {
@@ -20,7 +24,7 @@ export default function CatalogTabs({
   return (
     <nav
       aria-label="Catalog view"
-      className="mb-5 flex flex-wrap items-center gap-2"
+      className="mb-5 flex flex-wrap items-center gap-1 border-b border-white/10"
     >
       {LENSES.map((lens) => {
         const active = lens.to === current
@@ -29,10 +33,10 @@ export default function CatalogTabs({
             key={lens.to}
             to={lens.to}
             aria-current={active ? 'page' : undefined}
-            className={`flex min-h-11 items-center gap-2 px-3 text-sm font-extrabold motion-safe:transition-colors sm:px-5 ${
+            className={`-mb-px flex min-h-11 items-center gap-2 border-b-2 px-4 font-sans text-sm font-bold motion-safe:transition-colors ${
               active
-                ? 'ab-cut-sm bg-(--ab-gold) text-(--ab-base) shadow-[inset_0_-3px_#b88b34] hover:bg-[#ffe79e] focus-visible:-outline-offset-4!'
-                : 'bg-[#0b1524] text-gold1 inset-ring inset-ring-[#c8aa6e]/25 hover:bg-[#c8aa6e]/10 hover:inset-ring-(--ab-gold)'
+                ? 'border-(--ab-gold) bg-white/[0.04] text-white'
+                : 'border-transparent text-(--ab-dim) hover:bg-white/[0.03] hover:text-white'
             }`}
           >
             <FontAwesomeIcon icon={lens.icon} className="h-3.5" />

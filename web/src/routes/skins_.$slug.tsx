@@ -136,22 +136,20 @@ const isNew = (release: string | null | undefined) =>
 // no path reaches here with nothing to print.
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1 border border-white/10 bg-[#0a1322] p-3.5 [overflow-wrap:anywhere] sm:p-4">
+    <div className="flex min-w-0 flex-col gap-1 rounded-md border border-white/10 bg-[#0a1220] p-3.5 [overflow-wrap:anywhere] sm:p-4">
       <dt className="text-xs font-semibold uppercase tracking-widest text-grey1">
         {label}
       </dt>
-      <dd className="font-serif text-lg text-gold1 tabular-nums">{children}</dd>
+      <dd className="font-sans text-lg font-bold text-white tabular-nums">{children}</dd>
     </div>
   )
 }
 
-// No font-semibold: globals.css routes bold body text into Cinzel, the display
-// face, which mid-sentence reads as a different voice.
 const textLink =
   '-mx-1 inline-flex min-h-11 min-w-11 max-w-full items-center px-1 transition-colors hover:text-gold1'
 const factLink = `${textLink} text-(--ab-gold) underline underline-offset-4`
 const secondaryButton =
-  'ab-cut-sm inline-flex min-h-11 items-center justify-center gap-2 bg-[#0b1524] px-5 py-2 text-center text-sm font-bold text-gold1 inset-ring inset-ring-[#c8aa6e]/30 transition-colors hover:bg-[#c8aa6e]/10 hover:inset-ring-(--ab-gold) focus-visible:-outline-offset-4!'
+  'inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-full border border-white/12 bg-white/[0.045] px-4 py-2 text-center text-sm font-semibold text-[#e2e7f0] transition-colors hover:border-[#d6b66f]/50 hover:text-white focus-visible:-outline-offset-4!'
 
 // ─── page ───────────────────────────────────────────────────────────────────
 
@@ -189,7 +187,7 @@ function SkinPage() {
   const n = (v: number) => v.toLocaleString('en-US')
 
   return (
-    <div className="container mx-auto max-w-6xl px-4 pt-20 pb-16 sm:px-6 md:pt-24">
+    <div className="container mx-auto max-w-6xl px-4 pt-[calc(var(--ab-nav-height)+24px)] pb-16 sm:px-6">
       {/* The trail the site's own IA describes: /skins is the catalog door,
           /champions its second lens, and this skin sits under its champion. */}
       <JsonLd
@@ -235,7 +233,7 @@ function SkinPage() {
             <li aria-hidden className="text-icon/50">
               /
             </li>
-            <li aria-current="page" className="text-gold2">
+            <li aria-current="page" className="min-w-0 text-gold2 [overflow-wrap:anywhere]">
               {state.name}
             </li>
           </ol>
@@ -244,7 +242,7 @@ function SkinPage() {
         <h1 className="ab-page-title flex flex-wrap items-center gap-3">
           {state.name}
           {(isNew(f?.release) || f?.availability === 'Upcoming') && (
-            <span className="bg-blue5/90 px-2 py-1 font-sans text-xs font-bold uppercase tracking-wider text-blue1 outline outline-blue3 -outline-offset-1">
+            <span className="rounded-full bg-blue5/90 px-2 py-1 font-sans text-xs font-bold uppercase tracking-wider text-blue1 outline outline-blue3 -outline-offset-1">
               {f?.availability === 'Upcoming' ? 'Upcoming' : 'New this patch'}
             </span>
           )}
@@ -271,18 +269,16 @@ function SkinPage() {
             alt=""
             aria-hidden
             decoding="async"
-            className="ab-aura absolute inset-0 -z-10 size-full object-cover"
+            className="ab-aura absolute inset-0 -z-10 size-full rounded-md object-cover opacity-25!"
           />
-          <div className="ab-cut bg-linear-to-br from-(--ab-gold)/70 via-[#483d2d] to-[#a48851]/60 p-px">
-            <div className="ab-cut aspect-[16/9] overflow-hidden bg-hextech-black">
-              <img
-                src={state.splashUrl}
-                alt={`${state.name} splash art`}
-                fetchPriority="high"
-                decoding="async"
-                className="size-full object-cover"
-              />
-            </div>
+          <div className="aspect-video overflow-hidden rounded-md border border-white/12 bg-[#0a1220]">
+            <img
+              src={state.splashUrl}
+              alt={`${state.name} splash art`}
+              fetchPriority="high"
+              decoding="async"
+              className="size-full object-cover"
+            />
           </div>
         </div>
         <Verdict
@@ -324,7 +320,7 @@ function SkinPage() {
           </Link>
           {/* /methodology directly: /rankings/elo 301s here, and an internal
               link through a redirect wastes the hop. */}
-          <Link to="/methodology" className={`${factLink} mx-auto! text-center`}>
+          <Link to="/methodology" className={`${secondaryButton} w-full`}>
             How this rating is computed
           </Link>
         </Verdict>
@@ -334,7 +330,7 @@ function SkinPage() {
       <section aria-labelledby="facts-heading" className="animate-fade-up mt-10">
         <h2
           id="facts-heading"
-          className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-(--ab-gold)"
+          className="mb-3 font-sans text-lg font-bold text-white"
         >
           The facts
         </h2>
@@ -443,12 +439,12 @@ function SkinPage() {
 
       {/* ── The viewer's own take ────────────────────────────── */}
       {state.personal && (
-        <section className="ab-cut-sm animate-fade-up relative mt-10 border border-(--ab-line) bg-linear-to-br from-[#121e33] to-[#070d18] p-5 before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-linear-to-b before:from-(--ab-gold) before:to-(--ab-live) sm:p-6">
-          <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-gold2">
-            <FontAwesomeIcon icon={faChartLine} className="h-3.5" />
+        <section className="animate-fade-up mt-10 rounded-md border border-white/10 bg-[#0a1220] p-5 sm:p-6">
+          <h2 className="flex items-center gap-2 font-sans text-lg font-bold text-white">
+            <FontAwesomeIcon icon={faChartLine} className="h-4 text-(--ab-gold)" />
             Your take
           </h2>
-          <p className="mt-3 font-serif text-3xl font-bold text-gold1">
+          <p className="mt-3 font-sans text-3xl font-bold text-white tabular-nums">
             {n(state.personal.rating)}
           </p>
           <p className="text-sm text-grey1">
@@ -472,7 +468,7 @@ function SkinPage() {
           </p>
           <Link
             to="/profile"
-            className={`${textLink} mt-1 text-sm font-bold text-(--ab-gold)`}
+            className={`${secondaryButton} mt-4`}
           >
             See your full Mirror →
           </Link>
@@ -484,7 +480,7 @@ function SkinPage() {
         <section aria-labelledby="related-heading" className="mt-12">
           <h2
             id="related-heading"
-            className="mb-1 font-serif text-2xl font-bold text-gold2"
+            className="mb-1 font-sans text-2xl font-bold text-white"
           >
             More {state.championName} skins
           </h2>
@@ -501,11 +497,11 @@ function SkinPage() {
           </p>
           <ul className="stagger grid grid-cols-2 gap-3 sm:grid-cols-3">
             {state.related.map((r) => (
-              <li key={r.skinId} className="ab-catalog-card min-w-0">
+              <li key={r.skinId} className="ab-catalog-card min-w-0 rounded-md">
                 <Link
                   to="/skins/$slug"
                   params={{ slug: r.slug }}
-                  className="ab-art-card ab-cut-sm group relative flex h-full flex-col overflow-hidden border border-(--ab-line) bg-[#080f1c] transition-colors hover:border-(--ab-gold)"
+                  className="ab-art-card group relative flex h-full flex-col overflow-hidden rounded-md border border-white/10 bg-[#0a1220] transition-colors after:hidden hover:border-[#d6b66f]/55"
                 >
                   <img
                     src={skinThumb(r.splashUrl, 768)}
@@ -516,7 +512,7 @@ function SkinPage() {
                     decoding="async"
                     className="ab-card-art aspect-video w-full object-cover"
                   />
-                  <span className="ab-skin-caption relative flex-1 px-3 pb-3 pt-1 text-sm font-bold leading-snug text-gold1 transition-colors group-hover:text-(--ab-gold) sm:font-serif sm:text-base">
+                  <span className="ab-skin-caption relative flex-1 px-3 pt-1 pb-3 font-sans text-sm leading-snug font-bold tracking-tight text-white [overflow-wrap:anywhere] sm:text-[15px]">
                     {r.name}
                   </span>
                 </Link>

@@ -8,14 +8,13 @@ import {
   faTableCellsLarge,
 } from '@fortawesome/free-solid-svg-icons'
 import { fallbackToRaw, skinThumb } from '~/lib/img'
-import CatalogTabs from '~/components/CatalogTabs'
+import CatalogTabs, { catalogSort } from '~/components/CatalogTabs'
 import Dropdown from '~/components/Dropdown'
 import EmptyState from '~/components/EmptyState'
 import ErrorState from '~/components/ErrorState'
 import PageHeader from '~/components/PageHeader'
 import { RouteSkeleton } from '~/components/Skeletons'
 import { fetchCatalog } from '~/lib/games/serverFns'
-import { btnSecondarySm } from '~/lib/ui'
 import { createSearcher } from '~/lib/search'
 import type { CatalogSkinEntry } from '~/lib/games/types'
 
@@ -74,7 +73,7 @@ function SkinCard({ skin, compact }: { skin: CatalogSkinEntry; compact: boolean 
     // Reserve the splash plus the caption even while the browser skips an
     // offscreen link. Its intrinsic size estimate never sizes the grid row.
     <li
-      className={`ab-catalog-card card-sheen-host group relative box-content aspect-[16/9] w-full overflow-hidden bg-hextech-black/60 ${compact ? 'pb-14' : 'pb-16'}`}
+      className={`ab-catalog-card card-sheen-host group relative min-w-0 overflow-hidden rounded-md border border-white/10 bg-[#0a1220] hover:border-[#d6b66f]/55 focus-within:border-[#d6b66f]/55 before:block before:aspect-video ${compact ? 'pb-14' : 'pb-16'}`}
     >
       <Link
         to="/skins/$slug"
@@ -96,14 +95,10 @@ function SkinCard({ skin, compact }: { skin: CatalogSkinEntry; compact: boolean 
           />
         </span>
         <span aria-hidden className="card-sheen" />
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-0 z-10 inset-ring inset-ring-[#c8aa6e]/25 motion-safe:transition-shadow group-hover:inset-ring-(--ab-gold)"
-        />
         <span className="ab-skin-caption relative block px-1 py-1 sm:px-2">
           <span
             title={skin.name}
-            className={`line-clamp-2 text-gold1 transition-colors duration-150 group-hover:text-gold2 ${compact ? 'min-h-8 text-xs leading-4' : 'min-h-[2.5rem] text-sm leading-snug lg:font-serif lg:font-bold'}`}
+            className={`line-clamp-2 font-sans text-sm font-bold tracking-tight text-white [overflow-wrap:anywhere] sm:text-[15px] ${compact ? 'min-h-8 leading-4' : 'min-h-10 leading-5'}`}
           >
             {skin.name}
           </span>
@@ -192,10 +187,10 @@ function AllSkinsPage() {
             onChange={(e) => filterSkins(e.target.value)}
             placeholder="Filter skins…"
             aria-label="Filter skins"
-            className="block h-11 w-full pr-3 pl-9 text-sm text-gold1 placeholder-grey1 md:h-10"
+            className="block min-h-11 w-full bg-white/[0.04]! pr-4 pl-9 text-base placeholder-grey1 sm:text-sm"
           />
         </div>
-        <div className="min-w-0">
+        <div className={catalogSort}>
           <Dropdown
             options={sortOptions}
             onSelect={(value) => {
@@ -214,7 +209,7 @@ function AllSkinsPage() {
             aria-label="Comfortable grid"
             aria-pressed={!compact}
             title="Comfortable grid"
-            className="grid size-11 shrink-0 cursor-pointer place-items-center md:size-10"
+            className="grid size-11 shrink-0 cursor-pointer place-items-center aria-[pressed=false]:bg-white/[0.04]!"
           >
             <FontAwesomeIcon icon={faTableCellsLarge} className="h-4" />
           </button>
@@ -223,7 +218,7 @@ function AllSkinsPage() {
             aria-label="Compact grid"
             aria-pressed={compact}
             title="Compact grid"
-            className="grid size-11 shrink-0 cursor-pointer place-items-center md:size-10"
+            className="grid size-11 shrink-0 cursor-pointer place-items-center aria-[pressed=false]:bg-white/[0.04]!"
           >
             <FontAwesomeIcon icon={faTableCells} className="h-4" />
           </button>
@@ -260,7 +255,7 @@ function AllSkinsPage() {
             <div className="mt-6 flex justify-center">
               <button
                 type="button"
-                className={btnSecondarySm}
+                className="min-h-11 cursor-pointer rounded-full border border-white/12 bg-white/[0.045] px-4 py-2 text-sm font-semibold text-[#e2e7f0] transition-colors hover:border-[#d6b66f]/50 hover:text-white"
                 onClick={() => setLimit((count) => count + PAGE_SIZE)}
               >
                 Show more skins ({remaining.toLocaleString('en-US')} remaining)

@@ -8,10 +8,9 @@ import {
   faFire,
   faTrophy,
 } from '@fortawesome/free-solid-svg-icons'
-import GameBreadcrumb, { dailyCta } from '~/components/games/GameBreadcrumb'
+import GameBreadcrumb, { dailyCta, dailySecondary } from '~/components/games/GameBreadcrumb'
 import PageHeader from '~/components/PageHeader'
 import ErrorState from '~/components/ErrorState'
-import { btnSecondarySm } from '~/lib/ui'
 import { useAuth } from '~/lib/useAuth'
 import { fetchLeaderboards } from '~/lib/games/serverFns'
 import { canonicalLink, ogMeta } from '~/lib/games/ogMeta'
@@ -69,15 +68,15 @@ function Board({
   empty: ReactNode
 }) {
   return (
-    <div className="flex min-w-0 flex-col border border-(--ab-line) bg-linear-to-br from-blue6/70 to-hextech-black/80 p-4">
-      <h3 className="mb-3 font-serif text-lg font-bold text-gold1">{title}</h3>
+    <div className="flex min-w-0 flex-col rounded-md border border-white/10 bg-[#0a1220] p-4">
+      <h3 className="mb-3 font-sans text-base font-bold text-white">{title}</h3>
       {rows.length > 0 ? (
         <ol className="flex flex-col gap-1.5">
           {rows.map((r) => (
             <li
               key={r.rank}
-              className={`flex min-h-11 items-center gap-2 px-1 text-sm ${
-                r.rank === 1 ? 'bg-linear-to-r from-gold2/20 to-gold5/5' : ''
+              className={`flex min-h-11 items-center gap-2 rounded-md px-1 text-sm ${
+                r.rank === 1 ? 'bg-linear-to-r from-[#d6b66f]/12 to-transparent' : ''
               }`}
             >
               <span className={`inline-flex h-7 w-11 shrink-0 items-center justify-center gap-1 rounded-full bg-linear-to-b text-xs font-extrabold tabular-nums ${medal(r.rank)}`}>
@@ -111,11 +110,11 @@ function LeaderboardsPage() {
       />
 
       {!isAuthenticated && (
-        <aside className="ab-cut animate-fade-up mb-8 flex flex-col gap-4 border border-gold2/60 bg-linear-to-r from-gold5/30 via-hextech-black to-gold5/20 p-5 shadow-[inset_0_1px_0_var(--ab-line)] md:flex-row md:items-center">
+        <aside className="animate-fade-up mb-8 flex flex-col gap-4 rounded-md border border-white/10 border-t-(--ab-gold)/60 bg-[#0a1220] p-5 md:flex-row md:items-center">
           <span className="flex flex-1 items-center gap-4 text-sm text-gold1">
             <FontAwesomeIcon icon={faTrophy} className="h-6! shrink-0 text-(--ab-gold)" />
             <span>
-              <strong className="mb-1 block text-base text-(--ab-gold)">
+              <strong className="mb-1 block font-sans text-base font-bold text-white">
                 {state.memberCount > 0
                   ? `Join ${state.memberCount.toLocaleString('en-US')} other ${state.memberCount === 1 ? 'player' : 'players'}`
                   : 'Be the first player on the boards'}
@@ -130,7 +129,7 @@ function LeaderboardsPage() {
       )}
 
       <section className="animate-fade-up">
-        <h2 className="mb-1 font-serif text-2xl font-bold text-gold2">
+        <h2 className="mb-1 font-sans text-2xl font-bold tracking-tight text-white">
           Today's solves
         </h2>
         <p className="mb-4 text-sm text-grey1">
@@ -149,7 +148,7 @@ function LeaderboardsPage() {
               empty={
                 <Link
                   to={`/battle/${b.game}`}
-                  className="group inline-flex min-h-11 w-full items-center justify-center gap-2 border border-gold2/50 bg-gold5/20 px-3 py-2 text-center font-bold text-(--ab-gold) transition hover:border-(--ab-gold) hover:bg-gold5/40 hover:shadow-glow"
+                  className="group inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-[#d6b66f]/45 bg-[#d6b66f]/12 px-3 py-2 text-center font-bold text-[#f3e6c8] transition-colors hover:border-(--ab-gold) hover:bg-(--ab-gold) hover:text-(--ab-base)"
                 >
                   Be #1 today · Play {GAME_NAMES[b.game]}
                   <FontAwesomeIcon icon={faArrowRight} className="shrink-0 transition-transform group-hover:translate-x-1" />
@@ -161,7 +160,7 @@ function LeaderboardsPage() {
       </section>
 
       <section className="animate-fade-up mt-12">
-        <h2 className="mb-1 font-serif text-2xl font-bold text-gold2">
+        <h2 className="mb-1 font-sans text-2xl font-bold tracking-tight text-white">
           Streaks
         </h2>
         <p className="mb-4 text-sm text-grey1">
@@ -189,8 +188,8 @@ function LeaderboardsPage() {
       </section>
 
       <section className="animate-fade-up mt-12">
-        <h2 className="mb-1 font-serif text-2xl font-bold text-gold2">
-          Battle volume
+        <h2 className="mb-1 font-sans text-2xl font-bold tracking-tight text-white">
+          Battles
         </h2>
         <p className="mb-4 text-sm text-grey1">
           Head-to-Head verdicts delivered. Every one sharpens the rankings.
@@ -212,7 +211,7 @@ function LeaderboardsPage() {
       </section>
 
       <div className="mt-12 flex flex-wrap items-center gap-3">
-        <Link to="/battle" className={btnSecondarySm}>
+        <Link to="/battle" className={dailySecondary}>
           <FontAwesomeIcon icon={faArrowLeft} className="h-4" />
           Back to the battle
         </Link>

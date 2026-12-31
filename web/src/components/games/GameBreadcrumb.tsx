@@ -4,13 +4,15 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCheck } from '@fortawesome/free-solid-svg-icons'
 import type { DailySweepGameId } from '~/lib/games/types'
 import { DAILY_ARCADE } from '~/lib/siteMap'
-import { btnGoldChamferSm } from '~/lib/ui'
 
-// Arena Hub provides the cut corners and animated sheen.
-export const dailyCta = `${btnGoldChamferSm} cta-sheen bg-linear-to-b! from-gold1 via-(--ab-gold) to-(--ab-accent) py-2 text-center`
+const dailyButton =
+  'inline-flex min-h-11 min-w-11 max-w-full cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2 text-center font-sans text-sm transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50'
+
+export const dailyCta = `${dailyButton} cta-sheen bg-(--ab-gold) font-extrabold text-(--ab-base) hover:bg-[#e4c784]`
+export const dailySecondary = `${dailyButton} border border-white/12 bg-white/[0.04] font-bold text-[#e2e7f0] hover:border-[#d6b66f]/45 hover:bg-white/[0.08] hover:text-white`
 
 const edgeFade =
-  'pointer-events-none absolute inset-y-0 w-10 from-(--ab-base) via-(--ab-base)/85 to-transparent motion-safe:transition-opacity motion-safe:duration-150'
+  'pointer-events-none absolute inset-y-0 w-10 from-[#0a1220] via-[#0a1220]/85 to-transparent motion-safe:transition-opacity motion-safe:duration-150'
 
 export default function GameBreadcrumb({
   label,
@@ -61,7 +63,7 @@ export default function GameBreadcrumb({
   }, [label])
 
   return (
-    <div className="relative mb-5 min-w-0 overflow-hidden rounded-full border border-(--ab-line) bg-(--ab-base)">
+    <div className="relative mb-5 min-w-0 overflow-hidden rounded-full border border-white/10 bg-[#0a1220]">
       <nav
         ref={strip}
         aria-label="Daily Arcade"
@@ -75,7 +77,7 @@ export default function GameBreadcrumb({
             aria-current={page.label === label ? 'page' : undefined}
             className={`relative flex min-h-11 min-w-11 grow shrink-0 scroll-mx-8 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 text-xs font-bold transition-colors focus-visible:outline-offset-[-3px]! ${
               page.label === label
-                ? 'bg-(--ab-gold) text-(--ab-base) focus-visible:outline-black!'
+                ? 'bg-[#d6b66f]/16 text-[#f3e6c8] inset-ring inset-ring-[#d6b66f]/50'
                 : 'text-[#d2d8e4] hover:bg-white/5 hover:text-(--ab-gold)'
             }`}
           >

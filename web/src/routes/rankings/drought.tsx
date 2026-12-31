@@ -105,7 +105,7 @@ const FIRST_DIR: Record<SortKey, 1 | -1> = {
 
 const COLUMNS: { key: SortKey; label: string; className: string }[] = [
   { key: 'champion', label: 'Champion', className: 'text-left' },
-  { key: 'days', label: 'Days waiting', className: 'pr-3 text-right sm:pr-5' },
+  { key: 'days', label: 'Days waiting', className: 'w-20 pr-3 text-right sm:w-auto sm:pr-5' },
   { key: 'released', label: 'Last skin', className: 'text-left' },
   {
     key: 'skins',
@@ -157,16 +157,16 @@ function DroughtTable({
   onSort: (key: SortKey) => void
 }) {
   return (
-    <div className="overflow-x-auto border border-(--ab-line) bg-[#080f1c]/80">
-      <table className="w-full border-collapse text-left text-sm sm:text-base">
+    <div className="overflow-hidden rounded-md border border-white/10 bg-[#0a1220]">
+      <table className="w-full table-fixed border-collapse text-left text-sm sm:table-auto sm:text-base">
         <caption className="sr-only">
           Days since each champion's last skin, longest wait first
         </caption>
-        <thead className="border-b border-(--ab-line) bg-[#101b2c] text-xs uppercase text-grey1 sm:tracking-widest">
+        <thead className="border-b border-white/10 bg-white/[0.04] text-xs uppercase text-grey1 sm:tracking-widest">
           <tr>
             {/* The drought rank is an identity, not a row position: it stays
                 with the champion when another column does the sorting. */}
-            <th scope="col" className="w-8 py-2 pr-1 text-right font-normal sm:w-10">
+            <th scope="col" className="w-9 py-2 pr-2 text-right font-normal sm:w-10">
               #
             </th>
             <th scope="col" className="hidden w-16 py-2 pr-2 font-normal sm:table-cell">
@@ -188,7 +188,7 @@ function DroughtTable({
               key={r.championId}
               className="border-b border-white/10 transition-colors last:border-0 hover:bg-white/5 focus-within:bg-white/5"
             >
-              <td className="py-2 pr-1 text-right font-serif text-sm tabular-nums text-grey1">
+              <td className="py-2 pr-2 text-right font-sans text-sm tabular-nums text-grey1">
                 {r.rank}
               </td>
               <td className="hidden py-2 pr-2 sm:table-cell">
@@ -199,14 +199,14 @@ function DroughtTable({
                   alt=""
                   loading="lazy"
                   decoding="async"
-                  className="ab-cut-sm aspect-video w-14 object-cover"
+                  className="aspect-video w-14 rounded-md object-cover"
                 />
               </td>
               <td className="py-2 pr-3">
                 <Link
                   to="/champions/$id"
                   params={{ id: r.championId.toLowerCase() }}
-                  className="inline-flex min-h-11 min-w-11 items-center py-1 [overflow-wrap:anywhere] font-serif font-bold text-gold1 transition duration-150 hover:text-gold2"
+                  className="inline-flex min-h-11 min-w-11 max-w-full items-center py-1 [overflow-wrap:anywhere] font-sans font-bold text-white transition duration-150 hover:text-(--ab-gold)"
                 >
                   {r.championName}
                 </Link>
@@ -222,7 +222,7 @@ function DroughtTable({
                 <Link
                   to="/skins/$slug"
                   params={{ slug: r.lastSkinSlug }}
-                  className="inline-flex min-h-11 min-w-11 items-center py-1 [overflow-wrap:anywhere] text-grey1 transition duration-150 hover:text-gold1"
+                  className="inline-flex min-h-11 min-w-11 max-w-full items-center py-1 [overflow-wrap:anywhere] text-grey1 transition duration-150 hover:text-gold1"
                 >
                   {r.lastSkinName}
                 </Link>
@@ -249,7 +249,7 @@ function Stat({ label, children }: { label: string; children: React.ReactNode })
   return (
     <div>
       <dt className="text-xs uppercase tracking-widest text-grey1">{label}</dt>
-      <dd className="mt-1 font-serif text-lg font-bold text-gold1">
+      <dd className="mt-1 font-sans text-lg font-bold text-white">
         {children}
       </dd>
     </div>
@@ -264,11 +264,11 @@ function SourceBlock({ state }: { state: DroughtState }) {
   return (
     <section
       aria-labelledby="source-heading"
-      className="ab-cut animate-fade-up mt-10 border border-(--ab-line) bg-[#080f1c] p-5 sm:p-6"
+      className="animate-fade-up mt-10 rounded-md border border-white/10 border-t-(--ab-gold)/60 bg-[#0a1220] p-5 sm:p-6"
     >
       <h2
         id="source-heading"
-        className="text-sm font-semibold uppercase tracking-[0.25em] text-gold2"
+        className="font-sans text-sm font-bold uppercase tracking-[0.2em] text-white"
       >
         What this rests on
       </h2>
@@ -354,7 +354,7 @@ function DroughtPage() {
   const leader = state.rows[0]
 
   return (
-    <div className="container mx-auto max-w-4xl px-4 pt-20 pb-16 sm:px-6 md:pt-24">
+    <div className="container mx-auto max-w-4xl px-4 pt-[calc(var(--ab-nav-height)+24px)] pb-16 sm:px-6">
       <JsonLd
         data={[
           breadcrumbJsonLd([
@@ -418,13 +418,13 @@ function DroughtPage() {
       {leader && (
         <section
           aria-labelledby="answer-heading"
-          className="ab-cut animate-fade-up bg-linear-to-br from-(--ab-gold) via-[#483d2d] to-[#a48851] p-px"
+          className="animate-fade-up rounded-md border border-white/10 border-t-(--ab-gold)/60 bg-[#0a1220]"
         >
-          <div className="ab-cut grid items-center gap-6 bg-linear-to-br from-[#142034] to-(--ab-base) p-5 sm:p-7 md:grid-cols-[1fr_280px]">
+          <div className="grid items-center gap-6 p-5 sm:p-7 md:grid-cols-[1fr_280px]">
             <div className="min-w-0">
               <h2
                 id="answer-heading"
-                className="text-sm font-semibold uppercase tracking-[0.25em] text-(--ab-gold)"
+                className="font-sans text-sm font-bold uppercase tracking-[0.2em] text-white"
               >
                 The answer
               </h2>
@@ -464,7 +464,7 @@ function DroughtPage() {
               alt={`${leader.lastSkinName} splash art`}
               fetchPriority="high"
               decoding="async"
-              className="ab-cut aspect-video w-full border border-(--ab-line) object-cover"
+              className="aspect-video w-full rounded-md border border-white/12 object-cover"
             />
           </div>
         </section>
@@ -481,7 +481,7 @@ function DroughtPage() {
             onChange={(e) => setFilter(e.target.value)}
             placeholder="Find a champion…"
             aria-label="Find a champion"
-            className="min-h-11 w-full border border-[#c8aa6e]/30 bg-[#0b1524] pl-9 pr-3 text-gold1 transition-colors placeholder:text-grey1 focus:border-(--ab-gold)"
+            className="min-h-11 w-full rounded-full border border-white/12 bg-white/[0.045] pr-4 pl-9 text-white transition-colors placeholder:text-grey1 hover:border-[#d6b66f]/45 focus:border-(--ab-gold)"
           />
         </div>
         <span className="shrink-0 text-sm text-grey1">
@@ -493,7 +493,7 @@ function DroughtPage() {
         {rows.length > 0 ? (
           <DroughtTable rows={rows} sort={sort} onSort={onSort} />
         ) : (
-          <p className="flex h-16 items-center justify-center bg-hextech-black/30 text-sm text-grey1 outline outline-icon/10 -outline-offset-1">
+          <p className="flex min-h-16 items-center justify-center rounded-md border border-white/10 bg-[#0a1220] p-4 text-sm text-grey1 [overflow-wrap:anywhere]">
             No champion matches "{filter.trim()}".
           </p>
         )}
@@ -514,7 +514,7 @@ function DroughtPage() {
         <Link
           to="/rankings/$slice"
           params={{ slice: 'all' }}
-          className="ab-cut-sm inline-flex min-h-11 items-center justify-center bg-[#0b1524] px-5 py-2 text-sm font-bold text-gold1 inset-ring inset-ring-[#c8aa6e]/30 transition-colors hover:bg-[#c8aa6e]/10 hover:inset-ring-(--ab-gold) focus-visible:-outline-offset-4!"
+          className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/12 bg-white/[0.045] px-4 py-2 text-sm font-semibold text-[#e2e7f0] transition-colors hover:border-[#d6b66f]/50 hover:text-white focus-visible:-outline-offset-4!"
         >
           Full ranking
         </Link>

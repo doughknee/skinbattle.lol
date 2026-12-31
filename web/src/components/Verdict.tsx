@@ -116,18 +116,18 @@ export default function Verdict({
   return (
     <section
       aria-labelledby="verdict-heading"
-      className="ab-cut animate-fade-up min-w-0 bg-(--ab-line) p-px"
+      className="animate-fade-up min-w-0 overflow-hidden rounded-md border border-white/10 bg-[#0a1220]"
     >
       <div
-        className={`ab-cut relative grid gap-3 bg-linear-to-br from-[#121e33] to-[#070d18] p-5 md:gap-x-6 md:p-6 ${
+        className={`relative grid gap-3 p-5 md:gap-x-6 md:p-6 ${
           preview?.length ? 'lg:grid-cols-[1.15fr_0.85fr]' : ''
         }`}
       >
-        <div aria-hidden className={`absolute inset-x-0 top-0 h-0.5 bg-linear-to-r ${accent}`} />
+        <div aria-hidden className={`absolute inset-x-0 top-0 h-px bg-linear-to-r ${accent}`} />
         <div className="min-w-0">
           <h2
             id="verdict-heading"
-            className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-widest text-gold2"
+            className="flex flex-wrap items-center gap-2 font-sans text-xs font-bold uppercase tracking-widest text-white"
           >
             <span className="inline-flex items-center gap-2">
               <FontAwesomeIcon

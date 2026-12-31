@@ -188,7 +188,7 @@ function Challenger({
         data-raw={row.splashUrl}
         onError={fallbackToRaw}
         alt=""
-        className="ab-cut-sm h-8 w-[clamp(34px,10vw,54px)] shrink-0 object-cover object-[center_38%] min-[761px]:w-9 min-[981px]:h-9 min-[981px]:w-11 min-[1161px]:h-10 min-[1161px]:w-[54px]"
+        className="h-8 w-[clamp(34px,10vw,54px)] shrink-0 rounded object-cover object-[center_38%] min-[761px]:w-9 min-[981px]:h-9 min-[981px]:w-11 min-[1161px]:h-10 min-[1161px]:w-[54px]"
       />
       <b className="text-(--ab-gold)">#{row.rank}</b>
       <span className="hidden min-w-0 text-left leading-tight whitespace-normal min-[1161px]:line-clamp-2">
@@ -499,9 +499,9 @@ function BattlePage() {
               aria-expanded={takeOpen}
               aria-controls="personal-take"
               onClick={toggleTake}
-              className={`${control} rounded-full border border-(--ab-gold) bg-[#080f1c] px-3 text-(--ab-gold) shadow-glow-sm hover:bg-(--ab-gold) hover:text-(--ab-base)!`}
+              className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full border border-[#d6b66f]/50 bg-[#d6b66f]/14 px-3 text-xs font-extrabold uppercase tracking-[0.08em] text-[#f3e6c8] transition-colors hover:border-(--ab-gold) hover:bg-(--ab-gold) hover:text-(--ab-base) aria-expanded:bg-(--ab-gold) aria-expanded:text-(--ab-base) min-[981px]:px-4"
             >
-              My Top {takeSize}
+              <FontAwesomeIcon icon={faCrown} className="h-3.5! shrink-0" /> My Top {takeSize}
             </button>
           )}
           <button
@@ -534,7 +534,7 @@ function BattlePage() {
               {soundEnabled === undefined ? 'Sound' : soundEnabled ? 'Sound on' : 'Sound off'}
             </span>
           </button>
-          <kbd className={`hidden items-center gap-1 rounded-sm border border-(--ab-line) px-2 py-1 font-sans text-xs text-(--ab-dim) ${unlocked ? '2xl:inline-flex' : 'xl:inline-flex'}`}>
+          <kbd className={`hidden items-center gap-1 rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1 font-sans text-xs text-(--ab-dim) ${unlocked ? '2xl:inline-flex' : 'xl:inline-flex'}`}>
             Keys 1 / 2
           </kbd>
         </div>

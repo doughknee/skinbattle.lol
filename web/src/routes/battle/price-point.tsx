@@ -11,7 +11,6 @@ import { usePostHog } from '~/lib/posthog'
 import { Link } from '@tanstack/react-router'
 import ErrorState from '~/components/ErrorState'
 import { toast } from '~/components/Toaster'
-import { btnPrimarySm, btnSecondarySm } from '~/lib/ui'
 import {
   fetchDailyHub,
   fetchPriceCheck,
@@ -27,7 +26,7 @@ import {
   notifyDailyCompleted,
   useDailySweep,
 } from '~/components/games/DailySweepBanner'
-import GameBreadcrumb from '~/components/games/GameBreadcrumb'
+import GameBreadcrumb, { dailyCta, dailySecondary } from '~/components/games/GameBreadcrumb'
 import { ConsensusStat, DailyPips, DailyStage } from '~/components/games/GuessKit'
 import type { PriceCheckState, PriceRoundResult } from '~/lib/games/types'
 
@@ -92,7 +91,7 @@ function ResultsBoard({
           return (
             <li
               key={i}
-              className="ab-cut-sm flex min-h-14 items-center border border-white/10 bg-[#0a1322] px-3 text-sm text-(--ab-dim)"
+              className="flex min-h-14 rounded-md items-center border border-white/10 bg-[#0a1220] px-3 text-sm text-(--ab-dim)"
             >
               Round {i + 1}
             </li>
@@ -101,7 +100,7 @@ function ResultsBoard({
         return (
           <li
             key={i}
-            className={`ab-cut-sm flex min-h-14 items-center gap-3 border border-white/10 bg-[#0a1322] px-3 py-1 text-sm ${
+            className={`flex min-h-14 rounded-md items-center gap-3 border border-white/10 bg-[#0a1220] px-3 py-1 text-sm ${
               i === results.length - 1 ? 'animate-history-in' : ''
             }`}
           >
@@ -134,13 +133,13 @@ const verdictColor = (r: PriceRoundResult) =>
 
 function chipStyle(tier: number, result: PriceRoundResult | null) {
   if (!result) {
-    return 'border-gold2/40 from-grey3 to-hextech-black text-gold1 enabled:hover:border-(--ab-gold) enabled:hover:text-(--ab-gold) enabled:hover:shadow-glow motion-safe:enabled:hover:-translate-y-1 enabled:active:translate-y-0 disabled:opacity-60'
+    return 'border-white/12 bg-[#0b1322] text-white enabled:hover:border-[#d6b66f]/60 enabled:hover:bg-[#d6b66f]/10 motion-safe:enabled:active:scale-[0.97] disabled:opacity-60'
   }
-  if (tier === result.actual) return 'border-(--ab-gold) from-gold1 to-(--ab-accent) text-(--ab-base) shadow-glow'
-  if (tier !== result.guess) return 'border-icon/20 from-grey3 to-hextech-black text-grey1 opacity-50'
+  if (tier === result.actual) return 'border-(--ab-gold) bg-(--ab-gold) text-(--ab-base)'
+  if (tier !== result.guess) return 'border-white/10 bg-[#0b1322] text-(--ab-dim) opacity-50'
   return result.oneOff
-    ? 'border-blue2 from-blue5 to-hextech-black text-blue2'
-    : 'border-danger-border from-danger-surface to-hextech-black text-danger'
+    ? 'border-blue2/60 bg-blue5/50 text-blue2'
+    : 'border-danger-border/60 bg-danger-surface/50 text-danger'
 }
 
 function FeedbackBar({ result }: { result: PriceRoundResult | null }) {
@@ -317,7 +316,7 @@ function PriceCheckPage() {
             className="animate-fade-in h-full w-full object-cover"
           />
           <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col bg-linear-to-t from-hextech-black/95 via-hextech-black/60 to-transparent px-4 pb-3 pt-10">
-            <span className="text-shadow-hero font-serif text-lg font-extrabold leading-tight text-gold1 md:text-2xl">
+            <span className="text-shadow-hero font-sans text-lg font-bold leading-tight text-white md:text-2xl">
               {shown.name}
             </span>
             <span className="text-sm text-grey1">{shown.championName}</span>
@@ -335,7 +334,7 @@ function PriceCheckPage() {
             disabled={!active}
             aria-keyshortcuts={String(i + 1)}
             aria-label={rp(t)}
-            className={`ab-cut-sm flex h-16 min-h-11 cursor-pointer flex-col items-center justify-center gap-1 border bg-linear-to-b font-bold tabular-nums shadow-[inset_0_1px_0_var(--ab-line)] transition duration-150 focus-visible:outline-offset-[-3px]! disabled:cursor-default ${chipStyle(t, result)}`}
+            className={`flex h-16 min-h-11 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border font-bold tabular-nums transition duration-150 focus-visible:outline-offset-[-3px]! disabled:cursor-default ${chipStyle(t, result)}`}
           >
             <span className="flex items-center gap-2">
               <span aria-hidden className={`size-2 rotate-45 border ${t === result?.actual ? 'border-gold5 bg-gold4' : 'border-(--ab-gold) bg-gold2/50'}`} />
@@ -343,7 +342,7 @@ function PriceCheckPage() {
             </span>
             <span className="flex h-4 items-center gap-1.5 text-xs">
               {result && t === result.actual ? 'Answer' : result && t === result.guess ? 'Your pick' : 'RP'}
-              {!result && <kbd aria-hidden className="hidden rounded-sm border border-icon/40 px-1 text-[11px] leading-4 text-grey1 md:block">{i + 1}</kbd>}
+              {!result && <kbd aria-hidden className="hidden rounded border border-white/15 bg-black/30 px-1.5 text-[11px] leading-4 text-(--ab-dim) md:block">{i + 1}</kbd>}
             </span>
           </button>
         ))}
@@ -360,7 +359,7 @@ function PriceCheckPage() {
 
       <div className="mt-8 flex flex-wrap items-center gap-3">
         {finished && (
-          <button onClick={share} className={btnPrimarySm}>
+          <button onClick={share} className={dailyCta}>
             <FontAwesomeIcon icon={faShareNodes} className="h-4" />
             Share result
           </button>
@@ -380,7 +379,7 @@ function PriceCheckPage() {
                 cta: 'battle',
               })
             }
-            className={btnSecondarySm}
+            className={dailySecondary}
           >
             <FontAwesomeIcon icon={faShuffle} className="h-4" />
             Battle {last.championName} skins

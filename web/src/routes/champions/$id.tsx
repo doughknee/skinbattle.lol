@@ -12,7 +12,7 @@ import {
 } from '~/components/PodiumCard'
 import ErrorState from '~/components/ErrorState'
 import JsonLd from '~/components/JsonLd'
-import ShareRanking from '~/components/ShareRanking'
+import ShareRanking, { rankingSurface } from '~/components/ShareRanking'
 import { RankingSummary } from '~/components/Verdict'
 import { ChampionDetailSkeleton } from '~/components/Skeletons'
 import { fallbackToRaw, skinThumb } from '~/lib/img'
@@ -265,7 +265,7 @@ function ChampionPage() {
   const unrated = wardrobe.length - rows.length
 
   return (
-    <div className="mx-auto max-w-[1360px] overflow-x-clip px-4 pt-[calc(var(--ab-nav-height)+24px)] pb-16 md:px-8">
+    <div className={rankingSurface}>
       {/* The ranked list and this markup are built from the same `rows` array
           in the same order, so ItemList positions are the visible positions -
           nothing re-sorts on the client. */}
@@ -331,7 +331,7 @@ function ChampionPage() {
       <div
         role="group"
         aria-label={`${name} ranking views`}
-        className="mb-4 flex justify-center gap-1 border-b border-(--ab-line) md:mb-6 md:gap-2.5"
+        className="mb-4 flex justify-center gap-1 border-b border-white/10 md:mb-6"
       >
         {['Leaderboard', 'All Skins', 'Tier Drop'].map((label) => (
           <button
@@ -339,7 +339,7 @@ function ChampionPage() {
             type="button"
             aria-pressed={view === label}
             onClick={() => setView(label)}
-            className="min-h-12 flex-1 cursor-pointer py-2 text-sm font-bold text-white transition-colors hover:text-(--ab-gold) aria-pressed:bg-linear-to-b aria-pressed:from-transparent aria-pressed:to-[#d4af371a] aria-pressed:text-(--ab-gold) aria-pressed:shadow-[inset_0_-3px_var(--ab-gold)] md:min-h-[62px] md:flex-none md:px-[4%] md:text-base"
+            className="-mb-px min-h-11 flex-1 cursor-pointer border-b-2 border-transparent py-2 font-sans text-sm font-bold text-(--ab-dim) transition-colors hover:bg-white/[0.03] hover:text-white aria-pressed:border-(--ab-gold) aria-pressed:bg-white/[0.04] aria-pressed:text-white md:flex-none md:px-6 md:text-base"
           >
             {label}
           </button>
@@ -356,7 +356,7 @@ function ChampionPage() {
                 <button
                   type="button"
                   onClick={() => setView('All Skins')}
-                  className="cursor-pointer font-bold text-(--ab-gold) hover:text-white"
+                  className="min-h-11 cursor-pointer font-bold text-(--ab-gold) hover:text-white"
                 >
                   See all skins
                 </button>
@@ -382,7 +382,7 @@ function ChampionPage() {
                 type="button"
                 aria-pressed={sortBy === value}
                 onClick={() => setSortBy(value)}
-                className="min-h-11 cursor-pointer border border-(--ab-line) px-3 text-sm font-bold text-white transition-colors hover:border-(--ab-gold) aria-pressed:border-(--ab-gold) aria-pressed:bg-[#d4af371a] aria-pressed:text-(--ab-gold)"
+                className="min-h-11 cursor-pointer rounded-full border border-white/12 bg-white/[0.04] px-4 text-sm font-semibold text-[#c5cedd] transition-colors hover:border-[#d6b66f]/50 hover:text-white aria-pressed:border-[#d6b66f]/55 aria-pressed:bg-[#d6b66f]/14 aria-pressed:text-[#f3e6c8]"
               >
                 {label}
               </button>
@@ -396,7 +396,7 @@ function ChampionPage() {
                   key={skin.id}
                   to="/skins/$slug"
                   params={{ slug: skin.slug }}
-                  className="ab-cut group relative flex min-w-0 flex-col border-b-2 border-[#735c34] bg-[#0b1626] text-white transition-colors hover:border-(--ab-gold) hover:text-(--ab-gold) focus-visible:inset-ring-2 focus-visible:inset-ring-white"
+                  className="group relative flex min-w-0 flex-col overflow-hidden rounded-md border border-white/10 bg-[#0a1220] transition-colors hover:border-[#d6b66f]/55 focus-visible:inset-ring-2 focus-visible:inset-ring-white"
                 >
                   <div className="aspect-video overflow-hidden">
                     <img
@@ -410,11 +410,11 @@ function ChampionPage() {
                     />
                   </div>
                   {row && (
-                    <span className="absolute top-2 left-2 bg-[#050a12]/90 px-2 py-1 font-serif text-sm font-bold text-(--ab-gold)">
+                    <span className="absolute top-2 left-2 rounded-full bg-[#050a12]/90 px-2 py-1 font-sans text-sm font-bold text-(--ab-gold)">
                       #{row.rank}
                     </span>
                   )}
-                  <strong className="p-2 font-serif text-sm leading-tight [overflow-wrap:anywhere] md:p-4 md:text-lg">
+                  <strong className="p-2 font-sans text-sm leading-tight font-bold tracking-tight text-white [overflow-wrap:anywhere] sm:text-[15px] md:p-4">
                     {skin.name}
                   </strong>
                   <span className="mt-auto px-2 pb-3 text-sm font-bold text-(--ab-gold) tabular-nums md:px-4 md:pb-4">
@@ -428,7 +428,7 @@ function ChampionPage() {
       )}
 
       {view === 'Tier Drop' && (
-        <section aria-label="Tier Drop" className="ab-cut bg-[#0b1626] p-4 text-center md:p-6">
+        <section aria-label="Tier Drop" className="rounded-md border border-white/10 bg-[#0a1220] p-4 text-center md:p-6">
           {wardrobe.length >= MIN_TIER_BOARD ? (
             <>
               <div className="mb-6 flex gap-1">
@@ -439,7 +439,7 @@ function ChampionPage() {
                     data-raw={skin.splashUrl}
                     onError={fallbackToRaw}
                     alt=""
-                    className="ab-cut-sm h-32 min-w-0 flex-1 object-cover object-[50%_28%] md:h-52"
+                    className="h-32 min-w-0 flex-1 rounded-md object-cover object-[50%_28%] md:h-52"
                   />
                 ))}
               </div>
@@ -462,11 +462,11 @@ function ChampionPage() {
       )}
 
       {champion.lore && (
-        <details className="mt-10 border-t border-(--ab-line) text-(--ab-dim)">
-          <summary className="cursor-pointer py-4 font-serif text-lg font-bold text-(--ab-gold) hover:text-white">
+        <details className="mt-10 rounded-md border border-white/10 bg-[#0a1220] px-4 text-(--ab-dim) transition-colors hover:border-[#d6b66f]/45">
+          <summary className="min-h-11 cursor-pointer py-4 font-sans text-lg font-bold text-white hover:text-(--ab-gold)">
             About {name} · {champion.title}
           </summary>
-          <p className="max-w-3xl leading-relaxed">{champion.lore}</p>
+          <p className="max-w-3xl pb-4 leading-relaxed">{champion.lore}</p>
         </details>
       )}
     </div>

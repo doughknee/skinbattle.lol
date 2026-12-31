@@ -8,7 +8,7 @@ import {
   faTableCellsLarge,
 } from '@fortawesome/free-solid-svg-icons'
 import { fallbackToRaw, skinThumb } from '~/lib/img'
-import CatalogTabs from '~/components/CatalogTabs'
+import CatalogTabs, { catalogSort } from '~/components/CatalogTabs'
 import Dropdown from '~/components/Dropdown'
 import EmptyState from '~/components/EmptyState'
 import ErrorState from '~/components/ErrorState'
@@ -76,20 +76,14 @@ const firstLetter = (champion: CatalogChampionEntry) =>
 
 // ─── roster card ─────────────────────────────────────────────────────────────
 
-function ChampionCard({
-  champion,
-  compact,
-}: {
-  champion: CatalogChampionEntry
-  compact: boolean
-}) {
+function ChampionCard({ champion }: { champion: CatalogChampionEntry }) {
   const name = championDisplayName(champion.championId)
   const skinCount = champion.skinCount
 
   return (
     <li
       id={`champ-${champion.championId}`}
-      className="ab-catalog-card card-sheen-host group relative aspect-[16/9] w-full scroll-mt-28 overflow-hidden bg-hextech-black/40 [content-visibility:auto] [contain-intrinsic-size:180px_102px]"
+      className="ab-catalog-card card-sheen-host group relative aspect-[16/9] w-full scroll-mt-28 overflow-hidden rounded-md border border-white/10 bg-[#0a1220] hover:border-[#d6b66f]/55 focus-within:border-[#d6b66f]/55 [content-visibility:auto] [contain-intrinsic-size:180px_102px]"
     >
       <Link
         to="/champions/$id"
@@ -115,20 +109,14 @@ function ChampionCard({
         className="pointer-events-none absolute inset-0 z-[1] bg-[linear-gradient(0deg,#03070ffa,#050a12c9_22%,transparent_66%)]"
       />
       <span aria-hidden className="card-sheen" />
-      <span
-        aria-hidden
-        className="pointer-events-none absolute inset-0 z-10 inset-ring inset-ring-[#c8aa6e]/25 motion-safe:transition-shadow group-hover:inset-ring-(--ab-gold)"
-      />
       {/* Skin count earns its keep on hover; the resting card is just art + name. */}
       <span
-        className={`pointer-events-none absolute right-2 top-2 z-20 bg-hextech-black/90 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-gold2 outline outline-gold5/60 -outline-offset-1 ${revealFade}`}
+        className={`pointer-events-none absolute right-1 top-1 z-20 rounded-full bg-[#050a12]/90 sm:right-2 sm:top-2 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-gold2 outline outline-white/12 -outline-offset-1 ${revealFade}`}
       >
         {skinCount} {skinCount === 1 ? 'skin' : 'skins'}
       </span>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-1.5 sm:p-2">
-        <h2
-          className={`text-shadow-hero truncate font-serif font-bold text-gold1 transition-colors duration-150 group-hover:text-gold2 ${compact ? 'text-xs sm:text-sm' : 'text-sm sm:text-lg'}`}
-        >
+        <h2 className="text-shadow-hero truncate font-sans text-sm font-bold tracking-tight text-white sm:text-[15px]">
           {name}
         </h2>
       </div>
@@ -246,10 +234,10 @@ function ChampionsPage() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter champions…"
             aria-label="Filter champions"
-            className="block h-11 w-full pr-3 pl-9 text-sm text-gold1 placeholder-grey1 md:h-10"
+            className="block min-h-11 w-full bg-white/[0.04]! pr-4 pl-9 text-base placeholder-grey1 sm:text-sm"
           />
         </div>
-        <div className="min-w-0">
+        <div className={catalogSort}>
           <Dropdown
             options={sortOptions}
             onSelect={setSortBy}
@@ -265,7 +253,7 @@ function ChampionsPage() {
             aria-label="Comfortable grid"
             aria-pressed={!compact}
             title="Comfortable grid"
-            className="grid size-11 shrink-0 cursor-pointer place-items-center md:size-10"
+            className="grid size-11 shrink-0 cursor-pointer place-items-center aria-[pressed=false]:bg-white/[0.04]!"
           >
             <FontAwesomeIcon icon={faTableCellsLarge} className="h-4" />
           </button>
@@ -274,7 +262,7 @@ function ChampionsPage() {
             aria-label="Compact grid"
             aria-pressed={compact}
             title="Compact grid"
-            className="grid size-11 shrink-0 cursor-pointer place-items-center md:size-10"
+            className="grid size-11 shrink-0 cursor-pointer place-items-center aria-[pressed=false]:bg-white/[0.04]!"
           >
             <FontAwesomeIcon icon={faTableCells} className="h-4" />
           </button>
@@ -318,7 +306,7 @@ function ChampionsPage() {
                   onClick={() => target && jumpTo(target)}
                   aria-label={`Jump to ${letter}`}
                   style={{ transform: `scale(${scale})` }}
-                  className={`flex h-6 w-6 items-center justify-center font-serif text-xs font-bold leading-none motion-safe:transition-transform motion-safe:duration-150 motion-reduce:transform-none! ${
+                  className={`flex h-6 w-6 items-center justify-center font-sans text-xs font-bold leading-none motion-safe:transition-transform motion-safe:duration-150 motion-reduce:transform-none! ${
                     target
                       ? 'cursor-pointer text-gold2 hover:text-gold1'
                       : 'cursor-default text-grey2/60'
@@ -354,7 +342,6 @@ function ChampionsPage() {
                 <ChampionCard
                   key={champion.championId}
                   champion={champion}
-                  compact={compact}
                 />
               ))}
             </ul>
