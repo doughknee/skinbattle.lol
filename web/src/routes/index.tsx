@@ -66,7 +66,7 @@ export const Route = createFileRoute('/')({
 
 const heading =
   'font-serif text-2xl xl:text-4xl font-extrabold leading-tight tracking-tight text-white'
-const sectionHead = 'mb-4 flex min-h-[36px] items-center'
+const sectionHead = 'mb-2.5 flex min-h-[30px] items-center'
 const zoom = 'ab-card-art object-cover object-[center_38%]'
 
 function Swords() {
@@ -121,8 +121,8 @@ function HomePage() {
 
   return (
     <div className="overflow-clip bg-(--ab-base) font-sans font-semibold tabular-nums">
-      <div className="mx-auto w-[calc(100%-2*clamp(16px,4vw,68px))] max-w-[1480px] pt-[calc(var(--ab-nav-height)+clamp(18px,3svh,36px))] pb-16">
-        <div className="grid grid-cols-1 gap-[26px] min-[761px]:grid-cols-[64fr_36fr] min-[761px]:gap-[clamp(18px,2.2vw,40px)]">
+      <div className="mx-auto w-[calc(100%-2*clamp(16px,4vw,68px))] max-w-[1480px] pt-[calc(var(--ab-nav-height)+clamp(12px,2svh,22px))] pb-16">
+        <div className="grid grid-cols-1 gap-4 min-[761px]:grid-cols-[64fr_36fr] min-[761px]:gap-[clamp(18px,2vw,32px)]">
           <section
             ref={arena}
             className="relative isolate min-w-0 scroll-mt-[calc(var(--ab-nav-height)+18px)]"
@@ -175,7 +175,7 @@ function HomePage() {
             </div>
           </section>
           {qb && (
-            <div className="col-span-full -mt-3 min-w-0 min-[761px]:order-last">
+            <div className="col-span-full -mt-1 min-w-0 min-[761px]:order-last">
               {selectedPool === confirmedPool ? (
                 <TasteStrip key={selectedPool ?? 'all'} picks={picks} selectedPool={selectedPool} />
               ) : (
@@ -189,8 +189,8 @@ function HomePage() {
         </div>
         {home && <CommunityPicks initial={home.recentPicks} />}
         {qb && upsets.length > 0 && (
-          <section className="mt-6 min-[761px]:mt-9">
-            <h2 className={`${heading} mb-5`}>Biggest Upsets Right Now</h2>
+          <section className="mt-5 min-[761px]:mt-6">
+            <h2 className={`${heading} mb-3.5`}>Biggest Upsets Right Now</h2>
             <div className="grid grid-cols-1 gap-4 min-[761px]:grid-cols-3">
               {upsets.map((s) => (
                 <div key={s.skinId} className="ab-upset-frame min-w-0">
@@ -298,7 +298,7 @@ function ShowdownDock({
           aria-pressed={selected === (s?.championSlug ?? null)}
           aria-label={s?.rank ? `${s.championName}, ranked #${s.rank}` : undefined}
           onClick={() => challenge(s)}
-          className="flex min-h-14 min-w-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap text-xs text-[#e3e7f1] transition-colors first:flex-col hover:bg-linear-to-b hover:from-transparent hover:to-[#d4af3723] hover:text-(--ab-gold) hover:shadow-[inset_0_-3px_var(--ab-gold)] aria-pressed:bg-linear-to-b aria-pressed:from-transparent aria-pressed:to-[#d4af3723] aria-pressed:text-(--ab-gold) aria-pressed:shadow-[inset_0_-3px_var(--ab-gold)] min-[761px]:min-h-[58px] min-[761px]:first:flex-row min-[981px]:min-h-[68px] min-[981px]:gap-2 lg:text-sm"
+          className="flex min-h-12 min-w-0 cursor-pointer items-center justify-center gap-1 text-xs text-[#e3e7f1] transition-colors first:flex-col hover:bg-linear-to-b hover:from-transparent hover:to-[#d4af3723] hover:text-(--ab-gold) hover:shadow-[inset_0_-3px_var(--ab-gold)] aria-pressed:bg-linear-to-b aria-pressed:from-transparent aria-pressed:to-[#d4af3723] aria-pressed:text-(--ab-gold) aria-pressed:shadow-[inset_0_-3px_var(--ab-gold)] min-[761px]:min-h-[52px] min-[761px]:first:flex-row min-[981px]:min-h-[58px] min-[981px]:gap-2 lg:text-sm"
         >
           {s ? (
             <>
@@ -309,9 +309,9 @@ function ShowdownDock({
                 onError={fallbackToRaw}
                 className="ab-cut-sm hidden size-[34px] object-cover min-[1161px]:block"
               />
-              <span>
+              <span className="min-w-0 leading-tight [overflow-wrap:anywhere]">
                 {s.championName}{' '}
-                <b className="block leading-tight text-(--ab-gold) min-[761px]:inline">
+                <b className="block whitespace-nowrap text-(--ab-gold) min-[761px]:inline">
                   {rankLabel(s)}
                 </b>
               </span>
@@ -327,6 +327,9 @@ function ShowdownDock({
     </div>
   )
 }
+
+const arcadePill =
+  'absolute top-2 right-2 inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-[10px] leading-4 min-[761px]:static min-[761px]:text-xs min-[981px]:px-3 min-[981px]:py-1.5'
 
 const arcade = [
   {
@@ -397,7 +400,7 @@ function DailyArcade({
     <section className="min-w-0">
       <div className={`${sectionHead} flex-wrap justify-between gap-1`}>
         <h2 className={`${heading} min-[761px]:max-[860px]:text-base min-[860px]:max-[981px]:text-lg min-[761px]:max-[981px]:tracking-[-0.04em]`}>Daily Arcade</h2>
-        <div className="flex flex-col items-end gap-1 text-xs leading-4 text-(--ab-dim) min-[480px]:max-[761px]:flex-row min-[480px]:max-[761px]:items-center min-[480px]:max-[761px]:gap-3">
+        <div className="flex flex-col items-end gap-0.5 text-xs leading-3.5 text-(--ab-dim) min-[480px]:max-[761px]:flex-row min-[480px]:max-[761px]:items-center min-[480px]:max-[761px]:gap-3">
           {sweep && (
             <span
               className="inline-flex items-center gap-2 font-bold text-(--ab-gold) tabular-nums"
@@ -410,7 +413,7 @@ function DailyArcade({
           <span className="whitespace-nowrap">Resets in <DailyResetTime /></span>
         </div>
       </div>
-      <div className="grid grid-cols-1 grid-rows-[repeat(4,104px)] gap-2 min-[761px]:h-[var(--ab-frame-height)] min-[761px]:grid-rows-4 min-[761px]:gap-3">
+      <div className="grid grid-cols-2 grid-rows-[repeat(2,126px)] gap-2.5 min-[761px]:h-[var(--ab-frame-height)] min-[761px]:grid-cols-1 min-[761px]:grid-rows-4">
         {arcade.map((game) => {
           const item = sweep?.items.find((g) => g.id === game.id)
           const url = art?.[game.key]
@@ -418,13 +421,13 @@ function DailyArcade({
             <Link
               key={game.key}
               to={game.to}
-              className="ab-art-card group relative isolate flex min-h-[104px] min-w-0 items-center justify-between gap-2 overflow-hidden rounded-md border border-white/12 bg-[#0b1322] px-4 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-[border-color,box-shadow] duration-200 after:hidden hover:border-[#d6b66f]/60 hover:shadow-[0_10px_28px_rgba(0,0,0,0.55)] focus-visible:outline-offset-[-3px]! min-[761px]:min-h-11 min-[761px]:max-[981px]:px-2.5 xl:px-5"
+              className="ab-art-card group relative isolate flex min-h-[126px] min-w-0 items-end justify-between gap-2 overflow-hidden rounded-md border border-white/12 bg-[#0b1322] p-2.5 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-[border-color,box-shadow] duration-200 after:hidden hover:border-[#d6b66f]/60 hover:shadow-[0_10px_28px_rgba(0,0,0,0.55)] focus-visible:outline-offset-[-3px]! min-[761px]:min-h-11 min-[761px]:items-center min-[761px]:px-4"
             >
               {url && (
                 <img
                   src={skinThumb(url, 640)}
                   srcSet={`${skinThumb(url, 360)} 360w, ${skinThumb(url, 640)} 640w, ${skinThumb(url, 960)} 960w`}
-                  sizes="(max-width: 760px) 92vw, (max-width: 1610px) 33vw, 520px"
+                  sizes="(max-width: 760px) 45vw, (max-width: 1610px) 33vw, 520px"
                   decoding="async"
                   data-raw={url}
                   onErrorCapture={(event) => event.currentTarget.removeAttribute('srcset')}
@@ -435,27 +438,29 @@ function DailyArcade({
               )}
               <span
                 aria-hidden
-                className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(6,10,18,0.94)_0%,rgba(6,10,18,0.78)_44%,rgba(6,10,18,0.22)_100%)]"
+                className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(0deg,rgba(6,10,18,0.94)_0%,rgba(6,10,18,0.68)_52%,rgba(6,10,18,0.18)_100%)] min-[761px]:bg-[linear-gradient(90deg,rgba(6,10,18,0.94)_0%,rgba(6,10,18,0.78)_44%,rgba(6,10,18,0.22)_100%)]"
               />
-              <span className="flex min-w-0 flex-col items-start gap-1 text-shadow-hero">
-                <span className="flex items-center gap-2 whitespace-nowrap text-[10px] leading-4 font-extrabold uppercase tracking-[0.14em] text-(--ab-gold)">
+              <span className="flex min-w-0 flex-col items-start gap-0.5 text-shadow-hero min-[981px]:gap-1">
+                <span className="flex items-center gap-1.5 whitespace-nowrap text-[10px] leading-3.5 font-extrabold uppercase tracking-[0.12em] min-[981px]:gap-2 min-[981px]:tracking-[0.14em] text-(--ab-gold)">
                   {game.label}
                   <span aria-hidden className="inline-flex items-center">{game.detail}</span>
                 </span>
                 <b className="font-sans text-base leading-tight font-extrabold tracking-tight text-white lg:text-lg">
                   {game.name}
                 </b>
-                <span className="text-xs leading-4 text-[#e2e7f0] lg:text-sm">
+                <span className="text-xs leading-3.5 text-[#e2e7f0] min-[981px]:leading-4 lg:text-sm">
                   {game.blurb}
                 </span>
               </span>
               {item?.done ? (
-                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-(--ab-live)/50 bg-[#060b14]/90 px-3 py-1.5 text-xs font-bold text-[#8efaf0]">
+                <span className={`${arcadePill} border-(--ab-live)/50 bg-[#060b14]/90 font-bold text-[#8efaf0]`}>
                   <FontAwesomeIcon icon={faCheck} className="h-3!" />
-                  {item.id === 'tier-drop' ? 'Ranked' : item.won ? 'Solved' : 'Played'}
+                  <span className="sr-only min-[761px]:not-sr-only">
+                    {item.id === 'tier-drop' ? 'Ranked' : item.won ? 'Solved' : 'Played'}
+                  </span>
                 </span>
               ) : (
-                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#d6b66f]/45 bg-[#060b14]/85 px-3 py-1.5 text-xs font-extrabold uppercase tracking-[0.08em] text-[#f3e6c8] transition-colors group-hover:border-(--ab-gold) group-hover:bg-(--ab-gold) group-hover:text-(--ab-base) group-focus-visible:border-(--ab-gold) group-focus-visible:bg-(--ab-gold) group-focus-visible:text-(--ab-base)">
+                <span className={`${arcadePill} border-[#d6b66f]/45 bg-[#060b14]/85 font-extrabold uppercase tracking-[0.08em] text-[#f3e6c8] transition-colors group-hover:border-(--ab-gold) group-hover:bg-(--ab-gold) group-hover:text-(--ab-base) group-focus-visible:border-(--ab-gold) group-focus-visible:bg-(--ab-gold) group-focus-visible:text-(--ab-base)`}>
                   Play
                   <FontAwesomeIcon icon={faArrowRight} className="h-3! motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" />
                 </span>
@@ -515,7 +520,7 @@ function TasteStrip({ picks, selectedPool }: { picks: number; selectedPool: stri
 
   return (
     <div className="mx-auto max-w-5xl">
-      <div className="flex flex-wrap items-center justify-center gap-x-5 text-sm text-[#fff3cd]">
+      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-[#fff3cd] sm:text-sm">
         {unlocked ? (
           <button
             type="button"
@@ -527,9 +532,11 @@ function TasteStrip({ picks, selectedPool }: { picks: number; selectedPool: stri
             <FontAwesomeIcon icon={faCrown} /> My Top 3
           </button>
         ) : (
-          <div className="flex max-w-full items-center gap-3 text-xs sm:text-sm" aria-live="polite">
-            <span>{picks} / 5 picks to reveal your top 3</span>
-            <span className="ab-taste-meter w-20 shrink-0 sm:w-36" aria-hidden>
+          <div className="flex items-center gap-2 sm:gap-3" aria-live="polite">
+            <span>
+              {picks}/5 picks<span className="sr-only sm:not-sr-only"> to reveal your top 3</span>
+            </span>
+            <span className="ab-taste-meter w-16 shrink-0 sm:w-36" aria-hidden>
               {[0, 1, 2, 3, 4].map((i) => (
                 <i key={i} data-filled={i < picks} />
               ))}
@@ -603,7 +610,7 @@ function CommunityPicks({ initial }: { initial: RecentCommunityPick[] }) {
   return (
     <section
       aria-label="Recent Community Picks"
-      className="mt-5 flex min-w-0 flex-wrap items-center gap-x-3 border-y border-(--ab-line) py-1 text-xs"
+      className="mt-4 flex min-w-0 flex-wrap items-center gap-x-3 border-y border-(--ab-line) py-1 text-xs"
     >
       <h2 className="flex min-h-11 items-center gap-2 font-bold text-[#f4f6fb]">
         <span aria-hidden className="ab-live-dot" />

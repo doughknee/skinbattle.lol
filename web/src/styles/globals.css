@@ -757,7 +757,7 @@ html {
   --ab-nav-height: 60px;
   --ab-bottom-height: calc(4rem + env(safe-area-inset-bottom));
   --ab-hud-height: 78px;
-  --ab-frame-height: clamp(446px, 61svh, 742px);
+  --ab-frame-height: clamp(396px, 50svh, 504px);
 }
 
 @media (min-width: 48rem) {
@@ -1232,13 +1232,13 @@ html {
 }
 
 @media (min-width: 761px) and (max-width: 980px) {
-  :root { --ab-frame-height: clamp(418px, 51svh, 540px); }
+  :root { --ab-frame-height: clamp(388px, 47svh, 468px); }
   .ab-embedded .ab-pick { letter-spacing: 0.06em; }
 }
 
 @media (max-width: 760px) {
   :root {
-    --ab-frame-height: clamp(438px, 62svh, 658px);
+    --ab-frame-height: clamp(368px, 48svh, 430px);
     --ab-hud-height: 98px;
   }
 
@@ -1303,6 +1303,15 @@ html {
   .ab-duel .ab-side0 .ab-fighter-label { bottom: 40px; }
   .ab-cinema .ab-fighter strong { font-size: 18px; }
   .ab-duel .ab-delta { top: 25%; padding: 6px 12px; }
+}
+
+@media (max-width: 760px) {
+  /* Leave room for the diagonal overlap and the top point of the VS diamond. */
+  .ab-embedded .ab-side0 .ab-fighter-label { bottom: 50px; }
+  .ab-embedded .ab-side1 .ab-fighter-label { bottom: 12px; }
+  .ab-embedded .ab-fighter strong { font-size: clamp(18px, 5.2vw, 24px); }
+  .ab-embedded .ab-champ { font-size: 11px; margin-bottom: 2px; }
+  .ab-embedded .ab-pick { font-size: 11px; margin-top: 4px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
